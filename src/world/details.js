@@ -258,7 +258,7 @@ export function createFestive(terrain, colliders) {
   const { praca } = PLACES;
   const showTree = make({ x: praca.x - 5.6, z: praca.z - 3.6, r: 0.75 }, 0, (b) => {
     b.cylinder(0.16, 0.22, 0.8, WOOD, { y: 0.4 });
-    for (let i = 0; i < 5; i++) b.add(new THREE.ConeGeometry(1.45 - i * 0.24, 1.25, 18, 2), '#b9dccb', { y: 1.15 + i * 0.62, top: '#0f5a35' });
+    for (let i = 0; i < 5; i++) b.add(new THREE.ConeGeometry(1.45 - i * 0.24, 1.25, 18, 2), '#4f9a72', { y: 1.15 + i * 0.62, top: '#0b4a2b' });
     for (let i = 0; i < 44; i++) {
       const t = i / 44;
       const a = t * Math.PI * 9;
