@@ -15,7 +15,8 @@ import { FIRESIDE } from '../quests/fireside.js';
 import { SPECIES } from '../animals/species/index.js';
 import { button, el } from './dom.js';
 import { drawMap } from './map.js';
-import { Wardrobe } from './Wardrobe.js';
+import { clothesOf } from '../player/look.js';
+import { MAX_OUTFITS, Wardrobe } from './Wardrobe.js';
 
 const SEASON_ICONS = { primavera: '🌸', verao: '☀️', outono: '🍂', inverno: '❄️' };
 const meter = (value, label) => el('div.fio', { role: 'meter', 'aria-label': label, 'aria-valuenow': Math.round(value), 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i', { style: `width:${value}%` }));
@@ -245,6 +246,7 @@ export class Hud {
     if (!this.panel) return;
     const { id, data } = this.panel;
     this.panel = null;
+    this.wardrobe?.portraits.close();
     this.wardrobe = null;
     this.root.classList.remove('vestir');
     this.overlay.hidden = true;
@@ -738,13 +740,19 @@ export class Hud {
   }
 
   panel_pessoa(id) {
-    const { visits, bag } = this.game;
+    const { visits, bag, save } = this.game;
     const p = visits.people().find((x) => x.id === id);
     if (!p) return ['Visitas', el('p', {}, 'Já não está cá.')];
     const items = Object.entries(ITEMS).filter(([k]) => bag.count(k) > 0);
     return [p.name, el('div.mala', {},
       this.talkBox(),
       el('div.gestos', {}, Object.entries(GESTURES).map(([g, label]) => button(label, () => (visits.gesture(g), this.closePanel())))),
+      button(`Guardar o conjunto de ${p.name}`, () => {
+        const list = (save.outfits ??= []);
+        if (list.length >= MAX_OUTFITS) return this.toast('Os conjuntos guardados já enchem o guarda-roupa. Apaga um para guardares outro.');
+        list.push({ ...save.look, ...clothesOf(p.person.look), from: p.name });
+        this.toast('👗 Já podes vestir a condizer. Está no guarda-roupa, em Conjuntos.');
+      }),
       el('h3', {}, 'Dar uma prenda'),
       items.length ? el('div.gestos', {}, items.map(([k, it]) => button(`${it.icon} ${it.name} (${bag.count(k)})`, () => (visits.give(id, k), this.refresh())))) : el('p', {}, 'A tua mochila está vazia.'),
     )];

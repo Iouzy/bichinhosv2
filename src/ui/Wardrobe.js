@@ -1,5 +1,6 @@
 import { CHOICES, CLOTH_COLORS, PATTERNED, PATTERNS, PRESETS, STYLES, SHAPES, SLOTS, TINTS, TOGGLES, normalizeLook, randomLook } from '../player/look.js';
 import { button, el } from './dom.js';
+import { createPortraits } from './portraits.js';
 
 const TABS = {
   corpo: { name: 'Corpo', icon: '🧍', parts: ['presets', 'skin', ...Object.keys(SHAPES)] },
@@ -14,7 +15,7 @@ const TABS = {
   conjuntos: { name: 'Conjuntos', icon: '💾', parts: ['outfits'] },
 };
 const CLOSE_UP = new Set(['cara', 'cabelo', 'chapeus']); // separadores em que a câmara vai à cara
-const MAX_OUTFITS = 8;
+export const MAX_OUTFITS = 12;
 
 /** O guarda-roupa: muda-se uma coisa e vê-se logo na personagem. */
 export class Wardrobe {
@@ -24,6 +25,7 @@ export class Wardrobe {
     this.look = normalizeLook(game.save.look);
     this.tab = tab;
     this.past = [];
+    this.portraits = createPortraits(game);
     this.body = el('div.pecas');
     this.tabs = el('div.separadores', { role: 'tablist' });
     this.undo = button('Desfazer', () => {
@@ -93,10 +95,10 @@ export class Wardrobe {
   part(id) {
     const { look } = this;
     if (id === 'presets') return this.group('Começar por', ...Object.values(PRESETS).map((p) => button(p.name, () => this.set(p.look))));
-    if (id === 'styles') return [el('p', {}, 'Conjuntos com ar de outros tempos. Veste um e muda o que quiseres nos outros separadores.'), ...Object.values(STYLES).map((s) => button(`${s.icon} ${s.name}`, () => {
+    if (id === 'styles') return [el('p', {}, 'Conjuntos com ar de outros tempos. Veste um e muda o que quiseres nos outros separadores.'), el('div.montra', {}, Object.values(STYLES).map((s) => button([this.portraits.of(normalizeLook({ ...look, ...s.look })), `${s.icon} ${s.name}`], () => {
       this.set(s.look);
       this.game.player.play('vaidade');
-    }))];
+    }, 'vestuario')))];
     if (id === 'outfits') return this.outfits();
     if (SHAPES[id]) {
       let first = true;
@@ -134,17 +136,16 @@ export class Wardrobe {
     const list = (this.game.save.outfits ??= []);
     return [
       el('p', {}, 'Guarda o que tens vestido e volta a vesti-lo quando quiseres.'),
-      ...list.map((look, i) => el('div.conjunto', {},
-        el('span.amostra', { 'aria-hidden': 'true' }, [look.hair, look.skin, (look.dress.id === 'nenhum' ? look.top : look.dress).color, (look.dress.id === 'nenhum' ? look.bottom : look.dress).color2, look.shoes.color].map((c) => el('i', { style: `background:${c}` }))),
-        button(`Vestir conjunto ${i + 1}`, () => this.set(normalizeLook(look))),
+      list.length > 0 && el('div.montra', {}, list.map((look, i) => el('div.conjunto', {},
+        button([this.portraits.of(normalizeLook(look)), look.from ? `De ${look.from}` : `Conjunto ${i + 1}`], () => this.set(normalizeLook(look)), 'vestuario'),
         button('✕', () => {
           list.splice(i, 1);
           this.show();
-        }, 'botao', { 'aria-label': `Apagar conjunto ${i + 1}` }))),
+        }, 'fechar', { 'aria-label': `Apagar o conjunto ${i + 1}` })))),
       button('Guardar este conjunto', () => {
         list.push(this.look);
         this.show();
       }, 'principal', { disabled: list.length >= MAX_OUTFITS }),
-    ];
+    ].filter(Boolean);
   }
 }

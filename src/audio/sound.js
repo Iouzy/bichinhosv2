@@ -102,6 +102,8 @@ export function createSound(game) {
     'visita:prenda': () => chime([4, 9, 16], 0.08),
     'visita:disse': () => play('pano2', { gain: 0.25 }),
     'pista:nota': ({ tile }) => note('piano', FLOOR[tile] ?? 0, { gain: 0.4, length: 0.5, wet: true }),
+    casinha: ({ level }) => (play(['martelo1', 'martelo2'], { gain: 0.35 }), chime([0, 4, 7, 12, 16].slice(0, level + 2), 0.13)),
+    'visitou:casinha': ({ species }) => (play('porta', { gain: 0.35, rate: 1.3 }), effects['animal:falou']({ species })),
     balao: () => chime([0, 7, 12, 14, 19, 24], 0.14),
     danca: () => chime([0, 4, 7, 12, 16, 19], 0.09),
     arcoiris: () => chime([0, 2, 4, 7, 9, 12, 14, 16], 0.08),
