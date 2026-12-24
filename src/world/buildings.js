@@ -60,7 +60,7 @@ function roundWindow(b, r, options) {
   b.box(0.05, r * 2, 0.05, WOOD_DARK, out(0.07));
 }
 
-function roundDoor(b, { x, y, z, color, ry = 0, r = 1.05 }) {
+export function roundDoor(b, { x, y, z, color, ry = 0, r = 1.05 }) {
   const out = (d, dx = 0, dy = 0) => ({
     x: x + Math.sin(ry) * d + Math.cos(ry) * dx,
     y: y + dy,
@@ -504,5 +504,5 @@ export function createBuildings(terrain, rng, colliders, decks) {
     [PLACES.casa.x + 2.5, ground(PLACES.casa.x, PLACES.casa.z) + 6.8, PLACES.casa.z - 1.4],
     [PLACES.vizinho2.x + Math.cos(-2.6) * 4.6, ground(PLACES.vizinho2.x, PLACES.vizinho2.z) + 3.8, PLACES.vizinho2.z - Math.sin(-2.6) * 4.6],
   ];
-  return { group, update, cais, smoke };
+  return { group, update, cais, smoke, lamps };
 }

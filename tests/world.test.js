@@ -139,3 +139,17 @@ test('os esquilos trepam quando alguém se chega e as rãs ficam nos nenúfares'
   const nearby = Array.from({ length: squirrels.count }, (_, i) => at(squirrels, i)).filter((p) => Math.hypot(p.x - before.x, p.z - before.z) < 2.5);
   assert.ok(nearby.some((p) => p.y > before.y + 1.5));
 });
+
+test('no cinema há lugares virados para o ecrã e o filme só passa de noite', () => {
+  const { cinema } = world.places;
+  assert.ok(cinema.seats.length >= 4);
+  for (const seat of cinema.seats) {
+    const pos = world.resolve({ x: seat.x, z: seat.z }, 0.3);
+    assert.ok(Math.hypot(pos.x - seat.x, pos.z - seat.z) < 0.01);
+  }
+  const playerPos = new THREE.Vector3(cinema.x, 0, cinema.z);
+  world.update(0.1, { hour: 12, playerPos });
+  assert.equal(world.cinema.playing, false);
+  world.update(0.1, { hour: 23, playerPos });
+  assert.equal(world.cinema.playing, true);
+});

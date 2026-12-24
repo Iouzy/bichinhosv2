@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { yarnBall } from './buildings.js';
+import { heart } from './vintage.js';
 import { PLACES } from './layout.js';
 import { solidMaterial } from './materials.js';
 
@@ -173,7 +174,7 @@ function gear(r, color) {
   return g;
 }
 
-/* ---------- As seis casas. `yaw` numa parede: 0 é a do fundo; a porta está sempre a sul. ---------- */
+/* ---------- As casas. `yaw` numa parede: 0 é a do fundo; a porta está sempre a sul. ---------- */
 
 const NORTH = 0;
 const WEST = Math.PI / 2;
@@ -496,6 +497,128 @@ const ROOMS = {
       block(-1.7, 1.2, 0.24);
     },
   },
+
+  loja: {
+    name: 'Baú da Lua', shape: { hw: 4.8, hd: 4 }, wall: ['#e7a9ae', '#fbe3d6'], floor: '#d9a184', door: '#3f8f8a', lamp: '#ffc9b0',
+    owner: { x: 1.5, z: -1.6, yaw: 0.2 },
+    spots: { espelho: { x: 0, z: -2.5, yaw: Math.PI }, varao: { x: -3.1, z: 0.6, yaw: EAST }, giradiscos: { x: 3.2, z: 0.9, yaw: WEST } },
+    against: [[NORTH, 0, 0.35, 0.75, 0.35], [NORTH, -3.1, 0.35, 0.95, 0.35], [NORTH, 3.2, 0.45, 0.6, 0.45], [WEST, -0.6, 0.45, 1.5, 0.35], [WEST, 2.4, 0.4, 0.9, 0.4], [EAST, 1.0, 0.42, 1.0, 0.4], [EAST, -1.7, 0.42, 0.75, 0.42]],
+    furnish({ wall, inside, block, spin }) {
+      const dress = (b, x, z, color, top, s = 1, y = 0) => {
+        b.lathe([[0.3, 0.45], [0.23, 0.75], [0.1, 1.12], [0.15, 1.35], [0.12, 1.5]], color, { x, y, z, s: [s, 1, 1], sides: 16, top });
+        b.tube([[x - 0.09 * s, y + 1.48, z], [x, y + 1.6, z], [x + 0.09 * s, y + 1.48, z]], 0.012, '#e0b04e', { sides: 4, steps: 6 });
+      };
+      wall(NORTH, (b) => {
+        // Espelho de camarim, com lâmpadas a toda a volta.
+        b.add(new THREE.CircleGeometry(0.5, 32), '#e3f1f2', { y: 1.35, z: 0.2, s: [1.15, 2.0, 1] });
+        b.add(new THREE.CircleGeometry(0.5, 24), '#ffffff', { x: -0.18, y: 1.6, z: 0.205, rz: 0.5, s: [0.14, 1.2, 1] });
+        b.add(new THREE.TorusGeometry(0.5, 0.06, 8, 36), '#e0b04e', { y: 1.35, z: 0.18, s: [1.15, 2.0, 1] });
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          b.ball(0.055, '#fff0c4', { x: Math.cos(a) * 0.72, y: 1.35 + Math.sin(a) * 1.14, z: 0.2, glow: true, sides: 10 });
+        }
+        b.box(1.4, 0.14, 0.6, '#8f2f45', { y: 0.07, z: 0.35 });
+        // Estante de chapéus e malas de mão.
+        for (const y of [0.75, 1.4, 2.05]) b.box(1.8, 0.06, 0.45, WOOD, { x: -3.1, y, z: 0.27 });
+        for (const px of [-3.95, -2.25]) b.box(0.07, 2.1, 0.4, WOOD_DARK, { x: px, y: 1.05, z: 0.25 });
+        [['#d9485f', '#fff3dc'], ['#e8c27a', '#8f2f45'], ['#8fd3c4', '#fff3dc'], ['#4a3a40', '#ff9ec4'], ['#f2a7b5', '#ffffff'], ['#fff3dc', '#3f8f8a']].forEach(([color, band], i) => {
+          const [x, y] = [-3.62 + (i % 3) * 0.52, 0.8 + Math.floor(i / 3) * 0.65];
+          b.cylinder(0.24, 0.24, 0.025, color, { x, y, z: 0.3, sides: 22 });
+          b.cylinder(0.125, 0.14, 0.17, color, { x, y: y + 0.09, z: 0.3, sides: 18 });
+          b.cylinder(0.146, 0.148, 0.05, band, { x, y: y + 0.04, z: 0.3, sides: 18 });
+        });
+        for (let i = 0; i < 3; i++) {
+          b.box(0.38, 0.27, 0.16, ['#8f2f45', '#e0b04e', '#4d8f9c'][i], { x: -3.65 + i * 0.55, y: 2.23, z: 0.3, radius: 0.06 });
+          b.add(new THREE.TorusGeometry(0.11, 0.018, 6, 16, Math.PI), WOOD_DARK, { x: -3.65 + i * 0.55, y: 2.36, z: 0.3 });
+        }
+        for (const [px, pz, w, h, color] of [[-3.45, 0.35, 0.9, 0.5, '#a5573f'], [-2.65, 0.33, 0.55, 0.42, '#4d8f9c']]) {
+          b.box(w, h, 0.4, color, { x: px, y: h / 2, z: pz, radius: 0.06 });
+          for (const s of [-0.28, 0.28]) b.box(0.06, h + 0.02, 0.42, WOOD_DARK, { x: px + s * w, y: h / 2, z: pz });
+        }
+        // Televisão antiga em cima de uma cómoda.
+        b.box(1.15, 0.75, 0.75, '#a5684a', { x: 3.2, y: 0.38, z: 0.42 });
+        for (const y of [0.24, 0.52]) { b.box(1.0, 0.22, 0.04, '#c98a64', { x: 3.2, y, z: 0.8 }); b.ball(0.03, '#e0b04e', { x: 3.2, y, z: 0.84, sides: 8 }); }
+        b.box(0.95, 0.72, 0.6, '#d98b69', { x: 3.2, y: 1.12, z: 0.42, radius: 0.12 });
+        b.box(0.6, 0.48, 0.05, '#bfe8e2', { x: 3.08, y: 1.13, z: 0.72, glow: true });
+        b.add(heart(0.12), '#ff7fa8', { x: 3.08, y: 1.13, z: 0.75, glow: true });
+        for (const y of [1.0, 1.2]) b.ball(0.045, '#fff3dc', { x: 3.52, y, z: 0.73, sides: 10 });
+        for (const s of [-1, 1]) b.cylinder(0.01, 0.01, 0.55, '#dfe6ea', { x: 3.2 + s * 0.15, y: 1.72, z: 0.4, rz: -s * 0.5, sides: 5 });
+        // Coração de néon.
+        for (const [s, color] of [[0.3, '#ff7fa8'], [0.24, '#e7a9ae']]) b.add(heart(s), color, { x: 1.75, y: 2.1, z: 0.05 + (0.3 - s), glow: s === 0.3 });
+      });
+      wall(WEST, (b) => {
+        // Varão de vestidos.
+        for (const x of [-2.0, 0.8]) b.cylinder(0.04, 0.05, 1.85, '#e0b04e', { x, y: 0.92, z: 0.45, sides: 10 });
+        b.add(new THREE.CylinderGeometry(0.035, 0.035, 2.95, 10).rotateZ(Math.PI / 2), '#e0b04e', { x: -0.6, y: 1.82, z: 0.45 });
+        [['#d9485f', '#ff9aa8'], ['#fff3dc', '#ffffff'], ['#3f8f8a', '#8fd3c4'], ['#e8c27a', '#fff0c4'], ['#4a3a55', '#8b6bd1'], ['#f2a7b5', '#ffe0e6'], ['#4d6fa8', '#a9c6ea'], ['#a52f48', '#d9485f']].forEach(([color, top], i) => dress(b, -1.85 + i * 0.35, 0.45, color, top, 0.42, 0.2));
+        for (let i = 0; i < 5; i++) {
+          const color = ['#d9485f', '#4a3a40', '#fff3dc', '#e0b04e', '#4d8f9c'][i];
+          b.ball(0.07, color, { x: -1.8 + i * 0.5, y: 0.07, z: 0.72, s: [0.8, 0.8, 1.7], sides: 10 });
+          b.ball(0.07, color, { x: -1.63 + i * 0.5, y: 0.07, z: 0.72, s: [0.8, 0.8, 1.7], sides: 10 });
+        }
+        // Cartazes inventados: pôr do sol com palmeiras e uma lua sobre o mar.
+        frame(b, { x: -1.45, y: 2.42, w: 0.95, h: 0.7, color: '#f7b06a', mark: (x, y, z) => {
+          b.add(new THREE.CircleGeometry(0.2, 22), '#f2705f', { x, y: y - 0.02, z });
+          b.box(0.85, 0.16, 0.01, '#8f3f63', { x, y: y - 0.22, z: z + 0.005 });
+          for (const s of [-1, 1]) { b.box(0.025, 0.36, 0.01, '#4a2f43', { x: x + s * 0.3, y: y - 0.05, z: z + 0.01, rz: -s * 0.1 }); for (let i = 0; i < 5; i++) b.add(new THREE.CircleGeometry(0.1, 8), '#4a2f43', { x: x + s * 0.31, y: y + 0.13, z: z + 0.012, rz: i * 1.256, s: [1.1, 0.18, 1] }); }
+        } });
+        frame(b, { x: 0.15, y: 2.42, w: 0.95, h: 0.7, color: '#36456e', mark: (x, y, z) => {
+          b.add(new THREE.CircleGeometry(0.15, 22), '#ffe9b8', { x, y: y + 0.1, z });
+          b.add(new THREE.CircleGeometry(0.13, 22), '#36456e', { x: x + 0.07, y: y + 0.13, z: z + 0.004 });
+          for (let i = 0; i < 3; i++) b.box(0.5 - i * 0.13, 0.025, 0.01, '#a9c6ea', { x, y: y - 0.12 - i * 0.07, z });
+        } });
+        // Provador: cortina às riscas.
+        b.add(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 8).rotateZ(Math.PI / 2), '#e0b04e', { x: 2.4, y: 2.45, z: 0.75 });
+        for (let i = 0; i < 9; i++) b.cylinder(0.11, 0.13, 2.3, i % 2 ? '#fff3dc' : '#c9566f', { x: 1.6 + i * 0.2, y: 1.25, z: 0.72 + (i % 2) * 0.05, sides: 10 });
+      });
+      wall(EAST, (b, at) => {
+        // Móvel do gira-discos, com discos nas capas.
+        b.box(2.0, 0.72, 0.72, '#8a4f3a', { x: 1.0, y: 0.36, z: 0.42 });
+        b.box(1.0, 0.16, 0.6, '#c9566f', { x: 0.6, y: 0.8, z: 0.42 });
+        const record = new Builder();
+        record.cylinder(0.23, 0.23, 0.02, '#33272f', { sides: 30 });
+        for (const r of [0.2, 0.15]) record.add(new THREE.TorusGeometry(r, 0.004, 4, 30).rotateX(Math.PI / 2), '#6b5563', { y: 0.012 });
+        record.cylinder(0.08, 0.08, 0.026, '#ffd27d', { sides: 18 });
+        record.box(0.05, 0.03, 0.02, '#d9485f', { x: 0.045 });
+        spin(at, record, [0.5, 0.9, 0.42], 2.4, 'y');
+        b.tube([[0.88, 0.95, 0.22], [0.86, 0.97, 0.42], [0.68, 0.93, 0.5]], 0.014, '#dfe6ea', { sides: 6 });
+        // Campânula dourada, à moda antiga.
+        b.tube([[1.0, 0.85, 0.3], [1.1, 1.2, 0.22], [1.0, 1.42, 0.35]], 0.035, '#e0b04e');
+        b.add(new THREE.LatheGeometry([[0.04, 0], [0.08, 0.16], [0.17, 0.32], [0.36, 0.42]].map(([r, y]) => new THREE.Vector2(r, y)), 22), '#c98f35', { x: 1.0, y: 1.4, z: 0.33, rx: 1.0, top: '#ffe08a' });
+        for (let i = 0; i < 9; i++) b.box(0.035, 0.4, 0.4, ['#d9485f', '#4d8f9c', '#e8c27a', '#f2a7b5', '#4a3a55'][i % 5], { x: 1.42 + i * 0.055, y: 0.94, z: 0.42, rz: -0.08 });
+        // Caixa de música luminosa.
+        b.box(1.35, 1.5, 0.7, '#a52f48', { x: -1.7, y: 0.76, z: 0.42, radius: 0.12 });
+        b.add(new THREE.CylinderGeometry(0.67, 0.67, 0.7, 26, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), '#a52f48', { x: -1.7, y: 1.5, z: 0.42 });
+        for (const [r, color] of [[0.58, '#ff9ec4'], [0.48, '#ffd27d'], [0.38, '#8fe0d6']]) b.add(new THREE.TorusGeometry(r, 0.035, 6, 26, Math.PI), color, { x: -1.7, y: 1.5, z: 0.79, glow: true });
+        b.box(0.75, 0.42, 0.04, '#ffe9c4', { x: -1.7, y: 1.34, z: 0.79, glow: true });
+        for (const s of [-1, 1]) for (const [y, color] of [[0.35, '#ff9ec4'], [0.72, '#ffd27d'], [1.09, '#8fe0d6']]) b.box(0.09, 0.32, 0.05, color, { x: -1.7 + s * 0.55, y, z: 0.79, glow: true });
+        for (let i = 0; i < 8; i++) b.box(0.08, 0.05, 0.05, i % 2 ? '#fff3dc' : '#8fd3c4', { x: -2.05 + i * 0.1, y: 1.03, z: 0.8 });
+        for (let i = 0; i < 5; i++) b.box(0.7, 0.04, 0.03, '#e0b04e', { x: -1.7, y: 0.25 + i * 0.13, z: 0.79 });
+        // Discos na parede.
+        for (const [x, y, color] of [[0.3, 2.3, '#d9485f'], [1.0, 2.45, '#ffd27d'], [1.7, 2.3, '#8fd3c4']]) {
+          b.add(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 28).rotateX(Math.PI / 2), '#33272f', { x, y, z: 0.03 });
+          b.add(new THREE.CircleGeometry(0.09, 18), color, { x, y, z: 0.05 });
+        }
+      });
+      inside((b) => {
+        for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) b.box(0.7, 0.012, 0.7, (i + j) % 2 ? '#fff3dc' : '#e08f98', { x: (i - 3.5) * 0.7, y: 0.012, z: (j - 2.5) * 0.7 + 0.3 });
+        rug(b, 0.95, ['#a52f48', '#ffd27d', '#c9566f', '#f2a7b5'], { z: 0.4 });
+        // Dois manequins com os vestidos da semana.
+        for (const [x, z, color, top, dots] of [[-1.7, -1.7, '#d9485f', '#ff9aa8', '#fff3dc'], [2.0, 2.5, '#4d8f9c', '#a5dbe0', '#ffd27d']]) {
+          b.cylinder(0.24, 0.27, 0.06, WOOD_DARK, { x, y: 0.04, z });
+          b.cylinder(0.025, 0.025, 0.6, '#e0b04e', { x, y: 0.3, z, sides: 8 });
+          b.lathe([[0.46, 0.5], [0.36, 0.78], [0.13, 1.1], [0.19, 1.36], [0.08, 1.52]], color, { x, z, sides: 22, top });
+          b.add(new THREE.TorusGeometry(0.135, 0.03, 6, 20).rotateX(Math.PI / 2), dots, { x, y: 1.1, z });
+          for (let i = 0; i < 18; i++) { const t = i > 9 ? 0.4 : 0.05; b.ball(0.026, dots, { x: x + Math.cos(i * 0.68) * (0.445 - t * 0.27), y: 0.56 + t * 0.6, z: z + Math.sin(i * 0.68) * (0.445 - t * 0.27), sides: 6 }); }
+          b.ball(0.05, '#e0b04e', { x, y: 1.55, z, sides: 10 });
+        }
+      });
+      inside((b) => armchair(b, { x: -2.6, z: 2.9, ry: 2.5, color: '#3f8f8a', top: '#8fd3c4' }));
+      block(-1.7, -1.7, 0.46);
+      block(2.0, 2.5, 0.46);
+      block(-2.6, 2.9, 0.6);
+    },
+  },
 };
 
 /** Casa, orientação da porta e distância do centro a que se fica diante dela. */
@@ -506,6 +629,7 @@ const OUTSIDE = {
   farol: [PLACES.farol, -2.2, 3.1],
   toco: [PLACES.toco, 0.5, 3.5],
   moinho: [PLACES.moinho, 0.35, 3.3],
+  loja: [PLACES.loja, PLACES.loja.yaw, 2.5],
 };
 
 export function createInteriors() {

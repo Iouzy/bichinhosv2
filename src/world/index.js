@@ -16,6 +16,7 @@ import { SEASON_DAYS, SEASONS, seasonAt } from './seasons.js';
 import { createRain, weatherAt } from './weather.js';
 import { createDetails, createFestive, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
+import { createVintage } from './vintage.js';
 import { createWoodlife } from './woodlife.js';
 import { createPhysics } from './physics.js';
 import { season as seasonTint, vivid, wind } from './materials.js';
@@ -42,6 +43,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const buildings = createBuildings(terrain, rng, colliders, decks);
   const details = createDetails(terrain, rng, colliders, buildings.smoke);
   const festive = createFestive(terrain, colliders);
+  const vintage = createVintage(terrain, colliders, buildings.lamps);
   const ground = terrain.createMesh();
   const flora = createFlora(terrain, rng, colliders);
   const pickups = createPickups(terrain, flora, rng);
@@ -54,7 +56,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rain = createRain(rng);
   group.add(island, interiors.group);
   island.add(
-    details.group, festive.group,
+    details.group, festive.group, vintage.group,
     fauna.group, rain.mesh,
     sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
@@ -74,6 +76,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
     grass.setDensity(level === 'baixa' ? 0.3 : 1);
     details.setReach(level === 'baixa' ? 42 : 85);
+    vintage.setReach(level === 'baixa' ? 60 : 110);
     flora.setDetail(level === 'baixa' ? 0.5 : 1);
     ground.setDetail(level !== 'baixa');
     shadowReach = level === 'baixa' ? 20 : 34;
@@ -114,6 +117,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('cascata', 'Cascata', PLACES.cascata, 9),
       from('moinho', 'Moinho da Alfazema', PLACES.moinho, 9),
       from('baloico', 'Baloiço das Cerejeiras', PLACES.baloico, 4),
+      { ...from('cinema', 'Cinema ao Luar', PLACES.cinema, 8), seats: vintage.state.seats },
+      from('loja', 'Baú da Lua', PLACES.loja, 5, PLACES.loja.yaw),
       from('aboboras', 'Canteiro das Abóboras', PLACES.aboboras, 4),
       from('barco', 'Barco Encalhado', PLACES.barco, 4),
       from('termas', 'Termas', PLACES.termas, 4),
@@ -136,6 +141,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     { species: 'ovelha', x: 10, z: -46, r: 6 },
     { species: 'lontra', x: 26, z: 14, r: 6 },
     { species: 'coruja', x: -58, z: -42, r: 6 },
+    { species: 'raposa', x: -72, z: 32, r: 6 },
+    { species: 'tartaruga', x: -4, z: 80, r: 6 },
   ];
 
   const weather = { rain: 0, snow: 0, rainbow: 0 };
@@ -222,6 +229,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
     details.update(light.night, anchor);
+    vintage.update(elapsed, light.night, Math.min(1, light.sunPower * 0.4 + 0.25), playerPos);
     secrets.update(elapsed, playerPos);
     fauna.update(dt, elapsed, (1 - light.night) * (1 - wet) * (1 - season.winter), playerPos);
     rain.update(elapsed, weather.rain, light.night, playerPos);
@@ -252,6 +260,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     /** Novelinhos dourados: `findSecret(id)` esconde-o de vez; devolve false se já estava encontrado. */
     secrets: secrets.list,
     findSecret: secrets.find,
+    /** `playing` diz se o filme está a passar: só de noite. */
+    cinema: vintage.state,
     light,
     weather,
     season,
