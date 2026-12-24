@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { BIOMES, FLAT, FRESH_LEVEL, PATHS, PLACES, RIVER, SEA_LEVEL, WORLD_SIZE } from './layout.js';
+import { BARE, BIOMES, FLAT, FRESH_LEVEL, PATHS, PLACES, RIVER, SEA_LEVEL, WORLD_SIZE } from './layout.js';
+import { fadeWithIsland } from './materials.js';
 import { clamp01, createNoise, lerp, smoothstep } from './noise.js';
 
 const SEGMENTS = 256;
 const CELL = WORLD_SIZE / SEGMENTS;
 const HALF = WORLD_SIZE / 2;
 const SIDE = SEGMENTS + 1;
+const PIECES = 4;
 
 const color = (hex) => new THREE.Color(hex);
 const GROUND = {
@@ -166,6 +168,7 @@ export function createTerrain(seed) {
       const path = smoothstep(1.7, 0.9, trodden + patch * 0.4) * (h > 0.4 ? 1 : 0);
       mixed.lerp(GROUND.terra, path * 0.9);
       grass *= 1 - path;
+      if (BARE.some(([bx, bz, hw, hd]) => Math.abs(x - bx) < hw + 0.6 && Math.abs(z - bz) < hd + 0.6)) grass = 0;
 
       const rock = smoothstep(0.75, 1.15, slope + patch * 0.12) * (h > 1.2 ? 1 : 0);
       mixed.lerp(patch > 0 ? GROUND.rocha : GROUND.rochaClara, rock);
@@ -190,27 +193,29 @@ export function createTerrain(seed) {
   function createMesh() {
     const positions = new Float32Array(SIDE * SIDE * 3);
     const colors = new Float32Array(SIDE * SIDE * 3);
-    const indices = new Uint32Array(SEGMENTS * SEGMENTS * 6);
-    let n = 0;
+    // Um só relevo, desenhado em pedaços para saltar os que estão fora da vista.
+    const pieces = Array.from({ length: PIECES * PIECES }, () => []);
+    const size = SEGMENTS / PIECES;
     for (let iz = 0; iz < SIDE; iz++) {
       for (let ix = 0; ix < SIDE; ix++) {
         const i = iz * SIDE + ix;
         positions.set([ix * CELL - HALF, heights[i], iz * CELL - HALF], i * 3);
         colors.set([tint[i * 4], tint[i * 4 + 1], tint[i * 4 + 2]], i * 3);
         if (ix < SEGMENTS && iz < SEGMENTS) {
-          indices.set([i, i + SIDE, i + 1, i + 1, i + SIDE, i + SIDE + 1], n);
-          n += 6;
+          const piece = Math.floor(iz / size) * PIECES + Math.floor(ix / size);
+          pieces[piece].push(i, i + SIDE, i + 1, i + 1, i + SIDE, i + SIDE + 1);
         }
       }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.setIndex(pieces.flat());
     geometry.computeVertexNormals();
 
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     material.onBeforeCompile = (shader) => {
+      fadeWithIsland(shader);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGround;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position;');
@@ -233,11 +238,22 @@ export function createTerrain(seed) {
           diffuseColor.rgb *= 0.86 + grain * 0.28;`,
         );
     };
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = 'terreno';
-    mesh.receiveShadow = true;
-    mesh.castShadow = true;
-    return mesh;
+    const group = new THREE.Group();
+    group.name = 'terreno';
+    const point = new THREE.Vector3();
+    for (const indices of pieces) {
+      const part = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'color']) part.setAttribute(name, geometry.attributes[name]);
+      part.setIndex(indices);
+      const box = new THREE.Box3();
+      for (const i of indices) box.expandByPoint(point.fromArray(positions, i * 3));
+      part.boundingBox = box;
+      part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const mesh = new THREE.Mesh(part, material);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
   }
 
   return {

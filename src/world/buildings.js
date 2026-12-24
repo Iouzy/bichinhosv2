@@ -82,16 +82,24 @@ function flowerBox(b, { x, y, z, width = 1.2 }) {
   }
 }
 
-function basket(b, x, y, z, r, color) {
-  b.cylinder(r, r * 0.82, r * 0.7, color, { x, y: y + r * 0.35, z, sides: 24 });
-  for (const h of [0.2, 0.45, 0.7]) b.add(new THREE.TorusGeometry(r * (0.84 + h * 0.24), 0.035, 6, 28).rotateX(Math.PI / 2), '#d6a765', { x, y: y + r * h, z });
+/** Caixa de cartão aberta, com as abas para fora. */
+function cardboardBox(b, x, y, z, w) {
+  const h = w * 0.62;
+  const card = '#c99a63';
+  b.box(w, 0.04, w, '#a97c4c', { x, y: y + 0.02, z, radius: 0.01 });
+  for (const [side, ry] of [[1, 0], [1, Math.PI / 2], [1, Math.PI], [1, -Math.PI / 2]]) {
+    const out = (d) => ({ x: x + Math.sin(ry) * d * side, z: z + Math.cos(ry) * d * side, ry });
+    b.box(w, h, 0.035, card, { ...out(w / 2), y: y + h / 2, top: '#d9ae78', radius: 0.01 });
+    b.box(w * 0.94, 0.03, w * 0.42, '#dcb480', { ...out(w * 0.69), y: y + h - 0.07, rx: 0.42, radius: 0.01 });
+  }
+  b.add(new THREE.TorusGeometry(w * 0.3, 0.09, 8, 20).rotateX(Math.PI / 2), '#f3e2c4', { x, y: y + 0.1, z });
 }
 
 function yarnBall(b, x, y, z, r, colors, strands) {
   b.ball(r * 0.96, colors[0], { x, y, z, sides: 24 });
   for (let i = 0; i < strands; i++) {
     const tilt = i * 2.4;
-    b.add(new THREE.TorusGeometry(r * (0.97 + (i % 3) * 0.015), r * 0.045, 5, 40), colors[i % colors.length], {
+    b.add(new THREE.TorusGeometry(r * (0.97 + (i % 3) * 0.015), r * 0.045, 4, 30), colors[i % colors.length], {
       x: x + Math.sin(i * 5.1) * r * 0.04,
       y: y + Math.cos(i * 3.7) * r * 0.04,
       z,
@@ -110,8 +118,21 @@ export function createBuildings(terrain, rng, colliders, decks) {
   solid.side = THREE.DoubleSide;
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   const lamps = [];
-  const block = (x, z, r) => colliders.push({ x, z, r });
-  const blockBox = (x, z, hw, hd, yaw = 0) => colliders.push({ x, z, hw, hd, yaw });
+  const novelo = new THREE.Group();
+  const strands = new THREE.Group();
+  const glowing = { uGlow: { value: 0 }, uFaded: { value: 0 } };
+  const wool = new THREE.MeshLambertMaterial({ vertexColors: true });
+  wool.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, glowing);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uGlow, uFaded;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4))) + vec3(0.2, 0.15, 0.14), uFaded * 0.7);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.75, 0.55) * uGlow;');
+  };
+  // `h` só nos grandes: é a altura que a câmara tem de respeitar.
+  const block = (x, z, r, h) => colliders.push({ x, z, r, h });
+  const blockBox = (x, z, hw, hd, yaw = 0, h) => colliders.push({ x, z, hw, hd, yaw, h });
 
   // A casa: o telhado tem duas orelhas de gato.
   {
@@ -143,16 +164,17 @@ export function createBuildings(terrain, rng, colliders, decks) {
     for (let i = 0; i < 9; i++) b.box(0.03, 0.02, 2.46, WOOD_DARK, { x: -3.2 + i * 0.8, y: 0.31, z: 4.2 });
     b.box(1.8, 0.16, 0.6, '#a59d98', { y: 0.06, z: 5.7 });
     b.box(1.9, 0.07, 0.75, '#e4a853', { y: 0.33, z: 3.7, radius: 0.03 });
-    // Cama do gatinho, taça e cesto dos novelos.
+    // Cama do gatinho, taça e a caixa onde ele aparece.
     b.add(new THREE.TorusGeometry(0.42, 0.15, 10, 28).rotateX(Math.PI / 2), '#6fa8c9', { x: -2.7, y: 0.45, z: 4.4 });
     b.cylinder(0.42, 0.42, 0.12, '#fff3dc', { x: -2.7, y: 0.4, z: 4.4 });
     b.cylinder(0.24, 0.19, 0.14, '#e8685f', { x: -1.5, y: 0.38, z: 4.8 });
     b.cylinder(0.19, 0.19, 0.02, '#7c4a33', { x: -1.5, y: 0.45, z: 4.8 });
-    basket(b, 2.4, 0.31, 4.4, 0.55, '#c08f52');
+    cardboardBox(b, 2.4, 0.31, 4.4, 0.85);
+    b.tube([[1.75, 0.34, 5.1], [2.0, 0.35, 5.25], [2.3, 0.36, 5.1], [2.42, 0.6, 4.95], [2.44, 0.9, 4.82], [2.5, 0.6, 4.6]], 0.025, '#5bb0c4');
     yarnBall(b, 2.95, 0.5, 5.05, 0.19, ['#f06a7a', '#ff8d95'], 7);
     yarnBall(b, 1.75, 0.46, 5.1, 0.15, ['#5bb0c4', '#86d0de'], 7);
-    decks.push({ x, z: z + 4.2, yaw: 0, hw: 3.6, hl: 1.25, height: () => y + 0.31 });
-    blockBox(x, z, 3.65, 3.15);
+    decks.push({ x, z: z + 4.2, yaw: 0, hw: 3.6, hl: 1.25, height: () => y + 0.335 });
+    blockBox(x, z, 3.65, 3.15, 0, 7.2);
     lamps.push([x - 1.35, y + 2.45, z + 3.2], [x + 1.35, y + 2.45, z + 3.2]);
   }
 
@@ -172,7 +194,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     roundDoor(b, { x: 0, y: 1.0, z: 1.85, color: '#d98a3d', r: 0.85 });
     roundWindow(b, 0.38, { x: 1.62, y: 1.9, z: 0.62, ry: 1.2 });
     roundWindow(b, 0.38, { x: -1.62, y: 1.9, z: 0.62, ry: -1.2 });
-    block(x, z, 2.25);
+    block(x, z, 2.25, 6);
   }
 
   // Vizinho 2: um bule de chá gigante, com fumo a sair do bico.
@@ -189,7 +211,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     roundDoor(b, { x: 0, y: 1.05, z: 2.62, color: '#e5735c', r: 0.9 });
     roundWindow(b, 0.45, { x: 1.75, y: 2.2, z: 2.28, ry: 0.65 });
     roundWindow(b, 0.45, { x: -1.75, y: 2.2, z: 2.28, ry: -0.65 });
-    block(x, z, 2.95);
+    block(x, z, 2.95, 5.2);
   }
 
   // Um toco de árvore com telhado de folhas.
@@ -209,7 +231,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     roundDoor(b, { x: 0, y: 1.1, z: 2.32, color: '#7d5aa6', r: 0.85 });
     roundWindow(b, 0.42, { x: 1.5, y: 2.3, z: 1.5, ry: 0.78 });
     roundWindow(b, 0.42, { x: -1.5, y: 2.3, z: 1.5, ry: -0.78 });
-    block(x, z, 2.9);
+    block(x, z, 2.9, 6.5);
   }
 
   // Praça: o novelo gigante que dá nome à ilha, e a banca.
@@ -226,8 +248,23 @@ export function createBuildings(terrain, rng, colliders, decks) {
       }
     }
     b.cylinder(1.5, 1.7, 0.45, '#a59d98', { y: 0.2, sides: 28, top: '#c9c1b9' });
-    yarnBall(b, 0, 1.75, 0, 1.45, ['#e8506a', '#f5788a', '#d93f5d', '#ff97a2'], 58);
-    block(x, z, 1.8);
+    novelo.position.set(x, y + 0.4, z);
+    const n = new Builder();
+    yarnBall(n, 0, 1.4, 0, 1.45, ['#e8506a', '#f5788a', '#d93f5d', '#ff97a2'], 58);
+    novelo.add(n.build(wool));
+    // Voltas de fio caídas à volta, que só se veem enquanto ele está desfeito.
+    const loose = new Builder();
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4;
+      loose.add(new THREE.TorusGeometry(0.4 + (i % 4) * 0.13, 0.055, 5, 26).rotateX(Math.PI / 2), i % 2 ? '#e8506a' : '#f5788a', {
+        x: Math.cos(a) * (1.1 + (i % 3) * 0.45), y: 0.06 + (i % 3) * 0.05, z: Math.sin(a) * (1.1 + (i % 3) * 0.45), rx: Math.sin(i * 3) * 0.12, s: [1.2, 1, 0.8], ry: i,
+      });
+    }
+    strands.position.set(x, y + 0.42, z);
+    strands.add(loose.build(wool));
+    group.add(novelo, strands);
+    lamps.push([x, y + 4, z]);
+    block(x, z, 1.8, 3.4);
 
     // O fio solto vai do novelo até ao cesto no alpendre.
     const thread = [[0.9, 0.5, -1.1], [1.6, 0, -2.6], [0.4, 0, -4.6], [-1.6, 0, -6.4], [-0.6, 0, -8.6], [-2.4, 0, -10.8], [-3.6, 0, -12.4]];
@@ -332,7 +369,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     b.lathe([[1.2, 10.7], [0.9, 11.4], [0.01, 12]], '#e4604e');
     b.ball(0.16, '#f2c14e', { y: 12.1 });
     roundDoor(b, { x: 0, y: 1.0, z: 2.08, color: '#3f6f9a', r: 0.8 });
-    block(x, z, 2.35);
+    block(x, z, 2.35, 12.3);
 
     const beam = new THREE.Mesh(
       new THREE.ConeGeometry(4.5, 60, 24, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 30),
@@ -364,7 +401,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     roundDoor(b, { x: 0, y: 1.0, z: 2.3, color: '#6d5aa8', r: 0.85 });
     roundWindow(b, 0.38, { x: 0, y: 3.3, z: 1.95 });
     b.cylinder(0.16, 0.16, 1.3, WOOD_DARK, { y: 5.5, z: 2.1, rx: Math.PI / 2 });
-    block(x, z, 2.55);
+    block(x, z, 2.55, 7.5);
 
     const s = new Builder();
     for (let i = 0; i < 4; i++) {
@@ -415,9 +452,9 @@ export function createBuildings(terrain, rng, colliders, decks) {
       if (Math.hypot(x - PLACES.praca.x, z - PLACES.praca.z) < 5.5) continue;
       b.at(x, y, z, Math.atan2(ax - x, az - z));
       b.cylinder(0.05, 0.09, 2.3, WOOD_DARK, { y: 1.1, sides: 8 });
-      b.tube([[0, 2.2, 0], [0, 2.55, 0.12], [0, 2.5, 0.45]], 0.04, WOOD_DARK);
+      b.tube([[0, 2.2, 0], [0, 2.55, 0.12], [0, 2.5, 0.45]], 0.04, WOOD_DARK, { steps: 6, sides: 5 });
       b.ball(0.19, '#ffd88a', { y: 2.22, z: 0.45, glow: true, sides: 12 });
-      b.lathe([[0.24, 2.32], [0.16, 2.44], [0.01, 2.5]], '#e8506a', { z: 0.45 });
+      b.lathe([[0.24, 2.32], [0.16, 2.44], [0.01, 2.5]], '#e8506a', { z: 0.45, sides: 12, detail: 4 });
       block(x, z, 0.16);
       lamps.push([x + ((ax - x) / 1.9) * 0.45, y + 2.2, z + ((az - z) / 1.9) * 0.45]);
     }
@@ -432,7 +469,12 @@ export function createBuildings(terrain, rng, colliders, decks) {
     return light;
   });
 
-  function update(dt, time, night, position) {
+  function update(dt, time, night, position, warmth) {
+    novelo.scale.setScalar(0.5 + warmth * 0.5);
+    strands.visible = warmth < 0.95;
+    strands.scale.set(1, 1 - warmth, 1);
+    glowing.uFaded.value = 1 - warmth;
+    glowing.uGlow.value = warmth * night * (0.55 + Math.sin(time * 1.4) * 0.08);
     sails.rotation.z = time * 0.45;
     beacon.rotation.y = time * 0.5;
     beacon.visible = night > 0.05;

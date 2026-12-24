@@ -3,6 +3,16 @@ import * as THREE from 'three';
 /** Valores partilhados por tudo o que abana com o vento. */
 export const wind = { uTime: { value: 0 }, uWind: { value: 1 }, uDay: { value: 1 } };
 
+/** 1 é a ilha com todas as cores; mais baixo, cores mais deslavadas. */
+export const vivid = { uVivid: { value: 1 } };
+
+export function fadeWithIsland(shader) {
+  Object.assign(shader.uniforms, vivid);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uVivid;')
+    .replace('#include <opaque_fragment>', 'outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.55, 0.15))), outgoingLight, uVivid);\n#include <opaque_fragment>');
+}
+
 // As folhas têm duas faces mas uma só normal, que aponta para fora da copa: assim a copa parece um volume.
 const SOFT_NORMAL = `
   float faceDirection = 1.0;
@@ -14,7 +24,11 @@ export function makeSoft(shader) {
 }
 
 /** Material simples, com a cor guardada nos vértices. */
-export const solidMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+export function solidMaterial() {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = fadeWithIsland;
+  return material;
+}
 
 /** `sway` diz quantos metros a planta abana por cada metro de altura. */
 export function plantMaterial({ sway, map = null }) {
@@ -27,6 +41,7 @@ export function plantMaterial({ sway, map = null }) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, wind);
     makeSoft(shader);
+    fadeWithIsland(shader);
     // Luz que atravessa as folhas: sem ela o lado da sombra fica cinzento.
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uDay;')

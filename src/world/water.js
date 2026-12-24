@@ -94,7 +94,7 @@ export function createWater(terrain, light) {
       },
     });
 
-  const seaGeometry = new THREE.PlaneGeometry(900, 900, 180, 180).rotateX(-Math.PI / 2);
+  const seaGeometry = new THREE.PlaneGeometry(900, 900, 60, 60).rotateX(-Math.PI / 2);
   seaGeometry.setAttribute('flow', new THREE.BufferAttribute(new Float32Array(seaGeometry.attributes.position.count * 2), 2));
   const sea = new THREE.Mesh(seaGeometry, makeMaterial('#5fd6cf', '#1f7fb8', 0.05, 5));
   sea.position.y = SEA_LEVEL;

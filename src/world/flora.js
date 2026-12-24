@@ -3,10 +3,12 @@ import { BIOMES, PLACES, WORLD_SIZE } from './layout.js';
 import { merge, paint } from './builder.js';
 import { leafTexture, plantMaterial, solidMaterial } from './materials.js';
 
+const ZONE = 44;
+const LIMB_SIDES = 6;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Copa feita de cartões com folhas, espalhados à superfície de umas bolas. */
-function canopy(rng, blobs, cards, size) {
+function canopy(rng, canopies, blobs, cards, size) {
   const positions = [];
   const normals = [];
   const uvs = [];
@@ -16,6 +18,7 @@ function canopy(rng, blobs, cards, size) {
   const high = Math.max(...blobs.map((b) => b[1] + b[3]));
   const total = blobs.reduce((sum, b) => sum + b[3] ** 2, 0);
   const quaternion = new THREE.Quaternion();
+  const quads = [];
   for (const [bx, by, bz, r] of blobs) {
     const count = Math.round((cards * r * r) / total);
     for (let i = 0; i < count; i++) {
@@ -29,15 +32,23 @@ function canopy(rng, blobs, cards, size) {
       quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), facing);
       const spin = new THREE.Quaternion().setFromAxisAngle(facing, rng() * Math.PI * 2);
       const s = size * (0.8 + rng() * 0.45);
-      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
-        const corner = new THREE.Vector3((u - 0.5) * s, (v - 0.5) * s, 0).applyQuaternion(quaternion).applyQuaternion(spin).add(center);
-        const normal = corner.clone().sub(middle).normalize().addScaledVector(out, 0.7).addScaledVector(UP, 0.25).normalize();
-        const light = 0.5 + 0.55 * THREE.MathUtils.smoothstep(corner.y, low, high);
-        positions.push(...corner);
-        normals.push(...normal);
-        uvs.push(u, v);
-        colors.push(light, light, light);
-      }
+      quads.push({ out, center, spin, s, facing: quaternion.clone() });
+    }
+  }
+  // Baralhados, para se poder desenhar só uma parte e a copa continuar inteira.
+  for (let i = quads.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [quads[i], quads[j]] = [quads[j], quads[i]];
+  }
+  for (const { out, center, spin, s, facing } of quads) {
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+      const corner = new THREE.Vector3((u - 0.5) * s, (v - 0.5) * s, 0).applyQuaternion(facing).applyQuaternion(spin).add(center);
+      const normal = corner.clone().sub(middle).normalize().addScaledVector(out, 0.7).addScaledVector(UP, 0.25).normalize();
+      const light = 0.5 + 0.55 * THREE.MathUtils.smoothstep(corner.y, low, high);
+      positions.push(...corner);
+      normals.push(...normal);
+      uvs.push(u, v);
+      colors.push(light, light, light);
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -45,16 +56,17 @@ function canopy(rng, blobs, cards, size) {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  canopies.push(geometry);
   return geometry;
 }
 
 function limb(points, thick, thin, bottom, top) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-  const steps = points.length * 3;
-  const geometry = new THREE.TubeGeometry(curve, steps, 1, 8);
+  const steps = points.length * 2;
+  const geometry = new THREE.TubeGeometry(curve, steps, 1, LIMB_SIDES);
   const position = geometry.attributes.position;
   for (let i = 0; i < position.count; i++) {
-    const t = Math.floor(i / 9) / steps;
+    const t = Math.floor(i / (LIMB_SIDES + 1)) / steps;
     const c = curve.getPointAt(t);
     const flare = t < 0.12 ? 1 + (0.12 - t) * 5 : 1;
     const r = THREE.MathUtils.lerp(thick, thin, t) * flare;
@@ -135,7 +147,7 @@ function palmCrown() {
 }
 
 function flowerGeometry(petals, petalLength) {
-  const parts = [paint(new THREE.CylinderGeometry(0.012, 0.016, 0.34, 4).translate(0, 0.17, 0), '#6fa04a')];
+  const parts = [paint(new THREE.CylinderGeometry(0.012, 0.016, 0.34, 3, 1, true).translate(0, 0.17, 0), '#6fa04a')];
   for (let i = 0; i < petals; i++) {
     parts.push(
       paint(
@@ -155,12 +167,12 @@ function flowerGeometry(petals, petalLength) {
 
 function lavenderGeometry() {
   const parts = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     const lean = 0.28;
-    const turn = (i / 6) * Math.PI * 2;
+    const turn = (i / 5) * Math.PI * 2;
     const place = (g) => g.rotateX(lean).rotateY(turn);
-    parts.push(paint(place(new THREE.CylinderGeometry(0.01, 0.015, 0.4, 3).translate(0, 0.2, 0)), '#7d9f6a'));
-    parts.push(paint(place(new THREE.ConeGeometry(0.045, 0.34, 5).translate(0, 0.52, 0)), '#7a5cc4', '#b698f0'));
+    parts.push(paint(place(new THREE.CylinderGeometry(0.01, 0.015, 0.4, 3, 1, true).translate(0, 0.2, 0)), '#7d9f6a'));
+    parts.push(paint(place(new THREE.ConeGeometry(0.05, 0.34, 5, 1, true).translate(0, 0.52, 0)), '#7a5cc4', '#b698f0'));
   }
   return merge(parts);
 }
@@ -213,26 +225,38 @@ export function createFlora(terrain, rng, colliders) {
     return spots;
   };
 
+  const canopies = [];
+  let share = 1;
   const dummy = new THREE.Object3D();
-  const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08 } = {}) => {
-    if (!spots.length) return;
-    const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
+  const small = []; // plantas miúdas, que ao longe nem se veem
+  const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08, reach = Infinity } = {}) => {
+    // Por zonas, para não se desenhar o que está fora da vista.
+    const zones = new Map();
+    for (const spot of spots) {
+      const id = `${Math.floor(spot.x / ZONE)},${Math.floor(spot.z / ZONE)}`;
+      if (!zones.has(id)) zones.set(id, []);
+      zones.get(id).push(spot);
+    }
     const shade = new THREE.Color();
-    spots.forEach((spot, i) => {
-      dummy.position.set(spot.x, spot.y - sink, spot.z);
-      dummy.rotation.set(0, spot.turn, 0);
-      dummy.scale.setScalar(spot.s);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      if (colors) {
-        const pick = Math.floor(rng() * colors.length);
-        mesh.setColorAt(i, shade.copy(colors[pick]).lerp(colors[(pick + 1) % colors.length], rng() * 0.5));
-      }
-    });
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
+    for (const members of zones.values()) {
+      const mesh = new THREE.InstancedMesh(geometry, material, members.length);
+      members.forEach((spot, i) => {
+        dummy.position.set(spot.x, spot.y - sink, spot.z);
+        dummy.rotation.set(0, spot.turn, 0);
+        dummy.scale.setScalar(spot.s);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        if (colors) {
+          const pick = Math.floor(rng() * colors.length);
+          mesh.setColorAt(i, shade.copy(colors[pick]).lerp(colors[(pick + 1) % colors.length], rng() * 0.5));
+        }
+      });
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      if (reach < Infinity) small.push({ mesh, reach, sphere: mesh.boundingSphere });
+      group.add(mesh);
+    }
   };
 
   const trunk = (...args) => merge([
@@ -252,15 +276,15 @@ export function createFlora(terrain, rng, colliders) {
 
   const oaks = block(scatter(9.5, (s) => treeSpot(['prado', 'montanha'])(s) && rng() < 0.62), 0.42);
   plant(trunk('#6b4a35', '#94694a'), wood, oaks);
-  plant(canopy(rng, roundBlobs, 150, 1.15), leaves, oaks, { colors: palette('#6fb03f', '#4f9a3f', '#8cc24a', '#5ba84c') });
+  plant(canopy(rng, canopies, roundBlobs, 150, 1.15), leaves, oaks, { colors: palette('#6fb03f', '#4f9a3f', '#8cc24a', '#5ba84c') });
 
   const cherries = block(scatter(6.6, (s) => treeSpot(['cerejeiras'])(s) && rng() < 0.85, BIOMES.cerejeiras), 0.42);
   plant(trunk('#5a3c3c', '#80585a'), wood, cherries);
-  plant(canopy(rng, wideBlobs, 170, 1.05), blossom, cherries, { colors: palette('#ffb3cf', '#ff9cc2', '#ffd2e2', '#fbe3ec') });
+  plant(canopy(rng, canopies, wideBlobs, 170, 1.05), blossom, cherries, { colors: palette('#ffb3cf', '#ff9cc2', '#ffd2e2', '#fbe3ec') });
 
   const maples = block(scatter(6.8, (s) => treeSpot(['outono'])(s) && rng() < 0.85, BIOMES.outono), 0.42);
   plant(trunk('#5f4636', '#8a6a50'), wood, maples);
-  plant(canopy(rng, roundBlobs, 150, 1.15), leaves, maples, { colors: palette('#f08a2c', '#e2562b', '#f7b733', '#cc3f33') });
+  plant(canopy(rng, canopies, roundBlobs, 150, 1.15), leaves, maples, { colors: palette('#f08a2c', '#e2562b', '#f7b733', '#cc3f33') });
 
   const pines = block(
     scatter(4.9, (s) => (treeSpot(['pinhal'])(s) && rng() < 0.85) || (treeSpot(['montanha'])(s) && rng() < 0.16)).map((s) => ({ ...s, s: s.s * 1.35 })),
@@ -277,7 +301,7 @@ export function createFlora(terrain, rng, colliders) {
   plant(palmCrown(), needles, palms);
 
   const bushes = scatter(6.4, (s) => s.y > 1.9 && s.y < 13 && slopeAt(s.x, s.z) < 0.8 && biomeAt(s.x, s.z) !== 'alfazema' && free(s.x, s.z, 0.6) && rng() < 0.42);
-  plant(canopy(rng, [[0, 0.45, 0, 0.62], [0.55, 0.32, 0.15, 0.45], [-0.45, 0.34, -0.25, 0.48]], 62, 0.72), leaves, bushes, {
+  plant(canopy(rng, canopies, [[0, 0.45, 0, 0.62], [0.55, 0.32, 0.15, 0.45], [-0.45, 0.34, -0.25, 0.48]], 62, 0.72), leaves, bushes, {
     colors: palette('#5f9f45', '#7db551', '#4b8a4a'),
   });
 
@@ -300,7 +324,7 @@ export function createFlora(terrain, rng, colliders) {
   ];
   for (const [geometry, colors, phase] of kinds) {
     const spots = scatter(1.5, (s) => patchy(s, phase) && meadow(s) && free(s.x, s.z, 0.1) && rng() < 0.75);
-    plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { colors, shadow: false, sink: 0.02 });
+    plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { colors, shadow: false, sink: 0.02, reach: 55 });
   }
 
   // Alfazema em filas, à volta do moinho.
@@ -316,7 +340,7 @@ export function createFlora(terrain, rng, colliders) {
       lavender.push({ x, y, z, s: 0.95 + rng() * 0.4, turn: rng() * 6 });
     }
   }
-  plant(lavenderGeometry(), petals, lavender, { shadow: false, sink: 0.02 });
+  plant(lavenderGeometry(), petals, lavender, { shadow: false, sink: 0.02, reach: 110 });
 
   // Juncos e nenúfares na lagoa.
   const lake = { ...PLACES.lagoa, r: 20 };
@@ -328,7 +352,7 @@ export function createFlora(terrain, rng, colliders) {
       return i % 2 ? stem : merge([stem, paint(lean(new THREE.CapsuleGeometry(0.045, 0.2, 3, 6).translate(0, h * 0.92, 0)), '#7a4d2f')]);
     }),
   );
-  plant(reed, petals, scatter(1.3, (s) => s.y > 0.45 && s.y < 1.15 && riverDistance(s.x, s.z) < 4 && pathDistance(s.x, s.z) > 2 && rng() < 0.4, lake), { shadow: false });
+  plant(reed, petals, scatter(1.3, (s) => s.y > 0.45 && s.y < 1.15 && riverDistance(s.x, s.z) < 4 && pathDistance(s.x, s.z) > 2 && rng() < 0.4, lake), { shadow: false, reach: 70 });
   const pads = scatter(1.8, (s) => riverDistance(s.x, s.z) < -1 && rng() < 0.38, { ...lake, r: 12 });
   const pad = paint(new THREE.CircleGeometry(0.42, 18, 0.25, 5.8).rotateX(-Math.PI / 2), '#4f9d56');
   const lily = merge(
@@ -342,7 +366,17 @@ export function createFlora(terrain, rng, colliders) {
   plant(merge([pad]), solidDouble(), floating, { shadow: false, sink: 0 });
   plant(lily, solidDouble(), floating.filter((_, i) => i % 3 === 0), { shadow: false, sink: -0.01 });
 
-  return { group, scatter, free, spots: { oaks, pines, cherries, maples } };
+  function update(position) {
+    for (const { mesh, reach, sphere } of small) mesh.visible = sphere.center.distanceTo(position) - sphere.radius < reach * share;
+  }
+
+  /** `level` de 0 a 1: quantas folhas e até onde se veem as plantas miúdas. */
+  function setDetail(level) {
+    share = level;
+    for (const geometry of canopies) geometry.setDrawRange(0, Math.round((geometry.attributes.position.count / 6) * level) * 6);
+  }
+
+  return { group, update, setDetail, scatter, free, spots: { oaks, pines, cherries, maples } };
 }
 
 function solidDouble() {

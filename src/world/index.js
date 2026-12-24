@@ -11,17 +11,19 @@ import { createBuildings } from './buildings.js';
 import { createCascade } from './cascade.js';
 import { createPickups } from './pickups.js';
 import { createAmbience } from './ambience.js';
+import { createFauna } from './fauna.js';
+import { createRain, weatherAt } from './weather.js';
 import { createPhysics } from './physics.js';
-import { wind } from './materials.js';
+import { vivid, wind } from './materials.js';
 
-const SHADOW_REACH = 34;
 const SHADOW_SIZE = 2048;
 
 const SEED = 2412;
+const GRAY = new THREE.Color('#93a5b5');
 const WHITE = new THREE.Color('#ffffff');
 
 /** A Ilha do Novelo. Ver docs/CONTRATO.md. */
-export function createWorld({ scene, quality }) {
+export function createWorld({ scene, quality, events, clock }) {
   const rng = createRng(SEED);
   const colliders = [];
   const decks = [];
@@ -35,10 +37,13 @@ export function createWorld({ scene, quality }) {
   const buildings = createBuildings(terrain, rng, colliders, decks);
   const flora = createFlora(terrain, rng, colliders);
   const pickups = createPickups(terrain, flora, rng);
-  const grass = createGrass(terrain, rng, quality === 'baixa' ? 14000 : 42000);
+  const grass = createGrass(terrain, rng);
   const cascade = createCascade(terrain, rng, colliders);
   const ambience = createAmbience(rng, buildings.smoke);
+  const fauna = createFauna(terrain, rng);
+  const rain = createRain(rng);
   group.add(
+    fauna.group, rain.mesh,
     sky.mesh, terrain.createMesh(), ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
   );
@@ -46,11 +51,27 @@ export function createWorld({ scene, quality }) {
   const sun = new THREE.DirectionalLight('#ffffff', 1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
-  Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 160 });
+  Object.assign(sun.shadow.camera, { near: 1, far: 160 });
+  let shadowReach = 0;
   sun.shadow.normalBias = 0.06;
   sun.shadow.bias = -0.0006;
   const ambient = new THREE.HemisphereLight('#ffffff', '#ffffff', 1);
   group.add(sun, sun.target, ambient);
+
+  function setQuality(level) {
+    const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
+    grass.setDensity(level === 'baixa' ? 0.3 : 1);
+    flora.setDetail(level === 'baixa' ? 0.55 : 1);
+    shadowReach = level === 'baixa' ? 20 : 34;
+    Object.assign(sun.shadow.camera, { left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach });
+    sun.shadow.camera.updateProjectionMatrix();
+    if (sun.shadow.mapSize.x === size) return;
+    sun.shadow.mapSize.set(size, size);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }
+  setQuality(quality);
+  events?.on('qualidade', (change) => setQuality(change.quality));
 
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
@@ -61,7 +82,7 @@ export function createWorld({ scene, quality }) {
   // Os sítios pequenos vêm antes dos grandes que os contêm: o jogo fica com o primeiro que servir.
   const places = Object.fromEntries(
     [
-      spot('caixa', 'Cesto dos novelos', casa.x + 2.4, casa.z + 4.4, 1.4),
+      spot('caixa', 'Caixa de cartão', casa.x + 2.4, casa.z + 4.4, 1.4),
       spot('taca', 'Taça', casa.x - 1.5, casa.z + 4.8, 1.2),
       spot('cama', 'Cama do gatinho', casa.x - 2.7, casa.z + 4.4, 1.2),
       spot('banca', 'Banca', PLACES.praca.x + 3.2, PLACES.praca.z + 2.1, 2, 1.24),
@@ -90,6 +111,9 @@ export function createWorld({ scene, quality }) {
     { species: 'cachorro', x: 20, z: 68, r: 7 },
   ];
 
+  const weather = { rain: 0, rainbow: 0 };
+  let warmth = 1;
+  let warmthGoal = 1;
   let elapsed = 0;
   const anchor = new THREE.Vector3();
   const right = new THREE.Vector3();
@@ -97,7 +121,20 @@ export function createWorld({ scene, quality }) {
 
   function update(dt, { hour = 10, playerPos = places.casa } = {}) {
     elapsed += dt;
+    warmth += (warmthGoal - warmth) * (1 - Math.exp(-dt * 0.7));
+    vivid.uVivid.value = 0.6 + warmth * 0.4;
     sampleDaylight(hour / 24, light);
+    Object.assign(weather, weatherAt(clock?.day ?? 0, hour));
+    // Com chuva o céu fica cinzento, o sol esconde-se e vê-se menos ao longe.
+    const gray = GRAY.clone().multiplyScalar(1 - light.night * 0.82);
+    light.top.lerp(gray, weather.rain * 0.6);
+    light.horizon.lerp(gray, weather.rain * 0.55);
+    light.sunPower *= 1 - weather.rain * 0.7;
+    wind.uWind.value = 1 + weather.rain * 0.9;
+    sky.uniforms.uCloudiness.value = 0.35 + weather.rain * 0.6;
+    sky.uniforms.uRainbow.value = weather.rainbow;
+    scene.fog.near = 60 - weather.rain * 35;
+    scene.fog.far = 340 - weather.rain * 160;
     wind.uTime.value = elapsed;
     wind.uDay.value = 1 - light.night * 0.85;
     sky.uniforms.uTime.value = elapsed;
@@ -116,7 +153,7 @@ export function createWorld({ scene, quality }) {
     ambient.intensity = light.ambient;
 
     // A sombra acompanha quem joga em passos de um texel, para as bordas não tremerem.
-    const texel = (SHADOW_REACH * 2) / SHADOW_SIZE;
+    const texel = (shadowReach * 2) / sun.shadow.mapSize.x;
     right.set(0, 1, 0).cross(light.lightDirection).normalize();
     up.copy(light.lightDirection).cross(right);
     const a = playerPos.x * right.x + playerPos.z * right.z;
@@ -127,10 +164,13 @@ export function createWorld({ scene, quality }) {
     sun.position.copy(anchor).addScaledVector(light.lightDirection, 80);
 
     grass.update(playerPos);
+    flora.update(anchor);
     cascade.update(elapsed, light);
-    buildings.update(dt, elapsed, light.night, playerPos);
+    buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos);
-    pickups.update(dt);
+    fauna.update(dt, elapsed, (1 - light.night) * (1 - weather.rain), playerPos);
+    rain.update(elapsed, weather.rain, light.night, playerPos);
+    pickups.update(dt, playerPos);
   }
   update(0);
 
@@ -147,6 +187,18 @@ export function createWorld({ scene, quality }) {
     pickups: pickups.list,
     take: pickups.take,
     light,
+    weather,
+    /** O que é alto demais para a câmara atravessar: círculos com o topo em `y + h`. */
+    colliders: colliders
+      .filter((c) => c.h)
+      .map((c) => ({ x: c.x, z: c.z, r: c.r ?? Math.hypot(c.hw, c.hd), y: terrain.groundHeightAt(c.x, c.z), h: c.h })),
+    /** 0: novelo desfeito e ilha deslavada. 1: tudo com cor. Muda aos poucos, menos antes do primeiro instante. */
+    setWarmth(value) {
+      warmthGoal = Math.min(1, Math.max(0, value));
+      if (elapsed === 0) warmth = warmthGoal;
+    },
+    /** Baixa a erva entre dois pontos; sem argumentos, volta a crescer. */
+    setTrail: grass.setTrail,
     update,
   };
 }
