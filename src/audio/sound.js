@@ -55,6 +55,7 @@ export function createSound(game) {
     'animal:comeu': () => [0, 0.14, 0.28].forEach((at) => tone(190, { at, length: 0.07, gain: 0.12, type: 'square', to: 90 })),
     'animal:brincou': () => chime([7, 12, 9, 14], 0.07),
     'animal:adotado': () => chime([0, 4, 7, 12, 16], 0.1),
+    'decor:pos': () => [0, 0.12].forEach((at) => tone(150, { at, length: 0.09, gain: 0.2, type: 'triangle', to: 80 })),
     'missao:passo': () => chime([7, 12]),
     'missao:capitulo': () => chime([0, 4, 7, 12, 7, 12, 16], 0.11),
     'horta:semeou': () => tone(160, { length: 0.12, to: 90 }),
