@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as life from '../src/animals/life/needs.js';
 import { SPECIES } from '../src/animals/species/index.js';
 import { WARDROBE, wool } from '../src/animals/wardrobe.js';
+import { Critter } from '../src/animals/life/Critter.js';
 import { Body } from '../src/animals/sdf.js';
 import { expandBones } from '../src/animals/rig.js';
 import { ITEMS } from '../src/items/items.js';
@@ -73,4 +74,18 @@ test('o guarda-roupa tem três sítios, sem ids repetidos, e a lã uma cor por e
     for (const o of options) assert.ok(o.name && o.icon && /^#[0-9a-f]{6}$/.test(o.color), o.id);
   }
   assert.equal(new Set(Object.keys(SPECIES).map(wool)).size, Object.keys(SPECIES).length);
+});
+
+test('o ouriço fecha-se quando alguém chega e abre-se com sossego', () => {
+  const gained = [];
+  const hedgehog = Object.assign(Object.create(Critter.prototype), {
+    state: { trust: 5, species: 'ourico' }, body: { play() {} }, goal: null,
+    herd: { emote() {}, addTrust: (_, n) => gained.push(n) },
+  });
+  assert.equal(hedgehog.hide(4, 3.4), true);
+  for (let i = 0; i < 20; i++) hedgehog.hide(3, 3.4);
+  assert.ok(hedgehog.curled, 'enquanto alguém se mexe, não espreita');
+  for (let i = 0; i < 12; i++) hedgehog.hide(3, 0);
+  assert.equal(hedgehog.curled, false);
+  assert.deepEqual(gained, [5]);
 });
