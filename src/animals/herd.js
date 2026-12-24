@@ -58,7 +58,7 @@ class Herd {
     this.latest = [];
     this.thought = createThought();
     this.group.add(this.thought.sprite);
-    for (const name of ['animal:brincou', 'animal:comeu', 'animal:truque', 'animal:aula', 'animal:vestiu']) {
+    for (const name of ['animal:brincou', 'animal:comeu', 'animal:truque', 'animal:aula', 'animal:vestiu', 'animal:jogo']) {
       game.events.on(name, (e) => e.animal && this.answered(name, e));
     }
 
@@ -304,7 +304,8 @@ class Herd {
     if (animal.boxed || (!animal.adopted && animal.state.trust >= 100)) return [{ id: 'adotar', label: animal.boxed ? 'Adotar o gatinho' : 'Convidar para viver contigo', icon: '🐾' }];
     if (['comer', 'novelo', 'fugir'].includes(animal.task?.kind)) return [];
     if (animal.curled) return [{ id: 'esperar', label: 'Esperar quietinho', icon: '🤫' }];
-    if (this.menu?.animal === animal) return this.trickMenu(animal);
+    if (animal.task?.kind === 'esconder') return [];
+    if (this.menu?.animal === animal) return this.menu.games ? this.gameMenu() : this.trickMenu(animal);
     const food = this.foodFor(animal);
     const eat = { id: 'comer', label: food ? 'Dar de comer' : 'Tem fome?', icon: FOOD_ICONS[food ?? animal.body.species.food] };
     if (!animal.adopted) {
@@ -318,6 +319,57 @@ class Herd {
     out.push({ id: 'truques', label: 'Truques', icon: '🎓' });
     out.push(animal.state.follow ? { id: 'ficar', label: 'Fica em casa', icon: '🏡' } : { id: 'seguir', label: 'Vem comigo', icon: '👣' });
     return out;
+  }
+
+  gameMenu() {
+    return [
+      { id: 'jogo:novelo', label: 'Atirar um novelo', icon: '🧶' },
+      { id: 'jogo:escondidas', label: 'Jogar às escondidas', icon: '🙈' },
+      { id: 'voltar', label: 'Voltar', icon: '↩️' },
+    ];
+  }
+
+  /** O bicho vai esconder-se atrás de uma árvore ou de um muro ali perto, e tu procuras. */
+  hideAndSeek(animal) {
+    const { player, world } = this.game, p = player.position;
+    if (this.list.some((a) => a.task?.kind === 'esconder')) return this.game.notify('Ainda há alguém escondido. Encontra-o primeiro!');
+    if (this.room(p)) return this.game.notify('Aqui dentro não há onde esconder. Vamos lá para fora?');
+    if (animal.state.needs.sono < 12) return this.game.notify(`${animal.name} está com muito sono para brincar.`);
+    let best = null;
+    const at = new THREE.Vector3();
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 8;
+      const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
+      world.resolve(at.set(x, 0, z), animal.body.radius + 0.25);
+      const moved = Math.hypot(at.x - x, at.z - z);
+      if (world.isWater(at.x, at.z) || this.room(at)) continue;
+      // Encostado a um obstáculo e do lado de lá é onde melhor se esconde.
+      const behind = moved > 0.02 ? 1 + ((at.x - x) * Math.sin(a) + (at.z - z) * Math.cos(a)) / moved : 0;
+      if (!best || behind > best.score) best = { score: behind, x: at.x, z: at.z };
+    }
+    if (!best) return this.game.notify('Aqui não há onde esconder. Tenta noutro sítio.');
+    animal.begin('esconder', { at: best });
+    animal.body.setMood('feliz');
+    this.game.notify(`${animal.name} foi esconder-se. Conta até cinco e vai à procura! 🙈`);
+    return true;
+  }
+
+  /** Acabou o jogo: encontraste-o ou cansou-se de esperar. */
+  found(animal, seconds) {
+    const { state, body } = animal;
+    life.fill(state, 'diversao', 45);
+    if (seconds === null) {
+      this.game.notify(`${animal.name} cansou-se de esperar e vem ter contigo. Escondeu-se mesmo bem!`);
+      return;
+    }
+    state.bond = Math.min(100, state.bond + 2);
+    this.effects.burst('estrela', body.above(), 8, { spread: 0.4, life: 1.6 });
+    this.effects.burst('coracao', body.above(), 5, { spread: 0.3 });
+    const time = Math.max(1, Math.round(seconds)), record = state.record && time < state.record;
+    state.record = Math.min(state.record ?? Infinity, time);
+    this.game.notify(`Encontraste ${animal.name} em ${time} segundos!${record ? ' É o teu recorde 🏆' : ''}`);
+    this.remember(animal, 'escondidas');
+    this.game.events.emit('animal:jogo', { animal, game: 'escondidas', seconds: time });
   }
 
   /** Botões dos truques: a lição seguinte, os que já sabe e a saída, sempre cinco no máximo. */
@@ -409,7 +461,12 @@ class Herd {
         break;
       }
       case 'comer': this.feed(animal); break;
+      case 'jogo:escondidas': this.menu = null; this.hideAndSeek(animal); break;
+      case 'jogo:novelo':
       case 'brincar': {
+        // Os teus bichos sabem mais do que uma brincadeira: escolhe-se qual.
+        if (state.adopted && id === 'brincar') { this.menu = { animal, games: true, page: 0, idle: 0 }; animal.wakeUp(); animal.stop(); break; }
+        this.menu = null;
         if (state.needs.sono < 12) { this.game.notify(`${animal.name} está com muito sono para brincar.`); break; }
         const yarn = this.freeYarn();
         const from = player.position.clone().setY(player.position.y + 0.9);
@@ -698,6 +755,8 @@ class Herd {
     if (!state.adopted) return;
     const up = story.levelUp(state);
     if (up) {
+      // A primeira prenda não se faz esperar.
+      if (up.index === 1) animal.gift = Math.min(animal.gift, 12);
       this.effects.burst('estrela', animal.body.above(), 10, { spread: 0.4, life: 1.8 });
       this.game.notify(up.name === 'Inseparáveis' ? `Tu e ${animal.name} são inseparáveis! ${up.gain} ${up.icon}` : `Tu e ${animal.name}: ${up.name.toLowerCase()}! ${up.gain} ${up.icon}`);
       this.game.events.emit('animal:nivel', { animal, level: up.index, name: up.name });
@@ -804,7 +863,8 @@ class Herd {
     }
     for (const y of this.yarns) y.update(dt, this.game.world);
     const asking = this.asking();
-    const show = asking && !asking.asleep && asking.position.distanceTo(p) < 14;
+    // O balão não pode denunciar quem está escondido.
+    const show = asking && !asking.asleep && asking.task?.kind !== 'esconder' && asking.position.distanceTo(p) < 14;
     this.thought.show(show ? story.describeRequest(this.saved.request).icon : null);
     if (show) {
       const { sprite } = this.thought;

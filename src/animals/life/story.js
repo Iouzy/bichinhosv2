@@ -23,6 +23,7 @@ const MEMORIES = {
   regresso: { icon: '🏡', text: () => 'Fez uma festa quando voltaste.' },
   nasceu: { icon: '🐣', text: (names) => `Nasceu na ilha, da família de ${names}.` },
   cria: { icon: '🍼', text: (name) => `Teve uma cria: ${name}.` },
+  escondidas: { icon: '🙈', text: () => 'Jogou às escondidas contigo.' },
   porsol: { icon: '🌇', text: () => 'Viu o pôr do sol contigo.' },
   inseparaveis: { icon: '🏅', text: () => 'Ficaram inseparáveis.' },
 };
@@ -73,6 +74,7 @@ const REQUESTS = [
   { id: 'miminho', icon: '😋', text: (what) => `Apetece-lhe ${ITEMS[what].name.toLowerCase()}`, event: 'animal:comeu', needs: (s, ctx) => pick(ctx.treats, ctx.random) },
   { id: 'truque', icon: '🎪', text: () => 'Quer mostrar-te um truque', event: 'animal:truque', needs: (s) => TRICKS.some((t) => knows(s, t.id)) },
   { id: 'aula', icon: '🎓', text: () => 'Quer aprender um truque', event: 'animal:aula', needs: (s) => TRICKS.some((t) => !knows(s, t.id) && s.bond >= t.bond) },
+  { id: 'escondidas', icon: '🙈', text: () => 'Quer jogar às escondidas', event: 'animal:jogo' },
   { id: 'vestir', icon: '👒', text: () => 'Quer experimentar uma roupa', event: 'animal:vestiu' },
   { id: 'mar', icon: '🌊', text: () => 'Quer ver o mar', place: 'praia' },
   { id: 'lagoa', icon: '🪷', text: () => 'Quer passear até à lagoa', place: 'lagoa' },
