@@ -50,6 +50,7 @@ export class Input {
     else if (e.code === 'KeyB') this.game.hud.openPanel('mochila');
     else if (e.code === 'KeyJ') this.game.hud.openPanel('diario');
     else if (e.code === 'KeyM') this.game.hud.openPanel('mapa');
+    else if (e.code === 'KeyV') this.game.hud.openPanel('visitas');
   }
 
   pointerDown(e, canvas) {

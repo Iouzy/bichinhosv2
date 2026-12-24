@@ -141,6 +141,7 @@ export function createNeighbours(game) {
     },
     /** A história que alguém já tem confiança para contar, uma só vez. */
     nextTale() {
+      if (game.visit) return null;
       for (const n of list) {
         const told = tales[n.id] ?? 0;
         const tale = TALES[n.id]?.[told];

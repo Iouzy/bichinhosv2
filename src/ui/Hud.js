@@ -1,5 +1,8 @@
 import { ITEMS } from '../items/items.js';
 import { packSave, unpackSave } from '../core/luggage.js';
+import { cleanCode, cleanText } from '../net/protocol.js';
+import { canVisit } from '../net/transport.js';
+import { GESTURES } from '../net/visits.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
 import { RECIPES, canMake, make } from '../items/recipes.js';
 import { CLOTH_COLORS } from '../player/look.js';
@@ -12,7 +15,8 @@ import { FIRESIDE } from '../quests/fireside.js';
 import { SPECIES } from '../animals/species/index.js';
 import { button, el } from './dom.js';
 import { drawMap } from './map.js';
-import { Wardrobe } from './Wardrobe.js';
+import { clothesOf } from '../player/look.js';
+import { MAX_OUTFITS, Wardrobe } from './Wardrobe.js';
 
 const SEASON_ICONS = { primavera: '🌸', verao: '☀️', outono: '🍂', inverno: '❄️' };
 const meter = (value, label) => el('div.fio', { role: 'meter', 'aria-label': label, 'aria-valuenow': Math.round(value), 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i', { style: `width:${value}%` }));
@@ -41,12 +45,14 @@ export class Hud {
     this.night = el('div.noite', { hidden: true }, 'Boa noite');
     const open = (id, icon, label, key) => button(icon, () => this.openPanel(id), 'redondo', { title: `${label} (${key})`, 'aria-label': label });
     root.append(
-      el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest),
-      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
-      this.pet, this.actionsBox, this.toastBox, this.bubble, this.stick, this.overlay, this.night,
+      el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest, this.pet),
+      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('visitas', '👥', 'Visitas', 'V'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
+      this.actionsBox, this.toastBox, this.bubble, this.stick, this.overlay, this.night,
     );
 
     game.events.on('animal:falou', ({ animal, text }) => this.say(animal, text));
+    game.events.on('visita:estado', () => this.panel?.id === 'visitas' && this.refresh());
+    game.events.on('visita:chegou', () => this.panel?.id === 'visitas' && this.refresh());
     game.events.on('aviso', ({ text }) => this.toast(text));
     game.events.on('item:apanhado', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${ITEMS[kind].name.toLowerCase()}`));
     game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
@@ -79,7 +85,7 @@ export class Hud {
     const { camera } = this.game;
     const { position } = this.speech.animal;
     const p = position.clone();
-    p.y += 1.1;
+    p.y += this.speech.animal.height ?? 1.1;
     const near = p.distanceTo(camera.position) < 22;
     p.project(camera);
     this.bubble.hidden = this.speech.left <= 0 || !near || p.z > 1 || !!this.panel;
@@ -96,6 +102,7 @@ export class Hud {
   }
 
   update(dt) {
+    this.root.classList.toggle('sessao', this.game.cinema.watching);
     const { game } = this;
     this.updateSpeech(dt);
     for (const t of this.toasts) if ((t.left -= dt) <= 0) t.node.remove();
@@ -138,7 +145,9 @@ export class Hud {
 
   /** Abre o que houver por contar: a caixa do dia, uma carta ou a página seguinte da história. */
   tellStory() {
-    const { days } = this.game;
+    const { days, visits } = this.game;
+    const together = visits.duo.takePage();
+    if (together) return this.openPanel('livro', { ...together, at: 0 });
     const box = days.greet();
     if (box) return this.openPanel('regresso', box);
     const letter = days.takeLetter();
@@ -149,33 +158,51 @@ export class Hud {
   }
 
   updateQuest() {
+    if (this.game.visit) return this.updateVisit();
     const q = this.game.quests.now();
     const { days } = this.game;
     const knots = days.open() ? days.plan() : [];
     const missing = this.game.quests.missing();
     const waiting = missing > 0 && `A história continua daqui a ${missing} ${missing === 1 ? 'carta' : 'cartas'}.`;
-    const key = JSON.stringify([q, knots, missing]);
+    const duo = this.game.visits.duo.now();
+    const key = JSON.stringify([q, knots, missing, duo]);
     if (key === this.questKey) return;
     this.questKey = key;
-    if (q) {
+    if (duo) {
+      this.quest.replaceChildren(el('h2', {}, 'Dois fios'), ...this.duoTasks(duo));
+    } else if (q) {
       this.quest.replaceChildren(
         el('h2', {}, q.title),
         el('p', {}, q.text, q.of > 1 ? ` (${q.n}/${q.of})` : ''),
         el('div.pontos', { 'aria-label': `Passo ${q.step + 1} de ${q.steps}` }, Array.from({ length: q.steps }, (_, i) => el(i < q.step ? 'i.feito' : i === q.step ? 'i.agora' : 'i'))),
       );
     } else {
-      this.quest.replaceChildren(el('h2', {}, 'Os três nós de hoje'), ...knots.map((k) => el(k.done ? 'p.cumprido' : 'p', {}, `${k.icon} ${k.text}`, k.n > 1 ? ` (${Math.min(k.had, k.n)}/${k.n})` : '')), waiting && el('p.cargo', {}, waiting));
+      this.quest.replaceChildren(el('h2', {}, 'Os três nós de hoje'), ...knots.map((k) => el(k.done ? 'p.cumprido' : 'p', {}, `${k.icon} ${k.text}`, k.n > 1 ? ` (${Math.min(k.had, k.n)}/${k.n})` : '')), ...(waiting ? [el('p.cargo', {}, waiting)] : []));
     }
-    if (q && knots.length) {
+    if ((q || duo) && knots.length) {
       const n = knots.filter((k) => k.done).length;
       this.quest.append(button(['Hoje', ...knots.map((k) => el(k.done ? 'span.no.dado' : 'span.no', { 'aria-hidden': 'true' }, k.icon))], () => this.openPanel('hoje'), 'nos', { 'aria-label': `Os três nós de hoje: ${n} de 3` }));
     }
   }
 
+  /** As tarefas do capítulo a dois. */
+  duoTasks({ title, tasks }) {
+    return [el('p.cargo', {}, `A dois: ${title}`), ...tasks.map((t) => el(t.done ? 'p.cumprido' : 'p', {}, `${t.icon} ${t.text}`))];
+  }
+
+  updateVisit() {
+    const { visits, visit } = this.game;
+    const duo = visits.duo.now();
+    const key = JSON.stringify([visits.people().map((p) => p.name), duo]);
+    if (key === this.questKey) return;
+    this.questKey = key;
+    this.quest.replaceChildren(el('h2', {}, `Ilha de ${visit.owner}`), ...(duo ? this.duoTasks(duo) : []), ...(duo ? [] : [el('p', {}, visits.people().length ? 'Passeia, conversa e faz festas aos bichos. O que apanhares vai contigo.' : `À espera de ${visit.owner}…`)]), button('Voltar para casa', () => this.game.goHome(), 'nos'));
+  }
+
   updatePet() {
     const { animals, player } = this.game;
     const animal = animals.nearest(player.position, 3.2);
-    this.pet.hidden = !animal || !!this.panel;
+    this.pet.hidden = !animal || !!this.panel || this.game.spots.flying;
     if (this.pet.hidden) return;
     const v = animals.view(animal);
     const key = JSON.stringify([animal.id, v]);
@@ -196,7 +223,7 @@ export class Hud {
     return [
       el('h3', {}, v.name, el('small', {}, v.nature ? `${v.nature.icon} ${v.nature.name}` : v.stage)),
       el('div.coracoes', { 'aria-label': `Ligação: ${Math.round(v.bond)} em 100` }, Array.from({ length: 5 }, (_, i) => el(v.bond >= (i + 1) * 20 ? 'i.cheio' : 'i', {}, '♥'))),
-      ...v.needs.map((n) => el('div.linha', {}, el('span', {}, `${n.icon} ${n.label}`), meter(n.value, n.label))),
+      ...v.needs.map((n) => el('div.linha.medidor', {}, el('span', {}, n.icon, el('span.rotulo', {}, ` ${n.label}`)), meter(n.value, n.label))),
     ];
   }
 
@@ -224,8 +251,9 @@ export class Hud {
 
   closePanel() {
     if (!this.panel) return;
-    const { id } = this.panel;
+    const { id, data } = this.panel;
     this.panel = null;
+    this.wardrobe?.portraits.close();
     this.wardrobe = null;
     this.root.classList.remove('vestir');
     this.overlay.hidden = true;
@@ -234,6 +262,11 @@ export class Hud {
     this.game.persist();
     this.game.canvas.focus();
     if (id === 'aspeto') this.game.cam.release();
+    // Quem fecha sem escrever fica com o nome da espécie, e a história segue.
+    if (id === 'nome' && !this.game.save.seen.nome) {
+      this.game.save.seen.nome = true;
+      this.game.events.emit('animal:nome', { animal: data });
+    }
     if (!this.game.save.seen.ajuda) this.welcome();
   }
 
@@ -416,6 +449,23 @@ export class Hud {
     } })))];
   }
 
+  /** Tudo o que há para fazer hoje, e quem quiser é levado até lá pelo fio. */
+  panel_quadro() {
+    const { game } = this;
+    const list = game.spots.agenda().sort((a, b) => a.done - b.done || !!a.later - !!b.later);
+    const left = list.filter((it) => !it.done).length;
+    return ['Quadro da ilha', [
+      el('p', {}, left ? 'O que há para fazer hoje com os teus bichos. Nada foge: amanhã há outra vez.' : 'Hoje fizeste tudo o que a ilha tinha para dar. Amanhã há mais!'),
+      el('ul.lista', {}, list.map((it) => el('li', {}, el('span.grande', {}, it.icon),
+        el(it.done ? 'span.nome.cumprido' : 'span.nome', {}, el('b', {}, it.text), it.later && !it.done && el('small', {}, `Só ${it.later}`)),
+        it.done ? el('span', { 'aria-label': 'Feito' }, '✓') : button('Leva-me', () => {
+          game.guide = it.place;
+          this.closePanel();
+          this.toast('🧶 Segue o fio.');
+        }, 'botao', { 'aria-label': `Leva-me: ${it.text}` })))),
+    ]];
+  }
+
   panel_cafe() {
     const { bag, spots } = this.game;
     const tastes = spots.tastes();
@@ -429,6 +479,41 @@ export class Hud {
         el('h3', {}, 'Os preferidos'),
         el('ul.desejos', {}, tastes.map(({ species, shake }) => el(shake ? 'li.cumprido' : 'li', {}, `${SPECIES[species].name}: ${shake ? `${shake.icon} ${shake.name}` : '???'}`))),
       ],
+    ]];
+  }
+
+  /** Fotografia com moldura branca e legenda à mão. */
+  polaroid({ name, image, day, names }) {
+    return el('figure.polaroide', {},
+      image ? el('img', { src: image, alt: `Fotografia em ${name}` }) : el('div.vazia', {}, '📷'),
+      el('figcaption', {}, el('b', {}, name), day ? el('small', {}, `Dia ${day}${names.length ? `, com ${names.join(', ')}` : ''}`) : null));
+  }
+
+  panel_foto(id) {
+    const { photos } = this.game;
+    const page = [...photos.pages(), ...photos.together()].find((p) => p.id === id);
+    return [page.name, el('div.revelar', {}, this.polaroid(page), el('footer', {},
+      button('Repetir', () => {
+        photos.again(id);
+        this.closePanel();
+        this.toast('📷 Escolhe o teu lado, roda a câmara e tira outra.');
+      }),
+      button('Ver o álbum', () => this.openPanel('album'), 'principal', { 'data-foco': '' })))];
+  }
+
+  panel_album() {
+    const pages = this.game.photos.pages();
+    const visits = this.game.photos.together();
+    const sheet = (list) => el('div.album', {}, list.map((p) => {
+      const node = p.taken ? button('', () => this.openPanel('foto', p.id), 'pagina-foto', { 'aria-label': `Ver a fotografia: ${p.name}` }) : el('div.pagina-foto', {});
+      node.replaceChildren(this.polaroid(p));
+      return node;
+    }));
+    return [`Álbum (${pages.filter((p) => p.taken).length}/${pages.length})`, [
+      el('p', {}, 'Uma fotografia por cada sítio bonito, tu e os teus bichos. Estão guardadas só neste aparelho.'),
+      sheet(pages),
+      visits.length > 0 && el('h3', {}, 'Com visitas'),
+      visits.length > 0 && sheet(visits),
     ]];
   }
 
@@ -511,7 +596,7 @@ export class Hud {
   }
 
   panel_diario() {
-    const { quests, days, animals, neighbours, spots, save: { fish } } = this.game;
+    const { quests, days, animals, neighbours, visits, spots, save: { fish } } = this.game;
     const mine = animals.list.filter((a) => a.adopted);
     return ['Diário', [
       el('h3', {}, 'Os meus bichos'),
@@ -525,6 +610,11 @@ export class Hud {
       neighbours.tales().length > 0 && [
         el('h3', {}, 'O que me contaram'),
         el('ul.historia', {}, neighbours.tales().map((t) => el('li', {}, button(`${t.who}: ${t.title}`, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao')))),
+      ],
+      button('📔 Abrir o álbum de fotografias', () => this.openPanel('album')),
+      visits.duo.told().length > 0 && [
+        el('h3', {}, `Dois fios (${visits.duo.told().length}/${visits.duo.total})`),
+        el('ol.historia', {}, visits.duo.told().map((t) => el('li', {}, button(t.title, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao')))),
       ],
       el('h3', {}, `Histórias da fogueira (${spots.tales().length}/${FIRESIDE.length})`),
       spots.tales().length
@@ -542,7 +632,7 @@ export class Hud {
   panel_mapa() {
     const canvas = el('canvas.mapa', { width: 720, height: 720, role: 'img', 'aria-label': 'Mapa da ilha' });
     drawMap(canvas, this.game);
-    return ['Mapa', [canvas, el('p.legenda', {}, '🔴 tu · ⭐ próximo passo · 🐾 os teus bichos')]];
+    return ['Mapa', [canvas, !this.game.visit && button('📌 O que há para fazer hoje', () => this.openPanel('quadro')), el('p.legenda', {}, '🔴 tu · ⭐ próximo passo · 🐾 os teus bichos')]];
   }
 
   panel_opcoes() {
@@ -589,6 +679,89 @@ export class Hud {
     return ['Levar o jogo', el('div.mala', {},
       el('h3', {}, 'Levar este jogo'), el('p', {}, 'Copia o código e cola-o no jogo, no outro sítio.'), mine, copy,
       el('h3', {}, 'Trazer um jogo para aqui'), other, say, bring,
+    )];
+  }
+
+  // ---- Visitas ----
+
+  panel_visitas() {
+    const { game } = this;
+    const { visits, visit, save } = game;
+    if (visit) {
+      const people = visits.people();
+      return [`Ilha de ${visit.owner}`, el('div.mala', {},
+        people.length ? el('ul.lista', {}, people.map((p) => el('li', {}, el('span.nome', {}, el('b', {}, p.name)), button('Estar juntos', () => this.openPanel('pessoa', p.id))))) : el('p', {}, 'Ainda não se vê ninguém.'),
+        this.talkBox(), button('Voltar para casa', () => game.goHome(), 'principal'))];
+    }
+    const status = el('p', { role: 'status' }, 'A ver se há caminho até às outras ilhas…');
+    const body = el('div.mala', {}, status);
+    const name = el('input', { value: save.name, maxLength: 16, placeholder: 'O teu nome', 'aria-label': 'O teu nome', autocomplete: 'off', oninput: () => (save.name = cleanText(name.value).slice(0, 16)) });
+    const named = (fn) => () => (save.name ? fn() : (name.focus(), game.notify('Diz primeiro como te chamas.')));
+    const code = el('input.codigo', { value: save.invited ?? '', maxLength: 9, placeholder: 'CÓDIGO', 'aria-label': 'Código da ilha a visitar', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false });
+    const go = named(() => {
+      const clean = cleanCode(code.value);
+      if (!clean) return game.notify('O código tem 6 letras e números. Confirma-o com quem te convidou.');
+      delete save.invited;
+      game.goVisit(clean);
+    });
+    const link = () => {
+      const url = new URL(location.href);
+      url.hash = '';
+      url.searchParams.set('visita', visits.code);
+      return url.href;
+    };
+    const share = button('Copiar o convite', async () => {
+      const done = await navigator.clipboard?.writeText(link()).then(() => true, () => false);
+      share.textContent = done ? 'Convite copiado!' : 'Diz o código a quem vier';
+    });
+    const opening = visits.state === 'a abrir' || visits.state === 'a voltar';
+    canVisit().then((yes) => {
+      if (yes === 'senha') return void (status.textContent = 'Falta a palavra-passe do site. Entra primeiro na Partilha, neste browser, e volta aqui.');
+      if (!yes) return void (status.textContent = 'Aqui não há caminho para outras ilhas. As visitas fazem-se no jogo aberto na Partilha. Para continuares lá o mesmo jogo: Opções, "Levar o jogo para outro sítio".');
+      status.remove();
+      body.append(
+        el('h3', {}, 'O teu nome'), name,
+        el('h3', {}, 'Receber visitas'),
+        ...(visits.state === 'fechada'
+          ? [el('p', {}, 'Abre a tua ilha e dá o código a quem quiseres convidar. Só entra quem o tiver.'), button('Abrir a minha ilha', named(() => (visits.open(), this.refresh())), 'principal')]
+          : opening ? [el('p', {}, 'A abrir a ilha…'), button('Cancelar', () => (visits.close(), this.refresh()))]
+          : [el('output.codigo', {}, visits.code), share, el('p', {}, visits.people().length ? `Estão cá: ${visits.people().map((p) => p.name).join(', ')}.` : 'Ainda não chegou ninguém. Podes continuar a jogar.'), this.talkBox(),
+            button('Fechar a ilha', () => (visits.close(), this.refresh())), button('Fechar e mudar o código', () => (visits.close(), visits.open(true), this.refresh()))]),
+        el('h3', {}, 'Visitar uma ilha'), code, button('Bater à porta', go, visits.state === 'fechada' ? 'botao' : 'botao'),
+      );
+    });
+    return ['Visitas', body];
+  }
+
+  /** Uma linha para dizer qualquer coisa a quem está na ilha. */
+  talkBox() {
+    const { visits } = this.game;
+    if (!visits.people().length) return null;
+    const input = el('input', { maxLength: 120, placeholder: 'Diz qualquer coisa…', 'aria-label': 'Mensagem', autocomplete: 'off' });
+    return el('form.fala', { onsubmit: (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) return;
+      visits.talk(input.value);
+      this.closePanel();
+    } }, input, el('button.botao', { type: 'submit' }, 'Dizer'));
+  }
+
+  panel_pessoa(id) {
+    const { visits, bag, save } = this.game;
+    const p = visits.people().find((x) => x.id === id);
+    if (!p) return ['Visitas', el('p', {}, 'Já não está cá.')];
+    const items = Object.entries(ITEMS).filter(([k]) => bag.count(k) > 0);
+    return [p.name, el('div.mala', {},
+      this.talkBox(),
+      el('div.gestos', {}, Object.entries(GESTURES).map(([g, label]) => button(label, () => (visits.gesture(g), this.closePanel())))),
+      button(`Guardar o conjunto de ${p.name}`, () => {
+        const list = (save.outfits ??= []);
+        if (list.length >= MAX_OUTFITS) return this.toast('Os conjuntos guardados já enchem o guarda-roupa. Apaga um para guardares outro.');
+        list.push({ ...save.look, ...clothesOf(p.person.look), from: p.name });
+        this.toast('👗 Já podes vestir a condizer. Está no guarda-roupa, em Conjuntos.');
+      }),
+      el('h3', {}, 'Dar uma prenda'),
+      items.length ? el('div.gestos', {}, items.map(([k, it]) => button(`${it.icon} ${it.name} (${bag.count(k)})`, () => (visits.give(id, k), this.refresh())))) : el('p', {}, 'A tua mochila está vazia.'),
     )];
   }
 

@@ -94,7 +94,14 @@ export const STYLES = {
   patins: { name: 'Pista de patins', icon: '🛼', look: { ...nothing, hairStyle: 'rabo', fringe: 'madeixas', top: wear('folgada', '#2aa1a8', '#f28fa5', 'arcade'), bottom: wear('justas', '#c74b8b'), shoes: wear('patins', '#fff4e2', '#d8454c'), socks: wear('joelho', '#fff4e2', '#d8454c'), hat: wear('bandolete', '#ffb627') } },
   motard: { name: 'Jaqueta e brilhantina', icon: '🏍️', look: { ...nothing, hairStyle: 'risca', fringe: 'nenhuma', top: wear('tshirt', '#fff4e2'), bottom: wear('ganga', '#3d5f8c', '#fff4e2'), coat: wear('cabedal', '#24262e', '#8f979c'), shoes: wear('botas', '#24262e'), glasses: wear('sol', '#24262e') } },
   discoteca: { name: 'Febre de sábado', icon: '🕺', look: { ...nothing, hairStyle: 'ondas', fringe: 'nenhuma', top: wear('camisa', '#e4572e', '#ffb627', 'arcade'), bottom: wear('evase', '#fff4e2'), coat: wear('colete', '#fff4e2'), shoes: wear('sapatos', '#fff4e2', '#8a5a3a'), neck: wear('medalhao', '#ffc94d') } },
+  garagem: { name: 'Banda de garagem', icon: '🎸', look: { ...nothing, hairStyle: 'ondas', fringe: 'cortina', top: wear('tshirt', '#24262e', '#fff4e2', 'estrelas'), bottom: wear('ganga', '#7ba0c9', '#fff4e2'), coat: wear('casaco', '#d8454c', '#24262e', 'xadrez'), shoes: wear('botas', '#24262e'), hat: wear('gorro', '#27476e', '#27476e') } },
+  biblioteca: { name: 'Biblioteca às cinco', icon: '📚', look: { ...nothing, hairStyle: 'risca', fringe: 'nenhuma', top: wear('gola', '#fff4e2'), bottom: wear('calcas', '#8a5a3a', '#ffb627', 'xadrez'), coat: wear('blazer', '#4b8f6b', '#8a5a3a'), shoes: wear('sapatos', '#6b3f2a', '#24262e'), glasses: wear('redondos', '#6b3f2a'), bag: wear('tiracolo', '#8a5a3a', '#ffb627') } },
+  gala: { name: 'Orquestra à meia-noite', icon: '🎷', look: { ...nothing, hairStyle: 'risca', fringe: 'nenhuma', top: wear('camisa', '#fff4e2'), bottom: wear('calcas', '#24262e'), coat: wear('blazer', '#8f1f35', '#24262e'), shoes: wear('sapatos', '#24262e', '#24262e'), neck: wear('laco', '#24262e') } },
+  aviador: { name: 'Voo da manhã', icon: '🛩️', look: { ...nothing, hairStyle: 'curto', fringe: 'madeixas', top: wear('gola', '#fff4e2'), bottom: wear('largas', '#a08a5b'), coat: wear('cabedal', '#6b3f2a', '#fff4e2'), shoes: wear('altas', '#6b3f2a'), neck: wear('lenco', '#d8454c', '#fff4e2', 'bolinhas'), glasses: wear('sol', '#6b3f2a') } },
 };
+
+/** Só a roupa de um aspeto, para a vestir noutro corpo. */
+export const clothesOf = (look) => Object.fromEntries(Object.keys(SLOTS).map((k) => [k, { ...look[k] }]));
 const isColor = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 
 /** Completa e corrige um aspeto guardado. Nunca lança erros. */

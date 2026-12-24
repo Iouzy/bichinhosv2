@@ -13,15 +13,22 @@ import { createPickups } from './pickups.js';
 import { createAmbience } from './ambience.js';
 import { createFauna } from './fauna.js';
 import { SEASON_DAYS, SEASONS, seasonAt } from './seasons.js';
-import { createRain, weatherAt } from './weather.js';
+import { createRain, starfall, weatherAt } from './weather.js';
 import { createDetails, createFestive, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
 import { createVintage } from './vintage.js';
 import { createBeach } from './beach.js';
+import { createRoses } from './roses.js';
+import { createDancefloor } from './dancefloor.js';
+import { createFestivals } from './festivals.js';
+import { createRainbow } from './rainbow.js';
+import { createLanterns } from './lanterns.js';
 import { createCave } from './cave.js';
 import { createWoodlife } from './woodlife.js';
 import { createPhysics } from './physics.js';
-import { season as seasonTint, vivid, wind } from './materials.js';
+import { createBalloon } from './balloon.js';
+import { createCulling } from './builder.js';
+import { season as seasonTint, sight, vivid, wind } from './materials.js';
 
 const SHADOW_SIZE = 2048;
 
@@ -46,8 +53,11 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const details = createDetails(terrain, rng, colliders, buildings.smoke);
   const festive = createFestive(terrain, colliders);
   const vintage = createVintage(terrain, colliders, buildings.lamps);
+  const dancefloor = createDancefloor(terrain, colliders, decks);
   const cave = createCave(terrain, createRng(SEED + 8), colliders, decks, buildings.lamps);
   const beach = createBeach(terrain, createRng(SEED + 9), colliders, buildings.lamps, buildings.smoke);
+  const roses = createRoses(terrain, createRng(SEED + 10), colliders, buildings.lamps);
+  const lanterns = createLanterns(terrain, createRng(SEED + 11), colliders, buildings.lamps);
   const ground = terrain.createMesh();
   const flora = createFlora(terrain, rng, colliders);
   const pickups = createPickups(terrain, flora, rng);
@@ -60,7 +70,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rain = createRain(rng);
   group.add(island, interiors.group);
   island.add(
-    details.group, festive.group, vintage.group, cave.group, beach.group,
+    details.group, festive.group, dancefloor.group, vintage.group, cave.group, beach.group,
+    roses.group, lanterns.group, lanterns.heavens,
     fauna.group, rain.mesh,
     sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
@@ -78,9 +89,11 @@ export function createWorld({ scene, camera, quality, events, clock }) {
 
   function setQuality(level) {
     const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
+    culling.setReach(level === 'baixa' ? 32 : 75);
     grass.setDensity(level === 'baixa' ? 0.24 : 1);
     details.setReach(level === 'baixa' ? 42 : 85);
     beach.setReach(level === 'baixa' ? 60 : 130);
+    roses.setReach(level === 'baixa' ? 45 : 90);
     vintage.setReach(level === 'baixa' ? 60 : 110);
     pickups.setShadows(level !== 'baixa');
     woodlife.setShadows(level !== 'baixa');
@@ -97,9 +110,15 @@ export function createWorld({ scene, camera, quality, events, clock }) {
 
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
+  // As estações trazem obstáculos: precisam do chão, e só depois se faz a grelha final.
+  const first = createPhysics(terrain, colliders, decks, interiors);
+  const festivals = createFestivals(first.heightAt, first.resolve, colliders, createRng(SEED + 12));
+  const rainbow = createRainbow(first.heightAt, first.resolve, colliders);
+  const balloon = createBalloon(first.heightAt, colliders);
   const physics = createPhysics(terrain, colliders, decks, interiors);
   const woodlife = createWoodlife(terrain, flora, physics.isWater, createRng(SEED + 6));
-  island.add(woodlife.group);
+  island.add(woodlife.group, festivals.group, rainbow.group, balloon.group);
+  const culling = createCulling(island);
   setQuality(quality);
   events?.on('qualidade', (change) => setQuality(change.quality));
   const secrets = createSecrets(physics.heightAt);
@@ -114,6 +133,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       spot('taca', 'Taça', casa.x - 1.5, casa.z + 4.8, 1.2),
       spot('cama', 'Cama do gatinho', casa.x - 2.7, casa.z + 4.4, 1.2),
       spot('banca', 'Banca', PLACES.praca.x + 3.2, PLACES.praca.z + 2.1, 2, 1.24),
+      spot('quadro', 'Quadro da ilha', buildings.board.x, buildings.board.z, 2),
       from('casa', 'Casa', casa, 8),
       from('praca', 'Praça do Novelo', PLACES.praca),
       from('horta', 'Horta', PLACES.horta),
@@ -123,15 +143,20 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       { ...from('fogueira', 'Fogueira da Praia', PLACES.fogueira, 4), seats: beach.seats },
       from('praia', 'Praia', PLACES.praia),
       spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
+      from('roseiral', 'Jardim das Rosas', PLACES.roseiral, 7),
+      from('balao', 'Balão da Ilha', PLACES.balao, 4.5),
+      from('pista', 'Pista de Dança', PLACES.pista),
+      from('lanternas', 'Miradouro das Lanternas', PLACES.lanternas),
       from('gruta', 'Gruta dos Cristais', PLACES.gruta, 2.5, PLACES.gruta.yaw),
       from('cascata', 'Cascata', PLACES.cascata, 9),
       from('moinho', 'Moinho da Alfazema', PLACES.moinho, 9),
-      from('baloico', 'Baloiço das Cerejeiras', PLACES.baloico, 4),
+      { ...from('baloico', 'Baloiço das Cerejeiras', PLACES.baloico, 4), seats: [{ x: PLACES.baloico.x, z: PLACES.baloico.z, yaw: 0, y: 0.58 }] },
       { ...from('cinema', 'Cinema ao Luar', PLACES.cinema, 8), seats: vintage.state.seats },
       from('loja', 'Baú da Lua', PLACES.loja, 5, PLACES.loja.yaw),
       from('aboboras', 'Canteiro das Abóboras', PLACES.aboboras, 4),
       from('barco', 'Barco Encalhado', PLACES.barco, 4),
-      from('termas', 'Termas', PLACES.termas, 4),
+      // Dentro de água, encostado às pedras.
+      { ...from('termas', 'Termas', PLACES.termas, 4), seats: [0.6, 2.2, 3.8, 5.4].map((a) => ({ x: PLACES.termas.x + Math.sin(a) * 1.45, z: PLACES.termas.z + Math.cos(a) * 1.45, yaw: a + Math.PI, y: 0.06 })) },
       from('pedras', 'Pedras das Orelhas', PLACES.pedras, 5),
       from('arvore', 'Casa na Árvore', PLACES.arvore, 4),
       spot('cerejeiras', 'Cerejal', 57, 14, 16),
@@ -155,7 +180,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     { species: 'tartaruga', x: -4, z: 80, r: 6 },
   ];
 
-  const weather = { rain: 0, snow: 0, rainbow: 0 };
+  const weather = { rain: 0, snow: 0, rainbow: 0, stars: 0 };
   const season = {};
   // ?estacao=inverno mostra logo essa estação.
   const asked = SEASONS.findIndex((s) => s.id === new URLSearchParams(globalThis.location?.search ?? '').get('estacao'));
@@ -174,6 +199,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     const day = clock?.day ?? 1;
     Object.assign(season, asked < 0 ? seasonAt(day, hour) : seasonAt((asked + 4) * SEASON_DAYS + 3, 0));
     Object.assign(weather, weatherAt(day, hour));
+    weather.stars = starfall(day, hour) * (1 - weather.rain);
+    sky.uniforms.uShower.value = weather.stars;
     // No inverno a chuva cai como neve.
     const wet = weather.rain;
     weather.snow = season.winter > 0.5 ? wet : 0;
@@ -185,7 +212,6 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     light.sunPower *= 1 - wet * 0.7;
     wind.uWind.value = 1 + wet * 0.9;
     sky.uniforms.uCloudiness.value = 0.35 + wet * 0.6;
-    sky.uniforms.uRainbow.value = weather.rainbow;
     scene.fog.near = 60 - wet * 35;
     scene.fog.far = 340 - wet * 160;
     wind.uTime.value = elapsed;
@@ -247,9 +273,17 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
-    details.update(light.night, anchor);
+    culling.update(playerPos);
+    sight.uHead.value.copy(playerPos).y += 1.1;
+    dancefloor.update(dt, light.night, playerPos);
+    festivals.update(dt, season.id, playerPos);
+    balloon.update(elapsed, light.night);
+    rainbow.update(dt, weather.rainbow, playerPos, 1 - light.night);
+    details.update(dt, elapsed, light.night, anchor);
     cave.update(light.night);
     beach.update(elapsed, light.night, wet, playerPos);
+    roses.update(dt, light.night, playerPos);
+    lanterns.update(dt, elapsed, light.night, wet, playerPos);
     vintage.update(elapsed, light.night, Math.min(1, light.sunPower * 0.4 + 0.25), playerPos);
     secrets.update(elapsed, playerPos);
     fauna.update(dt, elapsed, (1 - light.night) * (1 - wet) * (1 - season.winter), playerPos);
@@ -283,6 +317,19 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     findSecret: secrets.find,
     /** `playing` diz se o filme está a passar: só de noite. */
     cinema: vintage.state,
+    /** O baloiço: `rotation.x` é o ângulo das cordas. */
+    swing: details.swing,
+    stones: details.stones,
+    /** O que só há numa estação: `eggs`, `castle`, `leaves` e `igloo`. */
+    festivals,
+    rainbow,
+    balloon,
+    dancefloor,
+    pumpkin: details.pumpkin,
+    /** Roseiras, uma por espécie: `bushes` e `grow(species, 0..5, now)`. */
+    roses,
+    /** Lanternas de papel: `launch(pos)` solta uma e `setCount(n)` diz quantas já são estrelas. */
+    lanterns,
     light,
     weather,
     season,

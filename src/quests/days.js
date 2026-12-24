@@ -32,7 +32,7 @@ export function createDays(game, { today = localDay } = {}) {
   save.gifts ??= {}; // peças oferecidas ainda por pôr: { tipo: quantas }
 
   const give = (type) => (save.gifts[type] = (save.gifts[type] ?? 0) + 1);
-  const open = () => save.quests.chapter >= 1; // antes disso só há o gatinho
+  const open = () => !game.visit && save.quests.chapter >= 1; // antes disso só há o gatinho
 
   /** O bicho que hoje pediu alguma coisa, se algum pediu. */
   const asking = () => game.animals.list.find((a) => a.adopted && game.animals.view?.(a).request);

@@ -10,6 +10,7 @@ export function findActions(game) {
   const { places } = world;
   if (game.fishing.active) return game.fishing.actions();
   if (game.decor.placing) return game.decor.actions(pos);
+  if (game.spots.dancing || game.spots.flying) return game.spots.actions(pos);
   if (player.seat) return [...game.homeCinema.actions(pos), ...game.spots.seated(), { id: 'levantar', label: 'Levantar', icon: '🧍', run: () => player.stand() }];
   const out = [];
 
@@ -22,7 +23,9 @@ export function findActions(game) {
   // Os teus bichos andam sempre atrás de ti: o que o sítio oferece vem antes deles.
   if (animal && !animal.adopted) out.push(...care);
 
-  const secret = world.secrets.find((s) => !s.found && near(pos, s, 1.8) && Math.abs(s.y - pos.y) < 3);
+  const guest = game.visits.actions(pos);
+  out.push(...guest);
+  const secret = !game.visit && world.secrets.find((s) => !s.found && near(pos, s, 1.8) && Math.abs(s.y - pos.y) < 3);
   if (secret) out.push({ id: 'segredo', label: 'Apanhar o novelinho dourado', icon: '✨', run: () => {
     if (!world.findSecret(secret.id)) return;
     player.face(secret);
@@ -55,11 +58,12 @@ export function findActions(game) {
   }
 
   out.push(...game.rooms.actions(pos), ...game.garden.actions(pos));
+  if (!game.visit && near(pos, places.quadro, 2)) out.push({ id: 'quadro', label: 'Ler o quadro da ilha', icon: '📌', run: () => game.hud.openPanel('quadro') });
   if (near(pos, places.banca, places.banca.r + 1)) out.push({ id: 'loja', label: 'Ver a banca', icon: '🧺', run: () => game.hud.openPanel('banca') });
   if (near(pos, places.cais, places.cais.r + 1) || near(pos, places.lago, places.lago.r + 2.5)) out.push(...game.fishing.actions());
   out.push(...game.cinema.actions(pos), ...game.spots.actions(pos));
   out.push(...game.homeCinema.actions(pos));
-  out.push(...game.decor.actions(pos));
+  out.push(...game.decor.actions(pos), ...game.photos.actions(pos));
   out.push(...game.rooms.decorate());
   if (animal?.adopted) out.push(...care);
   return out;

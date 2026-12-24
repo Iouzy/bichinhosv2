@@ -2,7 +2,7 @@ const KEY = 'ilha-do-novelo';
 const VERSION = 1;
 
 export function newSave() {
-  return { version: VERSION, coins: 10, bag: { racao: 3 }, clock: { hour: 9, day: 1 }, animals: null, quests: null, garden: null, fish: {}, secrets: [], gifts: {}, guesthouse: { ready: false, day: 0 }, look: null, friends: {}, seen: {} };
+  return { version: VERSION, coins: 10, bag: { racao: 3 }, clock: { hour: 9, day: 1 }, animals: null, quests: null, garden: null, fish: {}, secrets: [], gifts: {}, guesthouse: { ready: false, day: 0 }, look: null, name: '', island: null, visitDay: null, photos: {}, duo: { told: 0, day: null }, friends: {}, seen: {} };
 }
 
 /** Lê a gravação. Uma gravação estragada ou de outra versão dá um jogo novo. */

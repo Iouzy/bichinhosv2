@@ -20,6 +20,8 @@ export function createCinema(game) {
   }
 
   return {
+    /** Com o filme a passar, o ecrã fica livre de cartões. */
+    get watching() { return sitting && !!game.player.seat && game.world.cinema.playing; },
     actions(pos) {
       const seat = seats.find((s) => Math.hypot(s.x - pos.x, s.z - pos.z) < 1.5);
       return seat ? [{ id: 'cinema', label: game.world.cinema.playing ? 'Sentar e ver o filme' : 'Sentar', icon: '🎬', run: () => sit(seat) }] : [];

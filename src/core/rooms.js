@@ -39,7 +39,7 @@ export function createRooms(game) {
   const USES = {
     casa: {
       espelho: () => [panel('Abrir o guarda-roupa', '👗', 'aspeto')],
-      cama: () => [{ id: 'dormir', label: 'Dormir até de manhã', icon: '🌙', run: () => game.hud.sleep() }],
+      cama: () => (game.visit ? [] : [{ id: 'dormir', label: 'Dormir até de manhã', icon: '🌙', run: () => game.hud.sleep() }]),
       estante: () => [panel('Ler o diário', '📖', 'diario')],
       bichos: () => [panel('Vestir os bichos', '🎀', 'vestirBicho')],
     },
@@ -138,9 +138,18 @@ export function createRooms(game) {
       if (door) out.push({ id: door.inside ? 'sair' : 'entrar', label: door.inside ? 'Sair' : `Entrar: ${door.name}`, icon: '🚪', run: () => pass(door) });
       return out;
     },
+    /** O que há para usar agora nesta sala: `[{ x, z, icon }]`. */
+    uses: () => Object.entries(USES[roomId()] ?? {}).flatMap(([spot, use]) => {
+      const at = world.rooms[roomId()].spots[spot];
+      const [first] = use();
+      return at && first ? [{ x: at.x, z: at.z, icon: first.icon }] : [];
+    }),
     /** Só dentro da casa do jogador. */
-    decorate: () => (roomId() === 'casa' ? [panel('Decorar a casa', '🎨', 'decorar')] : []),
+    decorate: () => (roomId() === 'casa' && !game.visit ? [panel('Decorar a casa', '🎨', 'decorar')] : []),
+    /** Numa visita, a casa muda quando a outra pessoa a muda. */
+    show: (home) => world.setRoomStyle('casa', (save.home = home)),
     paint(changes) {
+      if (game.visit) return;
       save.home = normalizeHome({ ...save.home, ...changes });
       world.setRoomStyle('casa', save.home);
     },

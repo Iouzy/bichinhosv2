@@ -18,8 +18,16 @@ export function weatherAt(day, hour) {
   const t = now - block;
   const rain = rainsIn(block) ? smoothstep(0, 0.12, t) * smoothstep(1, 0.86, t) : 0;
   const sunny = smoothstep(6.5, 8, hour) * smoothstep(19, 17.5, hour);
-  const after = rainsIn(block - 1) && !rainsIn(block) ? smoothstep(0, 0.06, t) * smoothstep(0.55, 0.35, t) : 0;
+  const after = rainsIn(block - 1) && !rainsIn(block) ? smoothstep(0, 0.06, t) * smoothstep(1, 0.8, t) : 0;
   return { rain, rainbow: after * sunny };
+}
+
+/** Chuva de estrelas: uma noite em cada cinco, das nove às quatro. A noite conta pelo dia em que começa. */
+export function starfall(day, hour) {
+  const night = hour < 12 ? day - 1 : day;
+  if (night % 5 !== 2) return 0;
+  const t = hour < 12 ? hour + 24 : hour;
+  return smoothstep(20.5, 21.2, t) * smoothstep(28, 27.4, t);
 }
 
 /** Riscos de chuva numa caixa que acompanha quem joga. */

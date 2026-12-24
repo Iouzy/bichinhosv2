@@ -2,6 +2,8 @@ import { TRACKS, playStep } from './music.js';
 import { createSampler } from './sampler.js';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // pentatónica maior
+/** Uma nota por mosaico da pista de dança, para se decorar de ouvido. */
+const FLOOR = [0, 2, 4, 7, 9, 12, 14, 16, 19];
 const VOLUME = 1.4;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -95,6 +97,14 @@ export function createSound(game) {
     segredo: () => chime([12, 16, 19, 24], 0.07),
     'dia:no': () => chime([4, 9, 12], 0.08),
     'dia:completo': () => (play(['folha1', 'folha2'], { gain: 0.4 }), chime([0, 7, 12, 16, 19, 24], 0.12)),
+    'visita:chegou': () => chime([7, 12, 16], 0.12),
+    'visita:no': () => chime([0, 7, 12, 16, 19, 24], 0.12),
+    'visita:prenda': () => chime([4, 9, 16], 0.08),
+    'visita:disse': () => play('pano2', { gain: 0.25 }),
+    'pista:nota': ({ tile }) => note('piano', FLOOR[tile] ?? 0, { gain: 0.4, length: 0.5, wet: true }),
+    balao: () => chime([0, 7, 12, 14, 19, 24], 0.14),
+    danca: () => chime([0, 4, 7, 12, 16, 19], 0.09),
+    arcoiris: () => chime([0, 2, 4, 7, 9, 12, 14, 16], 0.08),
     'lago:desejo': () => (play('salpico2', { gain: 0.3 }), chime([12, 19, 16, 24], 0.1)),
     'missao:passo': () => chime([7, 12]),
     'missao:capitulo': () => (play(['folha1', 'folha2'], { gain: 0.4 }), chime([0, 4, 7, 12, 7, 12, 16], 0.11)),
@@ -140,10 +150,13 @@ export function createSound(game) {
     loops.floresta(night ? 0 : 0.3 * dry * film);
     loops.grilos(night ? 0.16 * dry * film : 0);
     loops.chuva(rain * 0.5 * film);
-    loops.vento((0.08 + snow * 0.3 + rain * 0.12) * film);
+    const aloft = !!game.spots.flying;
+    loops.vento((0.08 + snow * 0.3 + rain * 0.12 + (aloft ? 0.22 : 0)) * film);
     loops.mar(near.mar * 0.6 * film);
     loops.rio(near.rio * 0.35 * film);
-    loops.fogo(inside ? 0 : near.fogo * 0.5 * film);
+    // No balão, o queimador sopra uns segundos e descansa.
+    const burner = aloft ? (performance.now() % 7000 < 2200 ? 0.5 : 0.08) : 0;
+    loops.fogo(inside ? 0 : Math.max(near.fogo * 0.5 * film, burner));
   }
 
   function footsteps() {

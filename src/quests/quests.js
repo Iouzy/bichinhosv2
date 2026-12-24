@@ -17,6 +17,13 @@ export const WISHES = [
   { id: 'fogueira', text: 'Ouve uma história na fogueira, à noite', event: 'fogueira', n: 1 },
   { id: 'batido', text: 'Prova um batido no Café da Maré', event: 'batido', n: 1 },
   { id: 'filme', text: 'Vê um filme no cinema, à noite', event: 'filme', n: 1 },
+  { id: 'baloico', text: 'Anda no baloiço das cerejeiras', event: 'baloico', n: 1 },
+  { id: 'barco', text: 'Vê o que o mar deixou ao pé do barco', event: 'barco', n: 1 },
+  { id: 'termas', text: 'Toma um banho quente nas termas', event: 'termas', n: 1 },
+  { id: 'lanterna', text: 'Lança uma lanterna ao céu, à noite', event: 'lanterna', n: 1 },
+  { id: 'danca', text: 'Dança na pista até ao fim', event: 'danca', n: 1 },
+  { id: 'balao', text: 'Dá uma volta de balão', event: 'balao', n: 1 },
+  { id: 'abobora', text: 'Trata da abóbora gigante', event: 'abobora', n: 1 },
   { id: 'conversa', text: 'Conversa com 2 vizinhos', event: 'conversa', n: 2 },
 ];
 /** As escondidas também são brincar. */
@@ -43,8 +50,8 @@ export function createQuests(game) {
   }
 
   /** Quantas cartas ainda faltam para abrir o próximo capítulo. */
-  const missing = () => Math.max(0, (CHAPTERS[state.chapter]?.letters ?? 0) - (game.save.days?.letters ?? 0));
-  const current = () => (missing() ? null : CHAPTERS[state.chapter]?.steps[state.step] ?? null);
+  const missing = () => game.visit ? 0 : Math.max(0, (CHAPTERS[state.chapter]?.letters ?? 0) - (game.save.days?.letters ?? 0));
+  const current = () => (game.visit || missing() ? null : CHAPTERS[state.chapter]?.steps[state.step] ?? null);
 
   function advance() {
     const chapter = CHAPTERS[state.chapter];
@@ -58,8 +65,16 @@ export function createQuests(game) {
     if (chapter.end) pendingEnd = chapter;
   }
 
+  /** Se já se está no sítio do passo, não é preciso sair e voltar a entrar. */
+  function already(step) {
+    if (step.done?.(game)) return true;
+    if (step.event !== 'lugar' || !game.player) return false;
+    const place = game.world.places[step.match.id];
+    return !!place && Math.hypot(place.x - game.player.position.x, place.z - game.player.position.z) < place.r + 1;
+  }
+
   function skipDone() {
-    while (current()?.done?.(game)) advance();
+    for (let step = current(); step && already(step); step = current()) advance();
   }
 
   game.events.on('*', (data, name) => {
@@ -83,6 +98,7 @@ export function createQuests(game) {
     },
     /** As páginas por contar, ou `null`. Cada capítulo conta-se uma só vez. */
     nextPages() {
+      if (game.visit) return null;
       if (pendingEnd) {
         const { title, end } = pendingEnd;
         pendingEnd = null;

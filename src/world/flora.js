@@ -4,6 +4,7 @@ import { merge, paint } from './builder.js';
 import { leafTexture, plantMaterial, solidMaterial } from './materials.js';
 
 const ZONE = 44;
+const FINE_ZONE = 20;
 const LIMB_SIDES = 6;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -234,9 +235,11 @@ export function createFlora(terrain, rng, colliders) {
   const small = []; // plantas miúdas, que ao longe nem se veem
   const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08, reach = Infinity, light = false, when = null } = {}) => {
     // Por zonas, para não se desenhar o que está fora da vista.
+    // O que só se vê de perto vai em zonas mais pequenas, para aparecer menos de cada vez.
+    const size = reach < Infinity ? FINE_ZONE : ZONE;
     const zones = new Map();
     for (const spot of spots) {
-      const id = `${Math.floor(spot.x / ZONE)},${Math.floor(spot.z / ZONE)}`;
+      const id = `${Math.floor(spot.x / size)},${Math.floor(spot.z / size)}`;
       if (!zones.has(id)) zones.set(id, []);
       zones.get(id).push(spot);
     }

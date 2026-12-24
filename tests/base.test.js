@@ -1,3 +1,4 @@
+import { createPace } from '../src/core/pace.js';
 import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,6 +17,9 @@ import { fitScreen, startPath } from '../src/core/homeCinema.js';
 import { clearFraction } from '../src/core/FollowCamera.js';
 import { DECOR } from '../src/items/decor.js';
 import { packSave, unpackSave } from '../src/core/luggage.js';
+import { cleanCode, cleanIsland, cleanPerson, cleanSpot, newCode } from '../src/net/protocol.js';
+import { bringHome, visitSave } from '../src/net/visits.js';
+import { EPISODES, TASKS, createDuo } from '../src/net/duo.js';
 import { LETTERS } from '../src/quests/letters.js';
 import { createDays } from '../src/quests/days.js';
 import { CHAPTERS, createQuests } from '../src/quests/quests.js';
@@ -244,4 +248,88 @@ test('a mala leva o jogo inteiro e recusa códigos estragados', async () => {
   assert.deepEqual(await unpackSave(` ${code.slice(0, 40)}\n${code.slice(40)} `), save);
   assert.equal(await unpackSave(code.slice(0, -20)), null);
   assert.equal(await unpackSave('olá'), null);
+});
+
+test('o que chega de outra ilha é limpo antes de entrar no jogo', () => {
+  assert.equal(cleanCode(' ab-cd 23 '), 'ABCD23');
+  assert.equal(cleanCode('ABC'), null);
+  assert.equal(cleanCode('ABCD10'), null); // 1 e 0 não se usam
+  assert.match(newCode(), /^[A-Z2-9]{6}$/);
+  const island = cleanIsland({ decor: [{ type: 'fonte', x: 1, z: 2 }, { type: 'constructor', x: 1, z: 2 }, { type: 'fonte', x: 'a' }, null], clock: { day: -5, hour: 99 }, home: { wall: 'javascript:' }, chapter: '9' }, DECOR);
+  assert.deepEqual(island.decor, [{ type: 'fonte', x: 1, z: 2, yaw: 0 }]);
+  assert.deepEqual([island.clock, island.chapter], [{ day: 1, hour: 23.99 }, 0]);
+  assert.deepEqual(island.home, HOME_DEFAULT);
+  const SPECIES = { gatinho: { name: 'Gatinho', looks: { alperce: { base: '#ffaa00' } } } };
+  const who = cleanPerson({ name: '  Ana   Maria comprida demais ', pets: [{ species: '__proto__' }, { species: 'gatinho', look: { base: 'url(x)' }, growth: 9 }] }, SPECIES);
+  assert.equal(who.name.length, 16);
+  assert.equal(who.pets.length, 1);
+  assert.deepEqual([who.pets[0].look.base, who.pets[0].growth], ['#ffaa00', 1]);
+  assert.deepEqual(cleanSpot({ x: NaN, z: 1e9 }), { x: 0, y: 0, z: 2000, yaw: 0, speed: 0 });
+});
+
+test('de uma visita só se traz o que é teu', () => {
+  const own = { ...newSave(), coins: 5, decor: [{ type: 'banco' }], animals: { list: [{ id: 'g', species: 'gatinho', adopted: true, follow: true, bond: 10, needs: { fome: 1 } }] } };
+  const save = visitSave(own, { island: cleanIsland({ decor: [{ type: 'fonte', x: 0, z: 0 }] }, DECOR) });
+  save.coins = 20;
+  save.animals.list[0].bond = 12;
+  assert.equal(own.animals.list[0].bond, 10);
+  bringHome(own, save);
+  assert.deepEqual([own.coins, own.decor.length, own.decor[0].type, own.animals.list[0].bond, own.quests], [20, 1, 'banco', 12, null]);
+});
+
+test('um capítulo a dois acaba nas duas ilhas e só há um por dia', () => {
+  const pair = [null, { host: 'casa' }].map((visit) => {
+    const game = { ...fakeGame(), visit, player: { position: {}, seat: null } };
+    game.puppets = { people: new Map([['x', {}]]), nearest: () => ({ act: '' }) };
+    return game;
+  });
+  const wire = [];
+  const [host, guest] = pair.map((game, i) => createDuo(game, { puppets: game.puppets, say: (m) => wire.push([1 - i, m]) }));
+  const flow = () => {
+    while (wire.length) {
+      const [to, m] = wire.shift();
+      [host, guest][to].hear[m.t](m);
+    }
+  };
+  host.begin();
+  host.tell();
+  flow();
+  assert.equal(guest.now().title, EPISODES[0].title);
+  guest.hear.par({ e: 99, f: [] }); // capítulo que não existe
+  pair[1].events.emit('visita:festas', {});
+  flow();
+  assert.deepEqual(host.now().tasks.map((t) => t.done), [true, false, false]);
+  for (const id of EPISODES[0].tasks) host.hear.feito({ i: id });
+  flow();
+  for (const [i, duo] of [host, guest].entries()) {
+    assert.equal(duo.told().length, 1);
+    assert.equal(duo.takePage().title, EPISODES[0].title);
+    assert.equal(pair[i].bag.count('novelo'), 1);
+    assert.equal(duo.now(), null);
+  }
+  host.begin();
+  assert.equal(host.now(), null);
+  for (const e of EPISODES) assert.ok(e.tasks.every((t) => TASKS[t]) && (!e.gift || DECOR[e.gift]), e.title);
+});
+
+test('a resolução baixa só quando adianta', () => {
+  const run = (pace, dt, seconds) => { for (let t = 0; t < seconds; t += dt()) pace.frame(dt()); };
+  const fast = createPace();
+  run(fast, () => 1 / 60, 20);
+  assert.equal(fast.scale, 1);
+  const heavy = createPace(); // o tempo de cada imagem acompanha os píxeis
+  run(heavy, () => 0.035 * heavy.scale ** 2, 20);
+  assert.ok(heavy.scale < 1 && 0.035 * heavy.scale ** 2 <= 1 / 42);
+  const capped = createPace(); // ecrã preso a 30 imagens por segundo
+  run(capped, () => 1 / 30, 20);
+  assert.equal(capped.scale, 1);
+});
+
+test('os conjuntos guardados numa visita juntam-se aos que já havia', () => {
+  const own = newSave();
+  own.outfits = [{ from: 'Ana' }];
+  const save = visitSave(own, { island: { decor: [], home: {}, clock: { day: 1, hour: 9 }, guesthouse: {}, chapter: 1, found: [] } });
+  save.outfits.push({ from: 'Rui' });
+  bringHome(own, save);
+  assert.deepEqual(own.outfits.map((o) => o.from), ['Ana', 'Rui']);
 });

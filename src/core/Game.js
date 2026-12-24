@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPace } from './pace.js';
 import { createEvents } from './events.js';
 import { createClock } from './clock.js';
 import { writeSave } from './save.js';
@@ -20,20 +21,33 @@ import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { createCinema } from './cinema.js';
 import { createSpots } from './spots.js';
+import { createHints } from './hints.js';
+import { createPhotos } from './photos.js';
 import { createHomeCinema } from './homeCinema.js';
 import { setDetail } from '../player/shapes.js';
+import { bringHome, createVisits } from '../net/visits.js';
 import { Hud } from '../ui/Hud.js';
 
 const SAVE_EVERY = 10; // segundos
+
+/** Volta a abrir a página com outros parâmetros; `null` tira-os. */
+function travel(changes) {
+  const params = new URLSearchParams(location.search);
+  for (const [k, v] of Object.entries(changes)) v === null ? params.delete(k) : params.set(k, v);
+  location.search = params;
+}
 const DETAIL = { alta: 1, baixa: 0.6 }; // das pessoas
 
 export class Game {
-  constructor(canvas, uiRoot, { save, cloud = null }) {
+  /** `visit` é a ilha de outra pessoa (ver net/visits.js), e `own` a gravação de quem visita. */
+  constructor(canvas, uiRoot, { save, cloud = null, visit = null, own = null }) {
     const params = new URLSearchParams(location.search);
     this.canvas = canvas;
     this.uiRoot = uiRoot;
     this.save = save;
     this.cloud = cloud;
+    this.visit = visit;
+    this.own = own;
     this.events = createEvents();
     this.quality = params.get('qualidade') ?? this.save.quality ?? (matchMedia('(pointer: coarse)').matches ? 'baixa' : 'alta');
     this.scene = new THREE.Scene();
@@ -49,6 +63,7 @@ export class Game {
     this.actions = [];
     this.sinceSave = 0;
     this.here = null;
+    this.guide = null; // sítio aonde se pediu para ir, no quadro da ilha
   }
 
   start() {
@@ -62,6 +77,7 @@ export class Game {
     this.fishing = createFishing(this);
     this.cinema = createCinema(this);
     this.spots = createSpots(this);
+    this.photos = createPhotos(this);
     this.homeCinema = createHomeCinema(this);
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
@@ -74,6 +90,9 @@ export class Game {
     this.input = new Input(this.canvas, this);
     this.hud = new Hud(this.uiRoot, this);
     this.rooms = createRooms(this);
+    this.hints = createHints(this);
+    this.scene.add(this.hints.group);
+    this.visits = createVisits(this);
     this.rooms.restore();
     this.cam.reset(this.player.position, this.world.spawn.yaw + Math.PI);
 
@@ -91,9 +110,21 @@ export class Game {
     timer.connect(document);
     this.renderer.setAnimationLoop((t) => {
       timer.update(t);
-      this.step(Math.min(timer.getDelta(), 0.05));
-      if (!this.homeCinema.open) this.renderer.render(this.scene, this.camera);
+      const dt = timer.getDelta();
+      this.step(Math.min(dt, 0.05));
+      if (this.homeCinema.open) return;
+      if (!this.waiting && this.pace.frame(dt)) this.resize();
+      this.draw();
     });
+  }
+
+  draw() {
+    // No modo rápido as sombras refazem-se imagem sim, imagem não.
+    const shadows = this.renderer.shadowMap;
+    shadows.autoUpdate = this.quality === 'alta';
+    this.odd = !this.odd;
+    if (this.odd) shadows.needsUpdate = true;
+    this.renderer.render(this.scene, this.camera);
   }
 
   /** Sai do ecrã de título e começa a jogar. */
@@ -118,14 +149,17 @@ export class Game {
     if (!this.paused) {
       this.clock.advance(dt);
       this.player.update(dt, this.input.move(), this.cam.yaw);
-      this.animals.update(dt);
+      if (!this.spots.flying) this.animals.update(dt);
       this.neighbours.update(dt);
       this.garden.update(dt);
       this.decor.update();
       this.fishing.update(dt);
       this.cinema.update(dt);
-      this.visitPlaces();
+      this.spots.update(dt);
+      this.photos.update(dt);
+      if (!this.spots.flying) this.visitPlaces();
       this.trail.update(dt);
+      this.hints.update(dt);
     } else if (this.hud.wardrobe) this.player.person.animate(dt);
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
     this.decor.clearAround(this.hud.wardrobe ? this.player.position : null);
@@ -134,6 +168,7 @@ export class Game {
     this.homeCinema.update(dt);
     this.homeCinema.aim(this.camera);
     this.sound.update(dt);
+    this.visits.update(dt);
     this.actions = this.paused ? [] : findActions(this);
     this.hud.update(dt);
     this.sinceSave += dt;
@@ -143,6 +178,7 @@ export class Game {
 
   /** A ilha ganha cor à medida que os cinco primeiros pedaços do fio voltam, e já não a perde. */
   warmWorld() {
+    if (this.visit) return this.world.setWarmth(1);
     const first = this.quests.wool().slice(0, 5);
     this.world.setWarmth(0.35 + 0.65 * (first.filter((w) => w.found).length / first.length));
   }
@@ -168,6 +204,19 @@ export class Game {
     this.events.emit('aviso', { text });
   }
 
+  /** Vai à ilha com este código. */
+  goVisit(code) {
+    this.persist(true);
+    this.visits.close();
+    travel({ visita: code });
+  }
+
+  goHome(message = '') {
+    this.visits.leave();
+    this.persist(true);
+    travel({ visita: null, aviso: message || null });
+  }
+
   /** Troca o jogo todo por outra gravação e volta a abrir a página. */
   async replaceSave(save) {
     this.persist = () => {}; // ao sair, a gravação antiga não pode passar por cima
@@ -179,15 +228,18 @@ export class Game {
 
   persist(leaving = false) {
     this.sinceSave = 0;
-    const { x, z } = this.player.position;
+    const { x, z } = this.spots.ground ?? this.player.position;
     this.save.player = { x, z };
-    this.save.lastSeen = Date.now();
-    writeSave(this.save);
-    this.cloud?.store(this.save, leaving);
+    // Numa visita só se guarda o que se traz: a tua ilha fica como a deixaste.
+    const mine = this.visit ? bringHome(this.own, this.save) : this.save;
+    mine.lastSeen = Date.now();
+    writeSave(mine);
+    this.cloud?.store(mine, leaving);
   }
 
   setQuality(quality) {
     this.quality = quality;
+    this.pace = createPace();
     this.save.quality = quality;
     setDetail(DETAIL[quality] ?? 1);
     this.resize();
@@ -195,7 +247,7 @@ export class Game {
   }
 
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality === 'alta' ? 2 : 1.25));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality === 'alta' ? 2 : 1.25) * this.pace.scale);
     this.renderer.setSize(innerWidth, innerHeight);
     this.cam.setAspect(innerWidth / innerHeight);
   }

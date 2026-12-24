@@ -3,11 +3,13 @@ import { Builder } from './builder.js';
 import { yarnBall } from './buildings.js';
 import { PLACES } from './layout.js';
 import { canopy } from './flora.js';
+import { BUSHES as FRIENDS } from './roses.js';
 import { leafTexture, plantMaterial, solidMaterial } from './materials.js';
 
 const WOOD = '#8a5f42';
 const WOOD_LIGHT = '#c39a6c';
 const ROPE = '#d9c39a';
+export const SWING = 2.3; // comprimento das cordas do baloiço
 
 /** Os recantos escondidos da ilha: um por cada passeio que valha a pena. */
 export function createDetails(terrain, rng, colliders, smoke) {
@@ -17,6 +19,7 @@ export function createDetails(terrain, rng, colliders, smoke) {
   const ground = terrain.groundHeightAt;
   const block = (x, z, r, h) => colliders.push({ x, z, r, h });
   const at = ({ x, z }, yaw = 0) => b.at(x, ground(x, z), z, yaw);
+  const swing = new THREE.Group(); // roda à volta da trave
 
   // Cerejal: baloiço e manta de piquenique.
   {
@@ -28,8 +31,6 @@ export function createDetails(terrain, rng, colliders, smoke) {
     }
     b.cylinder(0.08, 0.08, 3.5, WOOD, { y: 2.85, rz: Math.PI / 2 });
     for (let i = 0; i < 12; i++) b.ball(0.13, ['#ff9cc2', '#fff0f6', '#ffc3d9'][i % 3], { x: -1.6 + i * 0.29, y: 2.93 + (i % 2) * 0.06, z: (i % 3) * 0.05, sides: 8 });
-    for (const side of [-1, 1]) b.cylinder(0.018, 0.018, 2.3, ROPE, { x: side * 0.45, y: 1.68, sides: 6 });
-    b.box(1.1, 0.08, 0.4, '#e8506a', { y: 0.54 });
     b.at(x + 1, ground(x + 1, z + 3.2) + 0.03, z + 3.2, 0.4);
     for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) b.box(0.4, 0.03, 0.4, (i + j) % 2 ? '#ffffff' : '#e8685f', { x: (i - 2) * 0.4, y: 0.02, z: (j - 1.5) * 0.4 });
     b.cylinder(0.28, 0.22, 0.26, WOOD_LIGHT, { x: 0.5, y: 0.17, z: -0.3 });
@@ -118,18 +119,18 @@ export function createDetails(terrain, rng, colliders, smoke) {
     smoke.push([x - 0.9, y - 0.1, z + 0.3], [x + 0.8, y - 0.1, z - 0.6]);
   }
 
-  // Círculo de pedras com orelhas: de noite, as patas gravadas acendem-se.
+  // Círculo de pedras com orelhas: uma por espécie, com uma pata gravada que só se acende com a amizade.
+  const stones = [];
   {
     const { x, z } = PLACES.pedras;
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + 0.3;
-      const [px, pz] = [x + Math.cos(a) * 4, z + Math.sin(a) * 4];
+    for (let i = 0; i < FRIENDS.length; i++) {
+      const a = (i / FRIENDS.length) * Math.PI * 2 + 0.3;
+      const [px, pz] = [x + Math.cos(a) * 4.3, z + Math.sin(a) * 4.3];
       const h = 1.7 + ((i * 3) % 4) * 0.25;
       b.at(px, ground(px, pz) - 0.15, pz, Math.atan2(x - px, z - pz));
       b.box(0.95, h, 0.5, '#7f7b88', { y: h / 2, radius: 0.18, top: '#b9b4ba' });
       for (const side of [-1, 1]) b.add(new THREE.ConeGeometry(0.2, 0.36, 4), '#b9b4ba', { x: side * 0.27, y: h + 0.1, s: [1, 1, 0.7], ry: Math.PI / 4 });
-      b.add(new THREE.CircleGeometry(0.13, 18), '#7ff0dc', { y: h * 0.62, z: 0.262, s: [1.2, 1, 1], glow: true });
-      for (let k = 0; k < 4; k++) b.add(new THREE.CircleGeometry(0.052, 12), '#7ff0dc', { x: (k - 1.5) * 0.11, y: h * 0.62 + 0.2 - Math.abs(k - 1.5) * 0.035, z: 0.262, glow: true });
+      stones.push({ species: FRIENDS[i][0], color: new THREE.Color(FRIENDS[i][1]), x: px, y: ground(px, pz) - 0.15 + h * 0.62, z: pz, yaw: Math.atan2(x - px, z - pz), lit: 0, goal: 0 });
       block(px, pz, 0.55);
     }
     at(PLACES.pedras);
@@ -169,21 +170,124 @@ export function createDetails(terrain, rng, colliders, smoke) {
 
   const solid = solidMaterial();
   solid.side = THREE.DoubleSide;
+  {
+    const { x, z } = PLACES.baloico;
+    const rope = new Builder();
+    for (const side of [-1, 1]) rope.cylinder(0.018, 0.018, SWING, ROPE, { x: side * 0.45, y: -SWING / 2, sides: 6 });
+    rope.box(1.1, 0.08, 0.4, '#e8506a', { y: 0.01 - SWING });
+    swing.add(rope.build(solid));
+    swing.position.set(x, ground(x, z) + 2.83, z);
+  }
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   for (const mesh of [...b.build(solid, glow).children]) group.add(mesh);
   const spheres = group.children.map((mesh) => {
     mesh.geometry.computeBoundingSphere();
     return { mesh, center: mesh.geometry.boundingSphere.center.clone().add(mesh.position), radius: mesh.geometry.boundingSphere.radius };
   });
+  group.add(swing);
+
+  const paw = new Builder();
+  paw.add(new THREE.CircleGeometry(0.17, 18), '#ffffff', { s: [1.2, 1, 1], glow: true });
+  for (let k = 0; k < 4; k++) paw.add(new THREE.CircleGeometry(0.068, 12), '#ffffff', { x: (k - 1.5) * 0.145, y: 0.26 - Math.abs(k - 1.5) * 0.045, glow: true });
+  const pawMaterial = new THREE.MeshBasicMaterial();
+  const paws = new THREE.InstancedMesh(paw.build(null, pawMaterial).children[0].geometry, pawMaterial, stones.length);
+  const beamMaterial = new THREE.ShaderMaterial({
+    uniforms: { uPower: { value: 0 }, uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform float uPower, uTime;
+      void main() {
+        float rays = 0.7 + 0.3 * sin(vUv.x * 62.8 + uTime * 0.7) * sin(vUv.x * 37.7 - uTime * 0.4);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.85, 0.55), vec3(0.55, 0.8, 1.0), vUv.y), pow(1.0 - vUv.y, 2.2) * rays * uPower);
+      }`,
+  });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 1.0, 26, 40, 1, true).translate(0, 13, 0), beamMaterial);
+  beam.position.set(PLACES.pedras.x, ground(PLACES.pedras.x, PLACES.pedras.z), PLACES.pedras.z);
+  const pumpkin = giantPumpkin(solid, PLACES.aboboras.x + 0.5, PLACES.aboboras.z - 3.7, ground);
+  colliders.push(pumpkin.collider);
+  group.add(paws, beam, pumpkin.object);
+  const place = new THREE.Object3D();
+  const tint = new THREE.Color();
+  stones.forEach((s, i) => {
+    place.position.set(s.x + Math.sin(s.yaw) * 0.265, s.y, s.z + Math.cos(s.yaw) * 0.265);
+    place.rotation.y = s.yaw;
+    place.updateMatrix();
+    paws.setMatrixAt(i, place.matrix);
+  });
+  paws.computeBoundingSphere();
   let reach = 0; // ao longe estes pormenores não se distinguem
   return {
     group,
-    setReach: (metres) => (reach = metres),
-    update(night, position) {
-      for (const { mesh, center, radius } of spheres) mesh.visible = center.distanceTo(position) - radius < reach;
-      glow.color.setScalar(0.45 + night * 0.95);
-      pool.material.emissive.set('#2aa9a0').multiplyScalar(night * 0.25);
+    swing,
+    pumpkin,
+    /** As pedras: `light(species, now)` acende a pata de uma espécie de vez. */
+    stones: {
+      list: stones,
+      light(species, now = false) {
+        const stone = stones.find((s) => s.species === species);
+        if (!stone) return;
+        stone.goal = 1;
+        if (now) stone.lit = 1;
+      },
     },
+    setReach: (metres) => (reach = metres),
+    update(dt, time, night, position) {
+      for (const { mesh, center, radius } of spheres) mesh.visible = center.distanceTo(position) - radius < reach;
+      paws.visible = beam.position.distanceTo(position) < reach;
+      let lit = 0;
+      stones.forEach((s, i) => {
+        s.lit += Math.max(0, Math.min(s.goal - s.lit, dt * 0.6));
+        lit += s.lit;
+        // Apagada, a pata é só um risco escuro na pedra.
+        tint.set('#5d5966').multiplyScalar(1 - night * 0.4);
+        paws.setColorAt(i, tint.lerp(s.color, s.lit).multiplyScalar(1 + s.lit * (0.1 + night * 0.35)));
+      });
+      paws.instanceColor.needsUpdate = true;
+      beamMaterial.uniforms.uTime.value = time;
+      beamMaterial.uniforms.uPower.value = (lit / stones.length) ** 1.5 * (0.06 + night * 0.42);
+      beam.visible = lit > 0.01;
+      pumpkin.update(dt);
+      pumpkin.object.visible = pumpkin.object.position.distanceTo(position) < reach;
+      swing.visible = swing.position.distanceTo(position) < reach;
+      glow.color.setScalar(0.45 + night * 0.95);
+      pool.material.emissive.set('#2aa9a0').multiplyScalar(0.18 + night * 0.12);
+    },
+  };
+}
+
+/** A abóbora que se cuida todos os dias; `grow(0..4)` diz até onde já chegou. */
+function giantPumpkin(solid, x, z, ground) {
+  const b = new Builder();
+  for (let k = 0; k < 9; k++) b.ball(0.62, '#d9601a', { x: Math.cos(k * 0.698) * 0.46, y: 0.6, z: Math.sin(k * 0.698) * 0.46, s: [1, 0.98, 1], top: '#ffb04a', sides: 14 });
+  b.tube([[0, 1.1, 0], [0.03, 1.32, 0.02], [0.16, 1.48, 0.05]], 0.085, '#6b8a3d', { sides: 7 });
+  b.tube([[0.1, 1.2, 0], [0.7, 1.15, 0.5], [1.15, 0.4, 0.8], [1.5, 0.08, 1.3]], 0.03, '#5f8f3a', { sides: 5 });
+  for (const [px, py, pz, ry] of [[0.75, 1.1, 0.5, 0.5], [1.2, 0.25, 0.85, 1.9], [-0.35, 1.22, 0.25, 3.6]]) b.add(new THREE.CircleGeometry(0.3, 7), '#5f9f45', { x: px, y: py, z: pz, rx: -1.1, ry, top: '#8cc75a' });
+  const object = b.build(solid);
+  object.position.set(x, ground(x, z) - 0.04, z);
+  const collider = { x, z, r: 0.3 };
+  let goal = 0;
+  let size = 0;
+  const update = (dt) => {
+    size += Math.max(-dt * 2, Math.min(goal - size, dt * 0.6));
+    object.scale.setScalar(0.28 + size * 0.3);
+    collider.r = 0.3 + size * 0.24;
+  };
+  update(0);
+  return {
+    object,
+    collider,
+    x,
+    z,
+    grow(stage, now = false) {
+      goal = stage;
+      if (now) size = stage;
+    },
+    update,
   };
 }
 

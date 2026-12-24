@@ -56,7 +56,7 @@ export class Player {
 
   update(dt, move, camYaw) {
     const { world } = this.game;
-    if (this.seat && !move.x && !move.z) return this.person.animate(dt);
+    if (this.seat && (this.seat.hold || (!move.x && !move.z))) return this.person.animate(dt);
     this.stand();
     if (move.x || move.z) this.person.stop();
     const max = move.run ? RUN : WALK;
