@@ -9,17 +9,18 @@ export const vivid = { uVivid: { value: 1 } };
 /** Quanto se nota do outono nas folhas e da neve no chão. Dentro de casa ficam a zero. */
 export const season = { uAutumn: { value: 0 }, uSnow: { value: 0 } };
 
-/** Cabeça de quem joga: as folhas que ficarem entre ela e a câmara abrem-se. */
+/** Cabeça de quem joga: o que ficar entre ela e a câmara abre-se. */
 export const sight = { uHead: { value: new THREE.Vector3(0, -999, 0) } };
 
-const PART_LEAVES = `
+/** Abre um túnel entre a câmara e a cabeça: tudo aberto até `inner` metros do eixo, tudo fechado a partir de `outer`. */
+const part = (inner, outer, until) => `
   vec3 head = (viewMatrix * vec4(uHead, 1.0)).xyz;
   float reach = dot(head, head);
   if (reach < 400.0) {
-    float t = clamp(dot(-vViewPosition, head) / reach, 0.0, 0.93);
+    float t = clamp(dot(-vViewPosition, head) / reach, 0.0, ${until.toFixed(2)});
     float off = length(-vViewPosition - head * t);
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    if (smoothstep(0.75, 1.7, off) < grain) discard;
+    if (smoothstep(${inner.toFixed(2)}, ${outer.toFixed(2)}, off) < grain) discard;
   }`;
 
 export function fadeWithIsland(shader) {
@@ -50,6 +51,11 @@ export function solidMaterial({ snowy = true } = {}) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     fadeWithIsland(shader);
+    Object.assign(shader.uniforms, sight);
+    // Mais estreito do que nas folhas e sem chegar ao pé da pessoa, para o soalho ficar inteiro.
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHead;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${part(0.35, 0.85, 0.8)}`);
     if (!snowy) shader.uniforms.uSnow = { value: 0 };
   };
   material.customProgramCacheKey = () => 'solido';
@@ -78,7 +84,8 @@ export function plantMaterial({ sway, map = null, seasonal = false, greenStems =
     // Luz que atravessa as folhas: sem ela o lado da sombra fica cinzento.
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uDay;\nuniform vec3 uHead;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${PART_LEAVES}`)
+      // As flores são baixas e não tapam nada.
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${greenStems ? '' : part(0.75, 1.7, 0.93)}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uDay * 0.24;');
     if (greenStems) shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (color.g > color.r * 1.25) vColor.rgb = color.rgb;');
     shader.vertexShader = shader.vertexShader
