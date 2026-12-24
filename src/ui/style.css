@@ -28,7 +28,7 @@ p { margin: 0; }
 #titulo button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 .topo { width: min(300px, calc(100vw - 100px)); display: grid; gap: 8px; }
-.placa { display: flex; gap: 14px; font: 700 15px var(--titulo); text-shadow: 0 1px 4px #0009; font-variant-numeric: tabular-nums; }
+.placa { display: flex; gap: 14px; font: 700 15px var(--titulo); width: fit-content; padding: 5px 12px; border-radius: 99px; background: #10343dcc; color: #fff; font-variant-numeric: tabular-nums; }
 /* Remendo cosido: o pesponto é a marca da ilha */
 .missao, .bicho, .avisos p { background: var(--tinta); border-radius: 14px; padding: 13px 16px; position: relative; }
 .missao::after, .bicho::after { content: ''; position: absolute; inset: 4px; border: 1.5px dashed #ffffff4d; border-radius: 11px; pointer-events: none; }
