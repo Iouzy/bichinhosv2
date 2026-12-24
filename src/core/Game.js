@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createEvents } from './events.js';
 import { createClock } from './clock.js';
-import { clearSave, loadSave, writeSave } from './save.js';
+import { writeSave } from './save.js';
 import { FollowCamera } from './FollowCamera.js';
 import { Input } from './Input.js';
 import { createWorld } from '../world/index.js';
@@ -21,15 +21,12 @@ import { Hud } from '../ui/Hud.js';
 const SAVE_EVERY = 10; // segundos
 
 export class Game {
-  constructor(canvas, uiRoot) {
+  constructor(canvas, uiRoot, { save, cloud = null }) {
     const params = new URLSearchParams(location.search);
-    if (params.has('novo')) {
-      clearSave();
-      history.replaceState(null, '', location.pathname);
-    }
     this.canvas = canvas;
     this.uiRoot = uiRoot;
-    this.save = loadSave();
+    this.save = save;
+    this.cloud = cloud;
     this.events = createEvents();
     this.quality = params.get('qualidade') ?? this.save.quality ?? (matchMedia('(pointer: coarse)').matches ? 'baixa' : 'alta');
     this.scene = new THREE.Scene();
@@ -40,6 +37,7 @@ export class Game {
     this.camera = this.cam.camera;
     this.clock = createClock(this.save.clock);
     this.bag = createBag(this.save.bag, this.events);
+    this.waiting = true; // no ecrã de título
     this.paused = false;
     this.actions = [];
     this.sinceSave = 0;
@@ -65,8 +63,9 @@ export class Game {
 
     addEventListener('resize', () => this.resize());
     const leave = () => {
+      if (this.waiting) return;
       this.decor.flush();
-      this.persist();
+      this.persist(true);
     };
     addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', () => document.hidden && leave());
@@ -81,8 +80,23 @@ export class Game {
     });
   }
 
+  /** Sai do ecrã de título e começa a jogar. */
+  begin() {
+    this.waiting = false;
+    this.uiRoot.hidden = false;
+    this.cam.reset(this.player.position, this.player.yaw + Math.PI);
+    this.canvas.focus();
+    this.hud.welcome();
+  }
+
   /** Avança o jogo `dt` segundos, sem desenhar. */
   step(dt) {
+    if (this.waiting) {
+      this.cam.showcase(dt, this.world);
+      this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
+      this.animals.update(dt);
+      return;
+    }
     if (!this.paused) {
       this.clock.advance(dt);
       this.player.update(dt, this.input.move(), this.cam.yaw);
@@ -124,12 +138,13 @@ export class Game {
     this.events.emit('aviso', { text });
   }
 
-  persist() {
+  persist(leaving = false) {
     this.sinceSave = 0;
     const { x, z } = this.player.position;
     this.save.player = { x, z };
     this.save.lastSeen = Date.now();
     writeSave(this.save);
+    this.cloud?.store(this.save, leaving);
   }
 
   setQuality(quality) {

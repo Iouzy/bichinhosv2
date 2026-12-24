@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEvents } from '../src/core/events.js';
 import { createClock } from '../src/core/clock.js';
+import { newest, openCloud } from '../src/core/cloud.js';
 import { newSave, parseSave } from '../src/core/save.js';
 import { createBag } from '../src/items/items.js';
 import { GROW_SECONDS, plotStage } from '../src/items/garden.js';
@@ -18,6 +19,29 @@ function fakeGame() {
 test('uma gravação estragada dá um jogo novo', () => {
   assert.deepEqual(parseSave('{nada'), newSave());
   assert.deepEqual(parseSave('{"version":99}'), newSave());
+});
+
+test('entre duas gravações ganha a mais recente', () => {
+  const old = { lastSeen: 1 };
+  const recent = { lastSeen: 2 };
+  assert.equal(newest(old, recent), recent);
+  assert.equal(newest(recent, old), recent);
+  assert.equal(newest(recent, {}), recent);
+});
+
+test('sem conta, ou com a conta a falhar, joga-se só com o browser', async () => {
+  assert.equal(await openCloud(undefined), null);
+  assert.equal(await openCloud({ use: async () => null }), null);
+  assert.equal(await openCloud({ use: async () => { throw new Error('não'); } }), null);
+});
+
+test('a gravação na conta lê o que lá está e guarda o que muda', async () => {
+  let stored = '{"version":1}';
+  const doc = { get: async () => ({ exists: true, data: () => ({ save: stored }) }), set: async (d) => (stored = d.save) };
+  const cloud = await openCloud({ use: async (n) => (n === 'db' ? { doc: () => doc } : { id: async () => 'eu' }) });
+  assert.equal(cloud.text, '{"version":1}');
+  await cloud.store({ coins: 3 });
+  assert.equal(stored, '{"coins":3}');
 });
 
 test('o relógio passa da meia-noite para o dia seguinte', () => {

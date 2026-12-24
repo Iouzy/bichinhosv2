@@ -19,6 +19,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--mar); 
 h2, h3 { font-family: var(--titulo); font-weight: 750; line-height: 1.15; margin: 0; }
 p { margin: 0; }
 
+#titulo { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 22px; padding: clamp(24px, 7vw, 88px); background: linear-gradient(to top, #0b2a32cc, #0b2a3200 60%); transition: opacity 0.45s; }
+#titulo.fora { opacity: 0; pointer-events: none; }
+#titulo h1 { margin: 0; font: 800 clamp(52px, 11vw, 116px)/0.92 var(--titulo); letter-spacing: -0.02em; text-wrap: balance; }
+#titulo small { display: block; font: 700 clamp(20px, 3vw, 30px) var(--titulo); letter-spacing: 0; color: var(--sol); opacity: 1; margin-bottom: 8px; }
+#titulo button { border: 0; border-radius: 30px; min-height: 60px; padding: 12px 38px; background: var(--sol); color: var(--tinta); font: 750 22px var(--titulo); cursor: pointer; }
+#titulo button:disabled { background: #ffffff33; color: var(--espuma); cursor: wait; }
+#titulo button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
 .topo { width: min(300px, calc(100vw - 100px)); display: grid; gap: 8px; }
 .placa { display: flex; gap: 14px; font: 700 15px var(--titulo); text-shadow: 0 1px 4px #0009; font-variant-numeric: tabular-nums; }
 /* Remendo cosido: o pesponto é a marca da ilha */

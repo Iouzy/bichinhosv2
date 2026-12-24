@@ -62,10 +62,14 @@ export class Hud {
     game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
     game.events.on('missao:capitulo', ({ title, reward }) => this.toast(`Capítulo «${title}» completo! +${reward} 🪙`));
     game.events.on('animal:adotado', ({ animal }) => this.openPanel('nome', animal));
-    if (!game.save.seen.ajuda) {
-      game.save.seen.ajuda = true;
-      this.openPanel('ajuda');
-    }
+  }
+
+  /** Na primeira vez, explica como se joga. */
+  welcome() {
+    const { seen } = this.game.save;
+    if (seen.ajuda) return;
+    seen.ajuda = true;
+    this.openPanel('ajuda');
   }
 
   toast(text) {
