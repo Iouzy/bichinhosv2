@@ -30,6 +30,8 @@ export const PLACES = {
   gruta: { x: 37.1, z: -36.1, r: 3, yaw: -0.62 },
   cinema: { x: 35, z: 45, r: 9.5 },
   loja: { x: 21, z: 36, r: 5, yaw: 0.5 },
+  roseiral: { x: -2, z: -28, r: 8 },
+  lanternas: { x: -21, z: 67, r: 4.5 },
 };
 
 export const BIOMES = {
@@ -64,6 +66,10 @@ export const PATHS = [
   [[2, 24], [12, 35], [22.5, 40.5], [29, 49], [35, 50]],
   // Desvio para o café da praia.
   [[8, 58], [3, 65], [-4, 67.5]],
+  // Do café ao miradouro das lanternas.
+  [[-4, 67.5], [-12, 66], [-19, 65]],
+  // Desvio para o jardim de rosas.
+  [[-19, -21], [-13, -25], [-6, -28]],
   // Desvio para a cascata.
   [[40, 4], [44, -8], [42, -20], [40, -26]],
 ];
@@ -81,6 +87,7 @@ export const BARE = [
   [PLACES.cinema.x + 4, PLACES.cinema.z + 2.6, 0.9, 2.1],
   [PLACES.loja.x, PLACES.loja.z, 2.3, 2.1],
   [PLACES.cafe.x, PLACES.cafe.z + 0.4, 3.1, 1.9],
+  [PLACES.roseiral.x, PLACES.roseiral.z, 2, 2],
 ];
 
 /** Sítios onde o chão é alisado para lá caber alguma coisa: [sítio, altura]. */
@@ -98,4 +105,6 @@ export const FLAT = [
   [PLACES.cinema, 2.7],
   [PLACES.loja, 2.4],
   [PLACES.cafe, 2.1],
+  [PLACES.roseiral, 2.8],
+  [PLACES.lanternas, 1.5],
 ];
