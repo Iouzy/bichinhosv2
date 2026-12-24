@@ -1,59 +1,152 @@
 import * as THREE from 'three';
+import { FRESH_LEVEL, PLACES } from './layout.js';
+import { createRng } from './noise.js';
+import { createTerrain } from './terrain.js';
+import { createDaylight, sampleDaylight } from './daylight.js';
+import { createSky } from './sky.js';
+import { createWater } from './water.js';
+import { createGrass } from './grass.js';
+import { createFlora } from './flora.js';
+import { createBuildings } from './buildings.js';
+import { createCascade } from './cascade.js';
+import { createPickups } from './pickups.js';
+import { createAmbience } from './ambience.js';
+import { createPhysics } from './physics.js';
+import { wind } from './materials.js';
 
-/** Mundo provisório: chega para o jogo correr até entrar o mundo a sério. */
-export function createWorld(game) {
+const SHADOW_REACH = 34;
+const SHADOW_SIZE = 2048;
+
+const SEED = 2412;
+const WHITE = new THREE.Color('#ffffff');
+
+/** A Ilha do Novelo. Ver docs/CONTRATO.md. */
+export function createWorld({ scene, quality }) {
+  const rng = createRng(SEED);
+  const colliders = [];
+  const decks = [];
+  const terrain = createTerrain(SEED);
+  const light = createDaylight();
   const group = new THREE.Group();
-  const heightAt = (x, z) => {
-    const d = Math.hypot(x, z);
-    const hills = Math.sin(x * 0.06) * Math.cos(z * 0.05) * 1.6;
-    return (2.4 + hills) * THREE.MathUtils.smoothstep(78 - d, 0, 22) - 2 * THREE.MathUtils.smoothstep(d, 66, 90);
-  };
-  const geo = new THREE.PlaneGeometry(220, 220, 160, 160).rotateX(-Math.PI / 2);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
-  geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#6fb552', roughness: 1 }));
-  ground.receiveShadow = true;
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a9db0', roughness: 0.3 }));
-  const sun = new THREE.DirectionalLight('#ffe2b0', 3);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 120 });
-  group.add(ground, sea, sun, sun.target, new THREE.HemisphereLight('#cfeaff', '#7a9a58', 1.6));
-  game.scene.background = new THREE.Color('#9fd6e8');
+  group.name = 'mundo';
 
-  const at = (id, name, x, z, r, yaw = 0) => [id, { id, name, x, z, r, yaw }];
-  const places = Object.fromEntries([
-    at('casa', 'Casa', 0, 0, 6), at('caixa', 'Caixa de cartão', 3, 7, 2), at('taca', 'Taça', -3, 6, 1.5), at('cama', 'Cama', 0, -2, 2),
-    at('lago', 'Lago', -34, 18, 10), at('bosque', 'Bosque', -30, -30, 16), at('praia', 'Praia', 20, 60, 12), at('praca', 'Praça', 34, 6, 9),
-    at('horta', 'Horta', 9, -5, 4), at('cais', 'Cais', 4, 66, 4), at('banca', 'Banca', 34, 0, 3),
-    at('vizinho1', 'Casa azul', 46, 12, 4), at('vizinho2', 'Casa amarela', 44, -10, 4), at('vizinho3', 'Farol', -8, 52, 4),
-  ]);
-  const kinds = ['baga', 'madeira', 'flor', 'concha', 'cogumelo'];
-  const pickups = Array.from({ length: 40 }, (_, i) => {
-    const a = i * 2.4;
-    const r = 12 + i * 1.2;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    return { id: `p${i}`, kind: kinds[i % 5], x, y: heightAt(x, z), z, ready: true, wait: 0 };
-  });
+  const sky = createSky(light);
+  const water = createWater(terrain, light);
+  const buildings = createBuildings(terrain, rng, colliders, decks);
+  const flora = createFlora(terrain, rng, colliders);
+  const pickups = createPickups(terrain, flora, rng);
+  const grass = createGrass(terrain, rng, quality === 'baixa' ? 14000 : 42000);
+  const cascade = createCascade(terrain, rng, colliders);
+  const ambience = createAmbience(rng, buildings.smoke);
+  group.add(
+    sky.mesh, terrain.createMesh(), ...water.meshes, buildings.group, flora.group,
+    pickups.group, grass.mesh, cascade.group, ambience.group,
+  );
+
+  const sun = new THREE.DirectionalLight('#ffffff', 1);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
+  Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 160 });
+  sun.shadow.normalBias = 0.06;
+  sun.shadow.bias = -0.0006;
+  const ambient = new THREE.HemisphereLight('#ffffff', '#ffffff', 1);
+  group.add(sun, sun.target, ambient);
+
+  scene.fog = new THREE.Fog('#ffffff', 60, 340);
+
+  const physics = createPhysics(terrain, colliders, decks);
+  const spot = (id, name, x, z, r, yaw = 0) => ({ id, name, x, z, r, y: physics.heightAt(x, z), yaw });
+  const from = (id, name, place, r = place.r, yaw = 0) => spot(id, name, place.x, place.z, r, yaw);
+  const { casa } = PLACES;
+  // Os sítios pequenos vêm antes dos grandes que os contêm: o jogo fica com o primeiro que servir.
+  const places = Object.fromEntries(
+    [
+      spot('caixa', 'Cesto dos novelos', casa.x + 2.4, casa.z + 4.4, 1.4),
+      spot('taca', 'Taça', casa.x - 1.5, casa.z + 4.8, 1.2),
+      spot('cama', 'Cama do gatinho', casa.x - 2.7, casa.z + 4.4, 1.2),
+      spot('banca', 'Banca', PLACES.praca.x + 3.2, PLACES.praca.z + 2.1, 2, 1.24),
+      from('casa', 'Casa', casa, 8),
+      from('praca', 'Praça do Novelo', PLACES.praca),
+      from('horta', 'Horta', PLACES.horta),
+      from('lago', 'Lagoa dos Nenúfares', PLACES.lagoa, 18),
+      from('bosque', 'Pinhal dos Cogumelos', PLACES.clareira),
+      from('praia', 'Praia', PLACES.praia),
+      spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
+      from('cascata', 'Cascata', PLACES.cascata, 9),
+      from('moinho', 'Moinho da Alfazema', PLACES.moinho, 9),
+      spot('cerejeiras', 'Cerejal', 57, 14, 16),
+      spot('outono', 'Bosque do Outono', -62, 22, 16),
+      from('vizinho1', 'Casa-cogumelo', PLACES.vizinho1, 5, 1.9),
+      from('vizinho2', 'Casa-bule', PLACES.vizinho2, 5, -2.6),
+      from('vizinho3', 'Farol', PLACES.farol, 3, -2.2),
+      from('toco', 'Casa-toco', PLACES.toco, 5, 0.5),
+    ].map((place) => [place.id, place]),
+  );
+
+  const habitats = [
+    { species: 'coelho', x: 17, z: -22, r: 6 },
+    { species: 'pato', x: -30, z: 32, r: 6 },
+    { species: 'ourico', x: -60, z: 17, r: 6 },
+    { species: 'cachorro', x: 20, z: 68, r: 7 },
+  ];
+
+  let elapsed = 0;
+  const anchor = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
+
+  function update(dt, { hour = 10, playerPos = places.casa } = {}) {
+    elapsed += dt;
+    sampleDaylight(hour / 24, light);
+    wind.uTime.value = elapsed;
+    wind.uDay.value = 1 - light.night * 0.85;
+    sky.uniforms.uTime.value = elapsed;
+    sky.uniforms.uNight.value = light.night;
+    sky.mesh.position.set(playerPos.x, 0, playerPos.z);
+    water.uniforms.uTime.value = elapsed;
+    water.uniforms.uBrightness.value = 1 - light.night * 0.72;
+    water.uniforms.uFogNear.value = scene.fog.near;
+    water.uniforms.uFogFar.value = scene.fog.far;
+
+    scene.fog.color.copy(light.horizon);
+    sun.color.copy(light.sun);
+    sun.intensity = light.sunPower;
+    ambient.color.copy(light.top).lerp(light.horizon, 0.78).lerp(WHITE, 0.15 + light.night * 0.25);
+    ambient.groundColor.copy(light.ground);
+    ambient.intensity = light.ambient;
+
+    // A sombra acompanha quem joga em passos de um texel, para as bordas não tremerem.
+    const texel = (SHADOW_REACH * 2) / SHADOW_SIZE;
+    right.set(0, 1, 0).cross(light.lightDirection).normalize();
+    up.copy(light.lightDirection).cross(right);
+    const a = playerPos.x * right.x + playerPos.z * right.z;
+    const b = playerPos.x * up.x + playerPos.y * up.y + playerPos.z * up.z;
+    anchor.set(playerPos.x, playerPos.y ?? 0, playerPos.z);
+    anchor.addScaledVector(right, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);
+    sun.target.position.copy(anchor);
+    sun.position.copy(anchor).addScaledVector(light.lightDirection, 80);
+
+    grass.update(playerPos);
+    cascade.update(elapsed, light);
+    buildings.update(dt, elapsed, light.night, playerPos);
+    ambience.update(dt, elapsed, light.night, playerPos);
+    pickups.update(dt);
+  }
+  update(0);
+
   return {
-    group, heightAt, waterLevel: 0, places, pickups,
-    isWater: (x, z) => heightAt(x, z) < 0,
-    resolve: (pos) => pos,
-    spawn: { x: 0, z: 10, yaw: 0 },
-    habitats: [{ species: 'coelho', x: -20, z: -20, r: 8 }],
-    take(id) {
-      const it = pickups.find((k) => k.id === id);
-      if (!it?.ready) return false;
-      it.ready = false;
-      it.wait = 120;
-      return true;
-    },
-    update(dt, { playerPos }) {
-      sun.target.position.copy(playerPos);
-      sun.position.copy(playerPos).add(new THREE.Vector3(20, 40, 25));
-      for (const it of pickups) if (!it.ready && (it.wait -= dt) <= 0) it.ready = true;
-    },
+    group,
+    ...physics,
+    waterLevel: 0,
+    freshLevel: FRESH_LEVEL,
+    surfaceAt: terrain.surfaceAt,
+    biomeAt: terrain.biomeAt,
+    spawn: { x: casa.x, z: casa.z + 8, y: physics.heightAt(casa.x, casa.z + 8), yaw: 0 },
+    places,
+    habitats,
+    pickups: pickups.list,
+    take: pickups.take,
+    light,
+    update,
   };
 }

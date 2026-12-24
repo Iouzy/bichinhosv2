@@ -25,6 +25,7 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `group`, `spawn {x, z, yaw}`, `waterLevel`
 - `heightAt(x, z)`, `isWater(x, z)`, `resolve(pos, raio)` (empurra `pos` para fora dos obstáculos)
 - `places`: `{ id, name, x, z, r, yaw? }` por id. Ids usados: `casa`, `caixa`, `taca`, `cama`, `lago`, `bosque`, `praia`, `praca`, `horta`, `cais`, `banca`, `vizinho1`, `vizinho2`, `vizinho3`
+- `surfaceAt(x, z)`: nível da água nesse ponto (a lagoa e o rio estão 1 m acima do mar)
 - `habitats`: `[{ species, x, z, r }]`
 - `pickups`: `[{ id, kind, x, y, z, ready }]`, com `kind` `baga`, `madeira`, `flor`, `concha` ou `cogumelo`; `take(id)` esconde e faz renascer
 - `update(dt, { hour, playerPos })`
