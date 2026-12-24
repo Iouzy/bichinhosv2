@@ -16,6 +16,7 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `clock.hour` (0 a 24), `clock.day` (inteiro)
 - `player.position` (Vector3), `player.speed`
 - `bag.count(kind)`, `bag.add(kind, n)`, `bag.take(kind, n)` (devolve `false` se não houver que chegue)
+- `decor.list`: o que o jogador construiu, `[{ item: { type, x, z, yaw }, r }]`, com `type` `caminha`, `arranhador`, `casota`, `banco`, `lanterna`, `vaso` ou `novelao` (já conta em `world.resolve`)
 - `events.on(nome, fn)`, `events.emit(nome, dados)`
 - `save`: JSON simples. Cada módulo guarda na sua chave (`save.animals`, `save.quests`...).
 
@@ -37,7 +38,7 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 
 ## Eventos
 
-`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `aviso` (`{ text }`).
+`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `decor:pos` (`{ type }`), `dormiu`, `pedido` (`{ id }`), `aviso` (`{ text }`).
 
 ## Regras do jogo
 

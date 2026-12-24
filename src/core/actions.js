@@ -9,18 +9,17 @@ export function findActions(game) {
   const pos = player.position;
   const { places } = world;
   if (game.fishing.active) return game.fishing.actions();
+  if (game.decor.placing) return game.decor.actions(pos);
   const out = [];
 
   const animal = animals.nearest(pos, 2.2);
-  if (animal) {
-    for (const a of animals.actions(animal)) {
-      out.push({ ...a, run: () => {
-        player.face(animal.position);
-        player.play('mimo');
-        animals.act(animal, a.id);
-      } });
-    }
-  }
+  const care = animal ? animals.actions(animal).map((a) => ({ ...a, run: () => {
+    player.face(animal.position);
+    player.play('mimo');
+    animals.act(animal, a.id);
+  } })) : [];
+  // Os teus bichos andam sempre atrás de ti: o que o sítio oferece vem antes deles.
+  if (animal && !animal.adopted) out.push(...care);
 
   const neighbour = game.neighbours.nearest(pos, 2.4);
   if (neighbour) out.push({ id: 'conversar', label: `Falar com ${neighbour.name}`, icon: '💬', run: () => game.hud.openPanel('conversa', neighbour) });
@@ -45,5 +44,7 @@ export function findActions(game) {
   if (near(pos, places.banca, places.banca.r + 1)) out.push({ id: 'loja', label: 'Ver a banca', icon: '🧺', run: () => game.hud.openPanel('banca') });
   if (near(pos, places.cais, places.cais.r + 1) || near(pos, places.lago, places.lago.r + 2.5)) out.push(...game.fishing.actions());
   if (near(pos, places.cama, places.cama.r)) out.push({ id: 'dormir', label: 'Dormir até de manhã', icon: '🌙', run: () => game.hud.sleep() });
+  out.push(...game.decor.actions(pos));
+  if (animal?.adopted) out.push(...care);
   return out;
 }

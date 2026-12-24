@@ -1,6 +1,7 @@
 import { ITEMS } from '../items/items.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
 import { DEFAULT_LOOK, HAIR_STYLES, HATS } from '../player/Person.js';
+import { DECOR } from '../items/decor.js';
 import { drawMap } from './map.js';
 
 /** Cria um elemento: `el('p.nota', { title }, filhos...)`. Texto entra sempre como texto. */
@@ -51,7 +52,7 @@ export class Hud {
     const open = (id, icon, label, key) => button(icon, () => this.openPanel(id), 'redondo', { title: `${label} (${key})`, 'aria-label': label });
     root.append(
       el('header.topo', {}, el('div.placa', {}, this.clock, this.coins), this.quest),
-      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
+      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
       this.pet, this.actionsBox, this.toastBox, this.stick, this.overlay, this.night,
     );
 
@@ -215,6 +216,20 @@ export class Hud {
       sell.length
         ? el('ul.lista', {}, sell.map(([k, n]) => row([k, ITEMS[k]], `tens ${n} · 🪙 ${ITEMS[k].price} cada`, button('Vender 1', () => trade(k, -1)), n > 1 && button('Tudo', () => trade(k, -n)))))
         : el('p', {}, 'Não tens nada para vender. Apanha coisas pela ilha ou vai pescar.'),
+    ]];
+  }
+
+  panel_oficina() {
+    const { decor, bag } = this.game;
+    return ['Oficina', [
+      el('p', {}, 'Constrói coisas para ti e para os teus bichos, e põe-nas onde quiseres.'),
+      el('ul.lista', {}, Object.entries(DECOR).map(([type, d]) => el('li', {},
+        el('span.grande', {}, d.icon),
+        el('span.nome', {}, el('b', {}, d.name), el('small', {}, d.text), el('span.custo', {}, Object.entries(d.cost).map(([k, n]) => el(bag.count(k) < n ? 'span.falta' : 'span', { title: ITEMS[k].name }, `${ITEMS[k].icon} ${bag.count(k)}/${n}`)))),
+        button('Fazer', () => {
+          this.closePanel();
+          decor.begin(type);
+        }, 'botao', { disabled: !decor.canPay(type), 'aria-label': `Fazer ${d.name}` })))),
     ]];
   }
 

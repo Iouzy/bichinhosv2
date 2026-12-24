@@ -55,6 +55,14 @@ export const CHAPTERS = [
     ],
   },
   {
+    title: 'Um lar para todos',
+    reward: 30,
+    steps: [
+      { text: 'Junta 4 madeiras', event: 'item:apanhado', match: { kind: 'madeira' }, n: 4, place: 'bosque', done: (g) => g.bag.count('madeira') >= 4 },
+      { text: 'Constrói qualquer coisa na oficina 🔨', event: 'decor:pos' },
+    ],
+  },
+  {
     title: 'Casa cheia',
     reward: 60,
     steps: [{ text: 'Tem 4 bichos a viver contigo', event: 'animal:adotado', done: (g) => adopted(g) >= 4, manual: true }],

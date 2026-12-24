@@ -17,7 +17,7 @@ npm test
 | Olhar à volta | arrastar | polegar direito |
 | Aproximar | roda do rato | dois dedos |
 | Fazer coisas | E, ou 2, 3, 4… | botões em baixo |
-| Mochila, diário, mapa | B, J, M | botões em cima |
+| Mochila, oficina, diário, mapa | B, C, J, M | botões em cima |
 
 Na morada, `?novo` começa um jogo novo e `?qualidade=baixa` usa gráficos mais leves. O jogo grava no browser.
 

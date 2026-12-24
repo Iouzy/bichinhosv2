@@ -82,6 +82,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .grande { font-size: 30px; line-height: 1.2; }
 .lista li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .lista .nome { flex: 1; display: grid; }
+.custo { display: flex; gap: 10px; font-size: 14px; font-weight: 650; }
+.falta { opacity: 0.55; }
 .saldo { font: 700 18px var(--titulo); }
 .cargo { font-size: 14px; opacity: 0.8; }
 blockquote { margin: 0; font: 600 20px/1.35 var(--titulo); text-wrap: balance; }

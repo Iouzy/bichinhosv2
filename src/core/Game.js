@@ -8,10 +8,12 @@ import { createWorld } from '../world/index.js';
 import { createAnimals } from '../animals/index.js';
 import { createBag } from '../items/items.js';
 import { createGarden } from '../items/garden.js';
+import { createDecor } from '../items/decor.js';
 import { createFishing } from '../items/fishing.js';
 import { Player } from '../player/Player.js';
 import { createNeighbours } from '../people/neighbours.js';
 import { createQuests } from '../quests/quests.js';
+import { createYarnTrail } from '../quests/YarnTrail.js';
 import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { Hud } from '../ui/Hud.js';
@@ -46,21 +48,28 @@ export class Game {
 
   start() {
     this.world = createWorld(this);
+    this.decor = createDecor(this);
     this.player = new Player(this);
     this.animals = createAnimals(this);
     this.neighbours = createNeighbours(this);
     this.garden = createGarden(this);
     this.fishing = createFishing(this);
-    this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.fishing.group);
+    this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
     this.quests = createQuests(this);
+    this.trail = createYarnTrail(this);
+    this.scene.add(this.trail.group);
     this.input = new Input(this.canvas, this);
     this.hud = new Hud(this.uiRoot, this);
-    this.cam.reset(this.player.position, this.world.spawn.yaw);
+    this.cam.reset(this.player.position, this.world.spawn.yaw + Math.PI);
 
     addEventListener('resize', () => this.resize());
-    addEventListener('pagehide', () => this.persist());
-    document.addEventListener('visibilitychange', () => document.hidden && this.persist());
+    const leave = () => {
+      this.decor.flush();
+      this.persist();
+    };
+    addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', () => document.hidden && leave());
     this.setQuality(this.quality);
 
     const timer = new THREE.Timer();
@@ -80,8 +89,10 @@ export class Game {
       this.animals.update(dt);
       this.neighbours.update(dt);
       this.garden.update(dt);
+      this.decor.update();
       this.fishing.update(dt);
       this.visitPlaces();
+      this.trail.update(dt);
     }
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
     this.cam.update(dt, this.player.position, this.world);

@@ -45,6 +45,7 @@ export class Input {
       e.preventDefault();
       this.game.doAction(0);
     } else if (/^Digit[1-9]$/.test(e.code)) this.game.doAction(Number(e.code.slice(5)) - 1);
+    else if (e.code === 'KeyC') this.game.hud.openPanel('oficina');
     else if (e.code === 'KeyB') this.game.hud.openPanel('mochila');
     else if (e.code === 'KeyJ') this.game.hud.openPanel('diario');
     else if (e.code === 'KeyM') this.game.hud.openPanel('mapa');
