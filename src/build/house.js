@@ -130,7 +130,7 @@ export function createHouse(groundAt) {
       const inner = n.walls.filter((w) => !w.spec.out);
       // Numa parede a direito não é preciso remate nenhum.
       const straight = inner.length === 2 && inner[0].dir === inner[1].dir && inner[0].y === inner[1].y && inner[0].h === inner[1].h && inner.every((w) => w.spec.high);
-      return { ...n, inner: straight ? [] : inner, outer: n.walls.filter((w) => w.spec.out) };
+      return { ...n, inner, straight, outer: n.walls.filter((w) => w.spec.out) };
     });
 
     hearths = Object.entries(plan.hearths).map(([k, { yaw }]) => {
@@ -175,8 +175,8 @@ export function createHouse(groundAt) {
     for (const [k, f] of Object.entries(plan.floors)) {
       const { x, z } = parse(k);
       batches.add(tile(), surface(f.p), f.c, matrix.makeTranslation(x, f.y, z));
-      const deep = Math.max(0.05, f.y - 0.1 - Math.min(groundAt(x, z), groundAt(x + 1, z), groundAt(x, z + 1), groundAt(x + 1, z + 1)) + 0.25);
-      batches.add(base(), stone, STONE, matrix.makeScale(1, deep, 1).setPosition(x, f.y - 0.1, z));
+      const deep = Math.max(0.05, f.y - Math.min(groundAt(x, z), groundAt(x + 1, z), groundAt(x, z + 1), groundAt(x + 1, z + 1)) + 0.25);
+      batches.add(base(), stone, STONE, matrix.makeScale(1, deep, 1).setPosition(x, f.y - 0.004, z));
     }
     const turn = (dir) => (dir === 'h' ? new THREE.Matrix4() : new THREE.Matrix4().makeRotationY(-Math.PI / 2));
     for (const wall of walls) {
@@ -201,7 +201,8 @@ export function createHouse(groundAt) {
       if (w.k === 'janela' || w.k === 'janelao') batches.add(glass(w.k), glassLook, '#ffffff', body, false);
     }
     for (const n of nodes) {
-      if (n.inner.length) {
+      // A direito só há remate onde uma parede alta pega com uma baixa.
+      if (n.inner.length && !(n.straight && cut.has(n.inner[0].key) === cut.has(n.inner[1].key))) {
         const y = Math.min(...n.inner.map((w) => w.y));
         const up = n.inner.map((w) => (w.spec.high ? (cut.has(w.key) ? CUT : w.h) : 1.05) + w.y);
         // Um canto entre uma parede alta e uma baixa fica alto, para fechar a ponta da alta.

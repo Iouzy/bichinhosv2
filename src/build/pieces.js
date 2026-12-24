@@ -38,19 +38,50 @@ const once = (fn) => {
 };
 
 /**
+ * Uma folha de parede recortada em `shape`, de `z0` a `z1`, sem as faces que
+ * encostam ao metro seguinte: duas faces no mesmo sítio desenhavam uma risca.
+ */
+function sheet(shape, z0, z1) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0);
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  const inner = z0 ? z1 : z0; // a meio da parede, onde as duas folhas se tocam
+  const keep = { position: [], normal: [], uv: [] };
+  for (let i = 0; i < p.count; i += 3) {
+    const all = (get, v) => [0, 1, 2].every((k) => Math.abs(get(i + k) - v) < 1e-5);
+    if (all((k) => p.getX(k), 0) || all((k) => p.getX(k), 1) || all((k) => p.getZ(k), inner)) continue;
+    for (let k = i; k < i + 3; k++) {
+      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
+      keep.position.push(x, y, z);
+      keep.normal.push(n.getX(k), n.getY(k), n.getZ(k));
+      keep.uv.push(...(Math.abs(n.getY(k)) > 0.5 ? [x, z] : Math.abs(n.getX(k)) > 0.5 ? [z, y] : [x, y]));
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, list] of Object.entries(keep)) out.setAttribute(name, new THREE.Float32BufferAttribute(list, name === 'uv' ? 2 : 3));
+  return out;
+}
+
+const outlineOf = (points) => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+
+/**
  * Metade da espessura de um metro de parede. As duas metades encostam uma à
  * outra, cada uma com a sua cor. `front` é a metade de +z.
  */
 export const half = once((kind, cut, front) => {
-  const [z0, z1] = front ? [0, HALF] : [-HALF, 0];
-  const top = kind === 'meia' ? 1.05 : WALL;
+  const z = front ? [0, HALF] : [-HALF, 0];
+  const full = kind === 'meia' ? 1.05 : WALL;
+  const top = cut ? Math.min(CUT, full) : full;
   const hole = HOLES[kind];
-  if (!hole) return slab(0, 1, 0, cut ? Math.min(CUT, top) : top, z0, z1);
+  const plain = outlineOf([[0, 0], [1, 0], [1, top], [0, top]]);
+  if (!hole) return sheet(plain, ...z);
   const [x0, x1, y0, y1] = hole;
-  if (cut) return y0 ? slab(0, 1, 0, Math.min(CUT, y0), z0, z1) : merge([slab(0, x0, 0, CUT, z0, z1), slab(x1, 1, 0, CUT, z0, z1)]);
-  const parts = [slab(0, x0, 0, WALL, z0, z1), slab(x1, 1, 0, WALL, z0, z1), slab(x0, x1, y1, WALL, z0, z1)];
-  if (y0) parts.push(slab(x0, x1, 0, y0, z0, z1));
-  return merge(parts);
+  if (y0) {
+    if (!cut) plain.holes.push(outlineOf([[x0, y0], [x0, y1], [x1, y1], [x1, y0]]));
+    return sheet(plain, ...z);
+  }
+  if (cut) return merge([sheet(outlineOf([[0, 0], [x0, 0], [x0, top], [0, top]]), ...z), sheet(outlineOf([[x1, 0], [1, 0], [1, top], [x1, top]]), ...z)]);
+  return sheet(outlineOf([[0, 0], [x0, 0], [x0, y1], [x1, y1], [x1, 0], [1, 0], [1, top], [0, top]]), ...z);
 });
 
 /** Aros de portas e janelas: entram um bocadinho na parede, para não deixar fresta. */
@@ -124,8 +155,13 @@ export const pillar = once((kind) => {
   return merge([slab(-0.06, 0.06, -0.4, 1, -0.06, 0.06), new THREE.SphereGeometry(0.075, 12, 8).translate(0, 1.04, 0)]);
 });
 
-// Um milímetro a mais para cada lado: entre dois quadrados não passa luz.
-export const tile = once(() => slab(-0.001, 1.001, -0.1, 0, -0.001, 1.001));
+/** Só a face de cima do chão: o alicerce por baixo faz de lado, e entre quadrados não há riscas. */
+export const tile = once(() => {
+  const g = new THREE.PlaneGeometry(1.002, 1.002).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i), p.getZ(i));
+  return g;
+});
 /** Um metro de alicerce, que se estica para baixo até ao terreno. */
 export const base = once(() => slab(0, 1, -1, 0, 0, 1));
 /** Teto: por cima já entra na espessura do telhado. */
