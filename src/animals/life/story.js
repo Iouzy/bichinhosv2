@@ -134,8 +134,8 @@ export function newsWhileAway(list, hours, { name, random = Math.random }) {
     const [icon, did] = DID[a.nature] ?? DID.calmo;
     news.push({ animal: a.id, icon, text: `${name(a)} ${did}.` });
   }
-  // Ao fim de oito horas já não há mais nada para achar: voltar todos os dias chega.
-  const count = Math.min(4, 1 + Math.floor(Math.min(hours, 8) / 3) + (pets.some((a) => a.bond >= 45) ? 1 : 0));
+  // Ao fim de seis horas já não há mais nada para achar: voltar todos os dias chega.
+  const count = Math.min(4, 1 + Math.floor(Math.min(hours, 6) / 3) + (pets.some((a) => a.bond >= 45) ? 1 : 0));
   while (news.length < count) {
     const a = pick(pets, random);
     news.push({ animal: a.id, icon: '🎁', text: `${name(a)} guardou uma coisa para ti.` });
