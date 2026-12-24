@@ -2,6 +2,8 @@ import { TRACKS, playStep } from './music.js';
 import { createSampler } from './sampler.js';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // pentatónica maior
+/** Uma nota por mosaico da pista de dança, para se decorar de ouvido. */
+const FLOOR = [0, 2, 4, 7, 9, 12, 14, 16, 19];
 const VOLUME = 1.4;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -99,6 +101,9 @@ export function createSound(game) {
     'visita:no': () => chime([0, 7, 12, 16, 19, 24], 0.12),
     'visita:prenda': () => chime([4, 9, 16], 0.08),
     'visita:disse': () => play('pano2', { gain: 0.25 }),
+    'pista:nota': ({ tile }) => note('piano', FLOOR[tile] ?? 0, { gain: 0.4, length: 0.5, wet: true }),
+    danca: () => chime([0, 4, 7, 12, 16, 19], 0.09),
+    arcoiris: () => chime([0, 2, 4, 7, 9, 12, 14, 16], 0.08),
     'lago:desejo': () => (play('salpico2', { gain: 0.3 }), chime([12, 19, 16, 24], 0.1)),
     'missao:passo': () => chime([7, 12]),
     'missao:capitulo': () => (play(['folha1', 'folha2'], { gain: 0.4 }), chime([0, 4, 7, 12, 7, 12, 16], 0.11)),
