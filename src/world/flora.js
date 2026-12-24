@@ -206,7 +206,7 @@ export function createFlora(terrain, rng, colliders) {
   const changing = plantMaterial({ sway: 0.012, map: leafMap, seasonal: true });
   const blossom = plantMaterial({ sway: 0.012, map: leafTexture(rng, { leaves: 130, length: 0.075, width: 0.06 }) });
   const needles = plantMaterial({ sway: 0.012 });
-  const petals = plantMaterial({ sway: 0.16 });
+  const petals = plantMaterial({ sway: 0.16, greenStems: true });
 
   const free = (x, z, margin) =>
     pathDistance(x, z) > 1.2 + margin &&

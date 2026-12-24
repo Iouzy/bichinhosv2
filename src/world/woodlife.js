@@ -126,12 +126,12 @@ function squirrel() {
 }
 
 /** O que cresce e mexe em cada bosque: fetos, cogumelos de luz, flores da época, rãs, peixes e esquilos. */
-export function createWoodlife(terrain, flora, rng) {
+export function createWoodlife(terrain, flora, isWater, rng) {
   const group = new THREE.Group();
   group.name = 'bosques';
   const { scatter, free, plant, spots } = flora;
   const { biomeAt, slopeAt } = terrain;
-  const petals = plantMaterial({ sway: 0.1 });
+  const petals = plantMaterial({ sway: 0.1, greenStems: true });
   const flat = plantMaterial({ sway: 0 });
   const fixed = { shadow: false, sink: 0.02 };
   const inside = (biome, margin = 0.1) => (s) => biomeAt(s.x, s.z) === biome && s.y > 1.8 && slopeAt(s.x, s.z) < 0.7 && free(s.x, s.z, margin);
@@ -171,7 +171,9 @@ export function createWoodlife(terrain, flora, rng) {
     group.add(mesh);
     return mesh;
   };
-  const { pads } = spots;
+  // Água à vista de uma ponta à outra do salto, para nenhuma rã atravessar o passadiço.
+  const clear = (a, b) => [0, 0.2, 0.4, 0.6, 0.8, 1].every((t) => isWater(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t));
+  const pads = spots.pads.filter((p) => clear(p, p));
   const dummy = new THREE.Object3D();
   dummy.rotation.order = 'YXZ';
   const place = (mesh, i, x, y, z, yaw, pitch, scale) => {
@@ -202,7 +204,7 @@ export function createWoodlife(terrain, flora, rng) {
       if (f.t >= 1 && f.wait < 0) {
         const near = pads.filter((p) => {
           const d = Math.hypot(p.x - f.to.x, p.z - f.to.z);
-          return d > 0.5 && d < 3.6 && !frogs.some((other) => other !== f && other.to === p);
+          return d > 0.5 && d < 3.6 && clear(p, f.to) && !frogs.some((other) => other !== f && other.to === p);
         });
         f.wait = 2 + rng() * 6;
         if (near.length) {

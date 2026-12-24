@@ -52,11 +52,10 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const island = new THREE.Group();
   const fauna = createFauna(terrain, rng);
   const rain = createRain(rng);
-  const woodlife = createWoodlife(terrain, flora, createRng(SEED + 6));
   group.add(island, interiors.group);
   island.add(
     details.group, festive.group,
-    fauna.group, rain.mesh, woodlife.group,
+    fauna.group, rain.mesh,
     sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
   );
@@ -91,6 +90,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
   const physics = createPhysics(terrain, colliders, decks, interiors);
+  const woodlife = createWoodlife(terrain, flora, physics.isWater, createRng(SEED + 6));
+  island.add(woodlife.group);
   const secrets = createSecrets(physics.heightAt);
   island.add(secrets.mesh);
   const spot = (id, name, x, z, r, yaw = 0) => ({ id, name, x, z, r, y: physics.heightAt(x, z), yaw });

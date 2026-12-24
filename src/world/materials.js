@@ -43,8 +43,8 @@ export function solidMaterial({ snowy = true } = {}) {
   return material;
 }
 
-/** `sway` diz quantos metros a planta abana por cada metro de altura. */
-export function plantMaterial({ sway, map = null, seasonal = false }) {
+/** `sway` diz quantos metros a planta abana por cada metro de altura; com `greenStems` a cor da flor não tinge o caule. */
+export function plantMaterial({ sway, map = null, seasonal = false, greenStems = false }) {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -66,6 +66,7 @@ export function plantMaterial({ sway, map = null, seasonal = false }) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uDay;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uDay * 0.24;');
+    if (greenStems) shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (color.g > color.r * 1.25) vColor.rgb = color.rgb;');
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime, uWind;')
       .replace(
@@ -83,7 +84,7 @@ export function plantMaterial({ sway, map = null, seasonal = false }) {
         transformed.z += (gust * 0.5 - flutter) * bend;`,
       );
   };
-  material.customProgramCacheKey = () => `planta-${sway}-${seasonal}`;
+  material.customProgramCacheKey = () => `planta-${sway}-${seasonal}-${greenStems}`;
   return material;
 }
 
