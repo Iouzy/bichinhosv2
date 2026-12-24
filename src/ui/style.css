@@ -27,8 +27,8 @@ p { margin: 0; }
 #titulo button:disabled { background: #ffffff33; color: var(--espuma); cursor: wait; }
 #titulo button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
-.topo { width: min(300px, calc(100vw - 100px)); display: grid; gap: 8px; }
-.placa { display: flex; gap: 14px; font: 700 15px var(--titulo); width: fit-content; white-space: nowrap; padding: 5px 12px; border-radius: 99px; background: #10343dcc; color: #fff; font-variant-numeric: tabular-nums; }
+.topo { width: min(300px, calc(100vw - 100px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.placa { display: flex; gap: 14px; font: 700 15px var(--titulo); flex-wrap: wrap; row-gap: 3px; width: fit-content; white-space: nowrap; padding: 5px 12px; border-radius: 17px; background: #10343dcc; color: #fff; font-variant-numeric: tabular-nums; }
 /* Remendo cosido: o pesponto é a marca da ilha */
 .missao, .bicho, .avisos p { background: var(--tinta); border-radius: 14px; padding: 13px 16px; position: relative; }
 .missao::after, .bicho::after { content: ''; position: absolute; inset: 4px; border: 1.5px dashed #ffffff4d; border-radius: 11px; pointer-events: none; }
@@ -36,8 +36,8 @@ p { margin: 0; }
 .missao p { font-size: 15px; }
 button, input { -webkit-tap-highlight-color: transparent; }
 #ui .nos { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: 6px 0 -8px; padding: 4px 0 0; border-top: 1.5px dashed #ffffff33; border-radius: 0; background: none; color: inherit; font: 700 14px var(--titulo); position: relative; z-index: 1; }
-.no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #ffffff1f; font-size: 14px; filter: grayscale(1) opacity(0.6); }
-.no.grande { width: 46px; height: 46px; font-size: 24px; background: #dcefec; }
+.no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #ffffff1f; font-size: 14px; filter: grayscale(1) brightness(2.2) opacity(0.8); }
+.no.grande { width: 46px; height: 46px; font-size: 24px; background: #dcefec; filter: grayscale(1) opacity(0.6); }
 .no.dado { background: var(--sol); filter: none; }
 .carta { display: grid; gap: 16px; padding: 4px 2px; }
 .carta .pagina { font-size: clamp(18px, 3vw, 22px); min-height: 0; }

@@ -21,6 +21,7 @@ export const WISHES = [
   { id: 'barco', text: 'Vê o que o mar deixou ao pé do barco', event: 'barco', n: 1 },
   { id: 'termas', text: 'Toma um banho quente nas termas', event: 'termas', n: 1 },
   { id: 'lanterna', text: 'Lança uma lanterna ao céu, à noite', event: 'lanterna', n: 1 },
+  { id: 'danca', text: 'Dança na pista até ao fim', event: 'danca', n: 1 },
   { id: 'abobora', text: 'Trata da abóbora gigante', event: 'abobora', n: 1 },
   { id: 'conversa', text: 'Conversa com 2 vizinhos', event: 'conversa', n: 2 },
 ];
