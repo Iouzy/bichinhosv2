@@ -99,8 +99,10 @@ export function createNeighbours(game) {
     },
     talk(n) {
       const f = friends[n.id];
-      const line = n.lines[f.talks % n.lines.length];
-      f.talks++;
+      const step = game.quests.now();
+      const story = step?.match?.id === n.id && step.says;
+      const line = story || n.lines[f.talks % n.lines.length];
+      if (!story) f.talks++;
       game.events.emit('conversa', { id: n.id });
       return line;
     },

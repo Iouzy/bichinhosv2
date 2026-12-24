@@ -1,4 +1,4 @@
-const ICONS = { casa: '🏠', lago: '💧', bosque: '🌲', praia: '🏖️', praca: '⛲', horta: '🥕', cais: '🎣', banca: '🧺', vizinho1: '🥖', vizinho2: '🔧', vizinho3: '🗼' };
+const ICONS = { cascata: '💦', moinho: '🌾', cerejeiras: '🌸', outono: '🍂', casa: '🏠', lago: '💧', bosque: '🌲', praia: '🏖️', praca: '⛲', horta: '🥕', cais: '🎣', banca: '🧺', vizinho1: '🥖', vizinho2: '🔧', vizinho3: '🗼' };
 const CELLS = 120;
 
 /** Desenha a ilha vista de cima, a partir do relevo verdadeiro do mundo. */
@@ -26,7 +26,7 @@ export function drawMap(canvas, game) {
   for (const p of Object.values(world.places)) if (ICONS[p.id]) c.fillText(ICONS[p.id], at(p.x), at(p.z));
   c.font = '22px sans-serif';
   for (const a of animals.list) if (a.adopted) c.fillText('🐾', at(a.position.x), at(a.position.z));
-  const goal = world.places[quests.now()?.place];
+  const goal = quests.now()?.target;
   if (goal) {
     c.font = '34px sans-serif';
     c.fillText('⭐', at(goal.x) + 20, at(goal.z) - 20);

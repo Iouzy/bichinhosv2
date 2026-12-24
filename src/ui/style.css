@@ -40,6 +40,9 @@ p { margin: 0; }
 .pontos .feito { background: var(--sol); }
 .pontos .agora { background: var(--espuma); }
 
+.las { display: flex; align-items: center; gap: 4px; }
+.las i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #ffffffb0; background: repeating-linear-gradient(35deg, #0000 0 2px, #ffffff59 2px 3.5px); }
+
 .menu { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: grid; gap: 8px; }
 #ui .redondo { width: 48px; height: 48px; border-radius: 50%; background: var(--tinta); font-size: 21px; display: grid; place-items: center; transition: transform 0.15s; }
 #ui .redondo:hover { transform: scale(1.08); }
@@ -107,6 +110,15 @@ input { font: 650 20px var(--titulo); padding: 12px 14px; border: 2px solid var(
 #ui .bichos .botao { background: #ffffff1f; min-height: 40px; }
 .historia { counter-reset: c; }
 .historia li::before { counter-increment: c; content: counter(c) '. '; font-weight: 700; }
+#ui .ligacao { background: none; padding: 8px 4px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.janela:has(.livro) { place-items: end center; background: linear-gradient(to top, #0a262dcc, #0a262d00 75%); padding-bottom: max(24px, 6vh); }
+.folha:has(.livro) { width: min(680px, 100%); }
+.livro { display: grid; gap: 18px; }
+.pagina { font: 600 clamp(20px, 3.4vw, 27px)/1.35 var(--titulo); min-height: 4.05em; text-wrap: pretty; }
+.livro footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.livro .pontos { margin: 0; }
+.livro .pontos i { background: #10343d33; }
+.livro .pontos .feito { background: var(--coral); }
 .mapa { width: 100%; border-radius: 16px; display: block; }
 .legenda { font-size: 14px; text-align: center; }
 .opcoes, .aspeto { display: grid; gap: 12px; }
