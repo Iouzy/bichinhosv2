@@ -1,19 +1,33 @@
 import { TRACKS, playStep } from './music.js';
+import { createSampler } from './sampler.js';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // pentatónica maior
-const hz = (n) => 220 * 2 ** (n / 12);
+const VOLUME = 0.8;
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-/** Som todo sintetizado: música que se inventa a si própria e efeitos curtos. */
+/** Ambientes gravados e a duração do ciclo de cada um, em segundos (ver scripts/sons.mjs). */
+const LOOPS = { floresta: 11, grilos: 11, chuva: 8, vento: 11, mar: 8, fogo: 11, rio: 6 };
+
+/** A voz de cada bicho: gravações possíveis, velocidade e volume. Quem não tem voz faz-se ouvir a mexer. */
+const VOICES = {
+  gatinho: [['gato'], 1.2, 0.3], cachorro: [['cao1', 'cao2', 'cao3'], 1.35, 0.3], ovelha: [['ovelha1', 'ovelha2'], 1.15, 0.28], raposa: [['cao3'], 1.8, 0.16],
+  pato: [['asas', 'nadar'], 1.1, 0.25], coruja: [['asas'], 0.85, 0.25], lontra: [['bolhas', 'nadar'], 1.2, 0.22], coelho: [['folhas2'], 1.4, 0.16], ourico: [['folhas1'], 1.2, 0.16], tartaruga: [['folhas1'], 0.7, 0.16],
+};
+
+/** Gravações verdadeiras: ambientes, efeitos e instrumentos a tocar as músicas da ilha. Fontes em docs/SONS.md. */
 export function createSound(game) {
   let ctx = null;
   let master = null;
   let echo = null;
+  let outside = null; // o ambiente passa por aqui, para se ouvir abafado dentro de casa
+  let sampler = null;
+  let loops = null;
   let nextNote = 0;
+  let nextLook = 0;
+  let nextVoice = 0;
+  let near = { mar: 0, rio: 0, fogo: 0 };
   let stepPhase = 0;
   let last = 3;
-  let rain = null;
-  let rainTone = null;
-  let hiss = null; // ruído, para a bateria
   let track = Object.hasOwn(TRACKS, game.save.track ?? '') ? game.save.track : 'ilha';
   let musicStep = 0;
   let muted = !!game.save.muted;
@@ -22,125 +36,133 @@ export function createSound(game) {
     if (!ctx) {
       ctx = new AudioContext();
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.5;
+      master.gain.value = muted ? 0 : VOLUME;
       master.connect(ctx.destination);
       echo = ctx.createDelay(1);
       echo.delayTime.value = 0.38;
       const back = ctx.createGain();
-      back.gain.value = 0.35;
+      back.gain.value = 0.3;
       echo.connect(back).connect(echo);
-      echo.connect(master);
-      nextNote = ctx.currentTime + 1;
-      // Chuva: ruído filtrado, com o volume a seguir o tempo que faz
-      const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-      const data = noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      hiss = noise;
-      const source = ctx.createBufferSource();
-      source.buffer = noise;
-      source.loop = true;
-      const soft = ctx.createBiquadFilter();
-      soft.type = 'bandpass';
-      soft.frequency.value = 1800;
-      soft.Q.value = 0.4;
-      rainTone = soft.frequency;
-      rain = ctx.createGain();
-      rain.gain.value = 0;
-      source.connect(soft).connect(rain).connect(master);
-      source.start();
+      const wet = ctx.createGain();
+      wet.gain.value = 0.35;
+      echo.connect(wet).connect(master);
+      outside = ctx.createBiquadFilter();
+      outside.type = 'lowpass';
+      outside.frequency.value = 16000;
+      outside.connect(master);
+      sampler = createSampler(ctx, master);
+      loops = Object.fromEntries(Object.entries(LOOPS).map(([id, period]) => [id, sampler.loop(`ciclo-${id}`, period, id === 'fogo' ? master : outside)]));
+      nextNote = ctx.currentTime + 1.5;
     }
     if (ctx.state === 'suspended') ctx.resume();
   }
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, unlock);
 
-  function tone(freq, { at = 0, length = 0.4, gain = 0.15, type = 'sine', to = freq, wet = false } = {}) {
-    if (!ctx || muted) return;
-    const t = ctx.currentTime + at;
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
-    osc.frequency.exponentialRampToValueAtTime(to, t + length);
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.exponentialRampToValueAtTime(gain, t + 0.012);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    osc.connect(env).connect(master);
-    if (wet) env.connect(echo);
-    osc.start(t);
-    osc.stop(t + length + 0.05);
+  const quiet = () => !ctx || muted || ctx.state !== 'running';
+  function play(names, options) {
+    if (!quiet()) sampler.play(Array.isArray(names) ? pick(names) : names, { rate: 0.94 + Math.random() * 0.12, ...options });
   }
-  /** Uma nota de um disco: entra devagar se for de cordas. */
-  function sing({ n, length, gain, type, slow }, at) {
-    const t = ctx.currentTime + at;
-    const env = ctx.createGain();
-    const soft = ctx.createBiquadFilter();
-    soft.type = 'lowpass';
-    soft.frequency.value = type === 'sawtooth' ? 1500 : 2400;
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(gain, t + (slow ? length * 0.35 : 0.02));
-    env.gain.linearRampToValueAtTime(0.0001, t + length);
-    // Duas vozes quase iguais, como numa fita antiga
-    for (const detune of [-5, 5]) {
-      const osc = ctx.createOscillator();
-      osc.type = type;
-      osc.frequency.value = hz(n);
-      osc.detune.value = detune;
-      osc.connect(env);
-      osc.start(t);
-      osc.stop(t + length + 0.05);
-    }
-    env.connect(soft).connect(master);
-    soft.connect(echo);
+  function note(kit, n, { wet = false, ...options }) {
+    if (quiet()) return;
+    sampler.note(kit, n, options);
+    if (wet) sampler.note(kit, n, { ...options, to: echo });
   }
+  /** Uma frase curta na harpa. */
+  const chime = (notes, gap = 0.09) => notes.forEach((n, i) => note('harpa', n + 12, { at: i * gap, gain: 0.3, wet: true }));
 
-  const HITS = { tarola: [0.13, 0.07, 1700], prato: [0.04, 0.022, 7000], escova: [0.22, 0.035, 3200] };
-  function hit(name, at) {
-    if (name === 'bombo') return tone(105, { at, length: 0.2, gain: 0.13, to: 42 });
-    const [length, gain, freq] = HITS[name];
-    const t = ctx.currentTime + at;
-    const source = ctx.createBufferSource();
-    const band = ctx.createBiquadFilter();
-    const env = ctx.createGain();
-    source.buffer = hiss;
-    band.type = 'bandpass';
-    band.frequency.value = freq;
-    env.gain.setValueAtTime(gain, t);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    source.connect(band).connect(env).connect(master);
-    source.start(t, Math.random());
-    source.stop(t + length);
-  }
-
-  const chime = (notes, gap = 0.09) => notes.forEach((n, i) => tone(hz(n + 12), { at: i * gap, length: 0.5, gain: 0.12, type: 'triangle', wet: true }));
+  const HITS = { bombo: ['bombo', 0.3, 1], tarola: ['palmas', 0.12, 1.1], prato: ['pano2', 0.05, 1.8], escova: ['pano1', 0.12, 1.3] };
 
   const effects = {
-    'item:apanhado': () => chime([4, 9], 0.06),
-    'item:vendido': () => chime([12, 16], 0.05),
-    'item:comprado': () => chime([7, 4], 0.06),
-    'animal:festas': () => tone(70, { length: 0.9, gain: 0.12, type: 'triangle', to: 64 }),
-    'animal:comeu': () => [0, 0.14, 0.28].forEach((at) => tone(190, { at, length: 0.07, gain: 0.12, type: 'square', to: 90 })),
+    'item:apanhado': () => (play(['folhas1', 'folhas2'], { gain: 0.25 }), chime([4, 9], 0.06)),
+    'item:vendido': () => play(['moedas1', 'moedas2'], { gain: 0.45 }),
+    'item:comprado': () => play(['moedas1', 'moedas2'], { gain: 0.45 }),
+    'animal:falou': ({ species }) => {
+      if (quiet() || ctx.currentTime < nextVoice || !VOICES[species]) return;
+      const [names, rate, gain] = VOICES[species];
+      nextVoice = ctx.currentTime + 1.2;
+      play(names, { gain, rate: rate * (0.94 + Math.random() * 0.12) });
+    },
+    'animal:festas': ({ animal }) => (play(['pano1', 'pano2'], { gain: 0.2 }), effects['animal:falou'](animal ?? {})),
+    'animal:comeu': () => play(['comer1', 'comer2', 'comer3'], { gain: 0.35 }),
     'animal:brincou': () => chime([7, 12, 9, 14], 0.07),
     'animal:truque': () => chime([9, 14, 12, 19], 0.06),
     'animal:adotado': () => chime([0, 4, 7, 12, 16], 0.1),
-    'decor:pos': () => [0, 0.12].forEach((at) => tone(150, { at, length: 0.09, gain: 0.2, type: 'triangle', to: 80 })),
+    'animal:nasceu': () => chime([0, 7, 12, 16, 19], 0.12),
+    'decor:pos': () => play(['martelo1', 'martelo2'], { gain: 0.35 }),
     'receita:feita': () => chime([4, 7, 11, 16], 0.08),
-    'casa:entrou': () => tone(130, { length: 0.16, gain: 0.18, type: 'triangle', to: 70 }),
-    'segredo': () => chime([12, 16, 19, 24], 0.07),
+    'casa:entrou': () => (play('porta', { gain: 0.45 }), play('fecho', { at: 0.75, gain: 0.35 })),
+    segredo: () => chime([12, 16, 19, 24], 0.07),
     'dia:no': () => chime([4, 9, 12], 0.08),
-    'dia:completo': () => chime([0, 7, 12, 16, 19, 24], 0.12),
-    'lago:desejo': () => chime([12, 19, 16, 24], 0.1),
+    'dia:completo': () => (play(['folha1', 'folha2'], { gain: 0.4 }), chime([0, 7, 12, 16, 19, 24], 0.12)),
+    'lago:desejo': () => (play('salpico2', { gain: 0.3 }), chime([12, 19, 16, 24], 0.1)),
     'missao:passo': () => chime([7, 12]),
-    'missao:capitulo': () => chime([0, 4, 7, 12, 7, 12, 16], 0.11),
-    'horta:semeou': () => tone(160, { length: 0.12, to: 90 }),
-    'horta:regou': () => [0, 0.07, 0.15, 0.2].forEach((at) => tone(900, { at, length: 0.09, gain: 0.05, to: 1500 })),
-    'horta:colheu': () => chime([2, 7, 14], 0.07),
-    'pesca:lancou': () => tone(700, { length: 0.3, gain: 0.07, to: 260 }),
-    'pesca:mordeu': () => tone(500, { length: 0.16, gain: 0.2, to: 150 }),
-    'peixe:apanhado': () => chime([4, 7, 12, 16], 0.06),
+    'missao:capitulo': () => (play(['folha1', 'folha2'], { gain: 0.4 }), chime([0, 4, 7, 12, 7, 12, 16], 0.11)),
+    'horta:semeou': () => play('cavar', { gain: 0.4 }),
+    'horta:regou': () => play('regar', { gain: 0.35 }),
+    'horta:colheu': () => (play(['folhas1', 'folhas2'], { gain: 0.35 }), chime([2, 7, 14], 0.07)),
+    'pesca:lancou': () => play('salpico2', { at: 0.35, gain: 0.25 }),
+    'pesca:mordeu': () => play('salpico1', { gain: 0.5 }),
+    'peixe:apanhado': () => (play('nadar', { gain: 0.35 }), chime([4, 7, 12, 16], 0.06)),
   };
-  game.events.on('*', (_, name) => effects[name]?.());
+  game.events.on('*', (data, name) => effects[name]?.(data ?? {}));
+
+  /** Quão perto se está do mar, da água doce e do lume, de 0 a 1. */
+  function listen() {
+    const { world, player: { position: p } } = game;
+    const heard = { mar: 0, rio: 0, fogo: 0 };
+    for (const [r, level] of [[4, 1], [12, 0.6], [24, 0.25]]) {
+      for (let i = 0; i < 8; i++) {
+        const x = p.x + Math.sin(i * 0.785) * r;
+        const z = p.z + Math.cos(i * 0.785) * r;
+        if (!world.isWater(x, z)) continue;
+        const kind = world.surfaceAt(x, z) > world.waterLevel ? 'rio' : 'mar';
+        heard[kind] = Math.max(heard[kind], level);
+      }
+    }
+    const fire = world.places.fogueira;
+    if (fire) heard.fogo = Math.max(0, 1 - Math.hypot(fire.x - p.x, fire.z - p.z) / 12);
+    return heard;
+  }
+
+  function ambience() {
+    const { rain, snow } = game.world.weather;
+    const inside = !!game.rooms.id;
+    if (ctx.currentTime > nextLook) {
+      nextLook = ctx.currentTime + 0.5;
+      if (!inside) near = listen();
+    }
+    const { hour } = game.clock;
+    const night = hour < 6 || hour > 20;
+    const dry = 1 - Math.max(rain, snow);
+    const film = game.homeCinema.live ? 0 : 1; // durante um filme a ilha cala-se
+    outside.frequency.setTargetAtTime(inside ? 700 : 16000, ctx.currentTime, 0.3);
+    loops.floresta(night ? 0 : 0.3 * dry * film);
+    loops.grilos(night ? 0.16 * dry * film : 0);
+    loops.chuva(rain * 0.5 * film);
+    loops.vento((0.08 + snow * 0.3 + rain * 0.12) * film);
+    loops.mar(near.mar * 0.6 * film);
+    loops.rio(near.rio * 0.35 * film);
+    loops.fogo(inside ? 0 : near.fogo * 0.5 * film);
+  }
+
+  function footsteps() {
+    const { player, world } = game;
+    const phase = Math.floor(player.person.phase / Math.PI);
+    if (phase !== stepPhase && player.speed > 0.8) {
+      const { x, y, z } = player.position;
+      const wet = !game.rooms.id && world.isWater(x, z);
+      const ground = game.rooms.id ? 'madeira' : world.weather.snow > 0.4 ? 'neve' : y < 0.9 && near.mar >= 0.6 ? 'areia' : 'relva';
+      if (wet) play(['salpico1', 'salpico2'], { gain: 0.12 });
+      else play([1, 2, 3].map((i) => `passo-${ground}${i}`), { gain: 0.16 });
+    }
+    stepPhase = phase;
+  }
 
   return {
+    /** Quantas gravações já se podem tocar. */
+    get ready() {
+      return sampler ? Object.keys(sampler.buffers).length : 0;
+    },
     get muted() {
       return muted;
     },
@@ -156,17 +178,12 @@ export function createSound(game) {
     toggle() {
       muted = !muted;
       game.save.muted = muted;
-      if (master) master.gain.value = muted ? 0 : 0.5;
+      if (master) master.gain.value = muted ? 0 : VOLUME;
     },
     update() {
-      if (!ctx || muted) return;
-      // A neve quase não se ouve: é um sopro grave.
-      const { rain: wet, snow } = game.world.weather;
-      rain.gain.setTargetAtTime(wet * 0.16 + snow * 0.07, ctx.currentTime, 0.6);
-      rainTone.setTargetAtTime(snow > wet ? 320 : 1800, ctx.currentTime, 0.6);
-      const phase = Math.floor(game.player.person.phase / Math.PI);
-      if (phase !== stepPhase && game.player.speed > 0.8) tone(110 + Math.random() * 25, { length: 0.06, gain: 0.045, type: 'triangle', to: 60 });
-      stepPhase = phase;
+      if (quiet()) return;
+      ambience();
+      footsteps();
       if (game.homeCinema.live) return void (nextNote = ctx.currentTime + 1); // está a dar um filme
       const disc = TRACKS[track];
       if (disc.chords) {
@@ -175,8 +192,11 @@ export function createSound(game) {
         while (nextNote < ctx.currentTime + 0.25) {
           const at = Math.max(0, nextNote - ctx.currentTime);
           const { notes, hits } = playStep(disc, musicStep++);
-          for (const n of notes) sing(n, at);
-          for (const h of hits) hit(h, at);
+          for (const { n, kit, length, gain, wet } of notes) note(kit, n, { at, length, gain, wet });
+          for (const h of hits) {
+            const [name, gain, rate] = HITS[h];
+            sampler.play(name, { at, gain, rate });
+          }
           nextNote += disc.beat;
         }
         return;
@@ -184,8 +204,8 @@ export function createSound(game) {
       if (ctx.currentTime < nextNote) return;
       const night = game.clock.hour < 6 || game.clock.hour > 20;
       last = Math.max(0, Math.min(SCALE.length - 1, last + Math.round((Math.random() - 0.5) * 4)));
-      tone(hz(SCALE[last] + (night ? 0 : 12)), { length: 1.8, gain: 0.05, wet: true });
-      if (Math.random() < 0.3) tone(hz(SCALE[last] - 12), { length: 2.6, gain: 0.05 });
+      note(night ? 'piano' : 'guitarra', SCALE[last] + (night ? 12 : 0), { gain: 0.22, wet: true });
+      if (Math.random() < 0.3) note('piano', SCALE[last] - 12, { gain: 0.16 });
       nextNote = ctx.currentTime + [0.4, 0.8, 0.8, 1.6, 2.4][Math.floor(Math.random() * 5)] * (night ? 1.6 : 1);
     },
   };

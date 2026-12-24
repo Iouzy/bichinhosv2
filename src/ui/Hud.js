@@ -525,7 +525,16 @@ export class Hud {
       button(`Música: ${TRACKS[game.sound.track].name}`, () => this.openPanel('discos')),
       button(`Gráficos: ${game.quality === 'alta' ? 'bonitos' : 'rápidos'}`, again(() => game.setQuality(game.quality === 'alta' ? 'baixa' : 'alta'))),
       button('Como se joga', () => this.openPanel('ajuda')),
+      button('Créditos', () => this.openPanel('creditos')),
     )];
+  }
+
+  panel_creditos() {
+    return ['Créditos', [
+      el('p', {}, 'Efeitos e ambientes: Kenney e pessoas do OpenGameArt, em domínio público (CC0 1.0).'),
+      el('p', {}, 'Notas de piano, guitarra, violoncelo, harpa e contrabaixo: tonejs-instruments, licença CC BY 3.0, cortadas e comprimidas.'),
+      el('p', {}, 'As músicas, a história, a ilha e os bichos foram feitos de raiz para este jogo.'),
+    ]];
   }
 
   panel_aspeto(tab) {
