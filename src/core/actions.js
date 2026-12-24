@@ -10,10 +10,10 @@ export function findActions(game) {
   const { places } = world;
   if (game.fishing.active) return game.fishing.actions();
   if (game.decor.placing) return game.decor.actions(pos);
+  if (game.spots.dancing || game.spots.flying) return game.spots.actions(pos);
   if (player.seat) return [...game.homeCinema.actions(pos), ...game.spots.seated(), { id: 'levantar', label: 'Levantar', icon: '🧍', run: () => player.stand() }];
   const out = [];
 
-  if (game.spots.dancing) return game.spots.actions(pos);
   const animal = animals.nearest(pos, 2.2);
   const care = animal ? animals.actions(animal).map((a) => ({ ...a, run: () => {
     player.face(animal.position);

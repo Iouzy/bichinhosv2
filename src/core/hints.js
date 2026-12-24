@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FACES } from '../ui/map.js';
 
 const MOST = 10; // sinais ao mesmo tempo
 const FAR = 30;
@@ -52,6 +53,8 @@ export function createHints(game) {
 
   function look() {
     const { player, rooms, spots, world, visit } = game;
+    // Do balão veem-se as caras de quem falta conhecer, onde quer que andem.
+    if (spots.flying) return spots.sights.map((a) => ({ x: a.position.x, y: a.position.y + 1.4, z: a.position.z, icon: FACES[a.species] ?? '🐾', size: 1.6, far: 260 }));
     if (visit || spots.dancing || player.seat) return [];
     if (rooms.id) return rooms.uses().map(({ x, z, icon }) => ({ x, y: 1.75, z, icon, size: 0.42 }));
     const p = player.position;
@@ -96,9 +99,9 @@ export function createHints(game) {
         if (!sprite.visible) return;
         const far = Math.hypot(spot.x - p.x, spot.z - p.z);
         const near = game.rooms.id ? 1.1 : CLOSE;
-        sprite.material.opacity = Math.max(0, Math.min(1, (far - near) * 1.5, (FAR - far) / 6));
+        sprite.material.opacity = Math.max(0, Math.min(1, (far - near) * 1.5, ((spot.far ?? FAR) - far) / 6));
         sprite.scale.setScalar(spot.size * (1 + far * 0.025));
-        sprite.position.set(spot.x, clear(spot, camera.aspect < 1 ? 0.22 : 0.6) + Math.sin(time * 2.2 + i * 1.3) * 0.07, spot.z);
+        sprite.position.set(spot.x, spot.far ? spot.y : clear(spot, camera.aspect < 1 ? 0.22 : 0.6) + Math.sin(time * 2.2 + i * 1.3) * 0.07, spot.z);
       });
     },
   };

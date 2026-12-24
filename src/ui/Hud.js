@@ -200,7 +200,7 @@ export class Hud {
   updatePet() {
     const { animals, player } = this.game;
     const animal = animals.nearest(player.position, 3.2);
-    this.pet.hidden = !animal || !!this.panel;
+    this.pet.hidden = !animal || !!this.panel || this.game.spots.flying;
     if (this.pet.hidden) return;
     const v = animals.view(animal);
     const key = JSON.stringify([animal.id, v]);

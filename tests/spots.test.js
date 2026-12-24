@@ -17,7 +17,7 @@ function visit(species = 'gatinho') {
   const pet = { species, name: 'Mimi', adopted: true, body: { above: () => null }, state: { follow: true, bond: 10, needs: { fome: 20, carinho: 20, diversao: 20, sono: 50 } } };
   const player = { position: { x: 0, y: 0, z: 0 }, object: { rotation: { x: 0 } }, yaw: 0, seat: null, play() {}, face() {}, sit({ x, z, seat }) { this.seat = seat; this.position = { x, y: 0, z }; } };
   const seen = [];
-  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { season: { id: 'verao' }, festivals: { eggs: [0, 1, 2, 3, 4].map((id) => ({ id, x: 500, z: id * 5, found: false })), castle: { x: 600, z: 0, build() {} }, igloo: { x: 700, z: 0, build() {} }, leaves: { x: 800, z: 0 }, layEggs() {}, jump() {} }, places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0, r: 4 }, roseiral: { x: 50, z: 0, r: 8 }, cafe: { x: 900, z: 0, r: 5 }, gruta: { x: 950, z: 0, r: 3 }, cinema: { x: 990, z: 0, r: 8 }, pista: { x: 1500, z: 0, r: 5 }, praia: { x: 300, z: 0, r: 5 }, vizinho3: { x: 400, z: 0, r: 3 }, pedras: { x: 200, z: 0, r: 5 }, barco: { x: -90, z: 0 }, termas: { seats: [{ x: 0, z: 90, yaw: 0, y: -0.1 }] }, baloico: { seats: [{ x: 0, z: -90, yaw: 0, y: 0.6 }] } }, weather: { stars: 0, rainbow: 0 }, dancefloor: { center: (i) => ({ x: 1500 + (i % 3) - 1, z: Math.floor(i / 3) - 1 }), tileAt: (p) => Math.round(p.z + 1) * 3 + Math.round(p.x - 1499), flash() {} }, rainbow: { end: { x: 1200, z: 0, r: 1, here: false }, paint() {}, land() { this.end.here = true; } }, pumpkin: { x: 0, z: 300, grow() {} }, stones: { list: [{ species, x: 204, z: 0 }], light() {} }, swing: { rotation: { x: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
+  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { season: { id: 'verao' }, festivals: { eggs: [0, 1, 2, 3, 4].map((id) => ({ id, x: 500, z: id * 5, found: false })), castle: { x: 600, z: 0, build() {} }, igloo: { x: 700, z: 0, build() {} }, leaves: { x: 800, z: 0 }, layEggs() {}, jump() {} }, places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0, r: 4 }, roseiral: { x: 50, z: 0, r: 8 }, cafe: { x: 900, z: 0, r: 5 }, gruta: { x: 950, z: 0, r: 3 }, cinema: { x: 990, z: 0, r: 8 }, pista: { x: 1500, z: 0, r: 5 }, praia: { x: 300, z: 0, r: 5 }, vizinho3: { x: 400, z: 0, r: 3 }, pedras: { x: 200, z: 0, r: 5 }, barco: { x: -90, z: 0 }, termas: { seats: [{ x: 0, z: 90, yaw: 0, y: -0.1 }] }, baloico: { seats: [{ x: 0, z: -90, yaw: 0, y: 0.6 }] } }, weather: { stars: 0, rainbow: 0 }, balloon: { position: { x: 2000, y: 0, z: 0 }, home: { x: 2000, z: 0 }, craft: { rotation: { set() {} } }, park(x, z) { Object.assign(this.position, { x, y: 0, z }); } }, dancefloor: { center: (i) => ({ x: 1500 + (i % 3) - 1, z: Math.floor(i / 3) - 1 }), tileAt: (p) => Math.round(p.z + 1) * 3 + Math.round(p.x - 1499), flash() {} }, rainbow: { end: { x: 1200, z: 0, r: 1, here: false }, paint() {}, land() { this.end.here = true; } }, pumpkin: { x: 0, z: 300, grow() {} }, stones: { list: [{ species, x: 204, z: 0 }], light() {} }, swing: { rotation: { x: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
   return { game, pet, seen, spots: createSpots(game) };
 }
 
@@ -267,4 +267,39 @@ test('repetir três voltas na pista conta uma vez por dia, e à terceira falha a
   }
   assert.equal(spots.dancing, false);
   assert.equal(game.save.spots.dance, 3);
+});
+
+test('do balão desce-se em terra livre, com a recompensa uma vez por dia', () => {
+  const { game, pet, spots } = visit();
+  const { world, player, events } = game;
+  // A margem do mar fica logo ali ao lado.
+  Object.assign(world, { heightAt: () => 2, isWater: (x) => x < 50, resolve: (p) => p });
+  Object.assign(player, { velocity: { set() {} }, person: {}, seat: null });
+  player.position = { x: 61, y: 2, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } };
+  Object.assign(pet, { position: { set() {} }, stop() {} });
+  Object.assign(pet.body, { play() {}, setMood() {}, update() {}, group: { rotation: {} } });
+  world.balloon.park(60, 60);
+  let move = { x: 0, z: 0 };
+  game.input = { move: () => move };
+  game.cam.yaw = 0;
+  let trips = 0;
+  events.on('balao', () => trips++);
+  const fly = (s) => { for (let t = 0; t < s; t += 0.05) spots.update(0.05); };
+  for (let n = 0; n < 2; n++) {
+    player.position.set(world.balloon.position.x + 1.7, 2, 60);
+    spots.actions(player.position).find((a) => a.id === 'balao').run();
+    assert.equal(spots.flying, true);
+    fly(12);
+    assert.ok(world.balloon.position.y > 20);
+    move = { x: -1, z: 0 };
+    fly(4);
+    move = { x: 0, z: 0 };
+    spots.actions(player.position).find((a) => a.id === 'descer').run();
+    fly(40);
+    assert.equal(spots.flying, false);
+    assert.equal(player.seat, null);
+    assert.ok(!world.isWater(world.balloon.position.x, 0));
+  }
+  assert.equal(trips, 1);
+  assert.equal(pet.state.bond, 13);
 });

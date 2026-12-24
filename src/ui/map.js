@@ -1,5 +1,5 @@
-const ICONS = { pista: '🪩', roseiral: '🌹', lanternas: '🏮', cafe: '🥤', fogueira: '🔥', gruta: '💎', cinema: '🎬', loja: '👗', termas: '♨️', barco: '⛵', baloico: '🌳', aboboras: '🎃', cascata: '💦', moinho: '🌾', cerejeiras: '🌸', outono: '🍂', casa: '🏠', lago: '💧', bosque: '🌲', praia: '🏖️', praca: '⛲', horta: '🥕', cais: '🎣', banca: '🧺', vizinho1: '🥖', vizinho2: '🔧', vizinho3: '🗼' };
-const FACES = { gatinho: '🐱', coelho: '🐰', pato: '🦆', ourico: '🦔', cachorro: '🐶', ovelha: '🐑', lontra: '🦦', coruja: '🦉', raposa: '🦊', tartaruga: '🐢' };
+const ICONS = { balao: '🎈', pista: '🪩', roseiral: '🌹', lanternas: '🏮', cafe: '🥤', fogueira: '🔥', gruta: '💎', cinema: '🎬', loja: '👗', termas: '♨️', barco: '⛵', baloico: '🌳', aboboras: '🎃', cascata: '💦', moinho: '🌾', cerejeiras: '🌸', outono: '🍂', casa: '🏠', lago: '💧', bosque: '🌲', praia: '🏖️', praca: '⛲', horta: '🥕', cais: '🎣', banca: '🧺', vizinho1: '🥖', vizinho2: '🔧', vizinho3: '🗼' };
+export const FACES = { gatinho: '🐱', coelho: '🐰', pato: '🦆', ourico: '🦔', cachorro: '🐶', ovelha: '🐑', lontra: '🦦', coruja: '🦉', raposa: '🦊', tartaruga: '🐢' };
 const CELLS = 120;
 
 /** Desenha a ilha vista de cima, a partir do relevo verdadeiro do mundo. */

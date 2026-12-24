@@ -26,6 +26,7 @@ import { createLanterns } from './lanterns.js';
 import { createCave } from './cave.js';
 import { createWoodlife } from './woodlife.js';
 import { createPhysics } from './physics.js';
+import { createBalloon } from './balloon.js';
 import { createCulling } from './builder.js';
 import { season as seasonTint, sight, vivid, wind } from './materials.js';
 
@@ -113,9 +114,10 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const first = createPhysics(terrain, colliders, decks, interiors);
   const festivals = createFestivals(first.heightAt, first.resolve, colliders, createRng(SEED + 12));
   const rainbow = createRainbow(first.heightAt, first.resolve, colliders);
+  const balloon = createBalloon(first.heightAt, colliders);
   const physics = createPhysics(terrain, colliders, decks, interiors);
   const woodlife = createWoodlife(terrain, flora, physics.isWater, createRng(SEED + 6));
-  island.add(woodlife.group, festivals.group, rainbow.group);
+  island.add(woodlife.group, festivals.group, rainbow.group, balloon.group);
   const culling = createCulling(island);
   setQuality(quality);
   events?.on('qualidade', (change) => setQuality(change.quality));
@@ -142,6 +144,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('praia', 'Praia', PLACES.praia),
       spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
       from('roseiral', 'Jardim das Rosas', PLACES.roseiral, 7),
+      from('balao', 'Balão da Ilha', PLACES.balao, 4.5),
       from('pista', 'Pista de Dança', PLACES.pista),
       from('lanternas', 'Miradouro das Lanternas', PLACES.lanternas),
       from('gruta', 'Gruta dos Cristais', PLACES.gruta, 2.5, PLACES.gruta.yaw),
@@ -274,6 +277,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     sight.uHead.value.copy(playerPos).y += 1.1;
     dancefloor.update(dt, light.night, playerPos);
     festivals.update(dt, season.id, playerPos);
+    balloon.update(elapsed, light.night);
     rainbow.update(dt, weather.rainbow, playerPos, 1 - light.night);
     details.update(dt, elapsed, light.night, anchor);
     cave.update(light.night);
@@ -319,6 +323,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     /** O que só há numa estação: `eggs`, `castle`, `leaves` e `igloo`. */
     festivals,
     rainbow,
+    balloon,
     dancefloor,
     pumpkin: details.pumpkin,
     /** Roseiras, uma por espécie: `bushes` e `grow(species, 0..5, now)`. */

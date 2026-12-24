@@ -149,7 +149,7 @@ export class Game {
     if (!this.paused) {
       this.clock.advance(dt);
       this.player.update(dt, this.input.move(), this.cam.yaw);
-      this.animals.update(dt);
+      if (!this.spots.flying) this.animals.update(dt);
       this.neighbours.update(dt);
       this.garden.update(dt);
       this.decor.update();
@@ -157,7 +157,7 @@ export class Game {
       this.cinema.update(dt);
       this.spots.update(dt);
       this.photos.update(dt);
-      this.visitPlaces();
+      if (!this.spots.flying) this.visitPlaces();
       this.trail.update(dt);
       this.hints.update(dt);
     } else if (this.hud.wardrobe) this.player.person.animate(dt);
@@ -228,7 +228,7 @@ export class Game {
 
   persist(leaving = false) {
     this.sinceSave = 0;
-    const { x, z } = this.player.position;
+    const { x, z } = this.spots.ground ?? this.player.position;
     this.save.player = { x, z };
     // Numa visita só se guarda o que se traz: a tua ilha fica como a deixaste.
     const mine = this.visit ? bringHome(this.own, this.save) : this.save;
