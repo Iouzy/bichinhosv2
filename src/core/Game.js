@@ -1,0 +1,137 @@
+import * as THREE from 'three';
+import { createEvents } from './events.js';
+import { createClock } from './clock.js';
+import { clearSave, loadSave, writeSave } from './save.js';
+import { FollowCamera } from './FollowCamera.js';
+import { Input } from './Input.js';
+import { createWorld } from '../world/index.js';
+import { createAnimals } from '../animals/index.js';
+import { createBag } from '../items/items.js';
+import { createGarden } from '../items/garden.js';
+import { createFishing } from '../items/fishing.js';
+import { Player } from '../player/Player.js';
+import { createNeighbours } from '../people/neighbours.js';
+import { createQuests } from '../quests/quests.js';
+import { createSound } from '../audio/sound.js';
+import { findActions } from './actions.js';
+import { Hud } from '../ui/Hud.js';
+
+const SAVE_EVERY = 10; // segundos
+
+export class Game {
+  constructor(canvas, uiRoot) {
+    const params = new URLSearchParams(location.search);
+    if (params.has('novo')) {
+      clearSave();
+      history.replaceState(null, '', location.pathname);
+    }
+    this.canvas = canvas;
+    this.uiRoot = uiRoot;
+    this.save = loadSave();
+    this.events = createEvents();
+    this.quality = params.get('qualidade') ?? this.save.quality ?? (matchMedia('(pointer: coarse)').matches ? 'baixa' : 'alta');
+    this.scene = new THREE.Scene();
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.cam = new FollowCamera();
+    this.camera = this.cam.camera;
+    this.clock = createClock(this.save.clock);
+    this.bag = createBag(this.save.bag, this.events);
+    this.paused = false;
+    this.actions = [];
+    this.sinceSave = 0;
+    this.here = null;
+  }
+
+  start() {
+    this.world = createWorld(this);
+    this.player = new Player(this);
+    this.animals = createAnimals(this);
+    this.neighbours = createNeighbours(this);
+    this.garden = createGarden(this);
+    this.fishing = createFishing(this);
+    this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.fishing.group);
+    this.sound = createSound(this);
+    this.quests = createQuests(this);
+    this.input = new Input(this.canvas, this);
+    this.hud = new Hud(this.uiRoot, this);
+    this.cam.reset(this.player.position, this.world.spawn.yaw);
+
+    addEventListener('resize', () => this.resize());
+    addEventListener('pagehide', () => this.persist());
+    document.addEventListener('visibilitychange', () => document.hidden && this.persist());
+    this.setQuality(this.quality);
+
+    const timer = new THREE.Timer();
+    timer.connect(document);
+    this.renderer.setAnimationLoop((t) => {
+      timer.update(t);
+      this.step(Math.min(timer.getDelta(), 0.05));
+      this.renderer.render(this.scene, this.camera);
+    });
+  }
+
+  /** Avança o jogo `dt` segundos, sem desenhar. */
+  step(dt) {
+    if (!this.paused) {
+      this.clock.advance(dt);
+      this.player.update(dt, this.input.move(), this.cam.yaw);
+      this.animals.update(dt);
+      this.neighbours.update(dt);
+      this.garden.update(dt);
+      this.fishing.update(dt);
+      this.visitPlaces();
+    }
+    this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
+    this.cam.update(dt, this.player.position, this.world);
+    this.sound.update(dt);
+    this.actions = this.paused ? [] : findActions(this);
+    this.hud.update(dt);
+    this.sinceSave += dt;
+    if (this.sinceSave > SAVE_EVERY) this.persist();
+  }
+
+  visitPlaces() {
+    const { x, z } = this.player.position;
+    const inside = Object.values(this.world.places).find((p) => Math.hypot(p.x - x, p.z - z) < p.r + 1);
+    if (inside?.id === this.here) return;
+    this.here = inside?.id ?? null;
+    if (inside) this.events.emit('lugar', { id: inside.id });
+  }
+
+  doAction(index) {
+    this.actions[index]?.run();
+  }
+
+  addCoins(n) {
+    this.save.coins += n;
+    this.events.emit('moedas', { n });
+  }
+
+  notify(text) {
+    this.events.emit('aviso', { text });
+  }
+
+  persist() {
+    this.sinceSave = 0;
+    const { x, z } = this.player.position;
+    this.save.player = { x, z };
+    this.save.lastSeen = Date.now();
+    writeSave(this.save);
+  }
+
+  setQuality(quality) {
+    this.quality = quality;
+    this.save.quality = quality;
+    this.renderer.shadowMap.type = quality === 'alta' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.resize();
+    this.events.emit('qualidade', { quality });
+  }
+
+  resize() {
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality === 'alta' ? 2 : 1.25));
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.cam.setAspect(innerWidth / innerHeight);
+  }
+}

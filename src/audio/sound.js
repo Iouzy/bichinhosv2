@@ -1,0 +1,91 @@
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // pentatónica maior
+const hz = (n) => 220 * 2 ** (n / 12);
+
+/** Som todo sintetizado: música que se inventa a si própria e efeitos curtos. */
+export function createSound(game) {
+  let ctx = null;
+  let master = null;
+  let echo = null;
+  let nextNote = 0;
+  let stepPhase = 0;
+  let last = 3;
+  let muted = !!game.save.muted;
+
+  function unlock() {
+    if (!ctx) {
+      ctx = new AudioContext();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 0.5;
+      master.connect(ctx.destination);
+      echo = ctx.createDelay(1);
+      echo.delayTime.value = 0.38;
+      const back = ctx.createGain();
+      back.gain.value = 0.35;
+      echo.connect(back).connect(echo);
+      echo.connect(master);
+      nextNote = ctx.currentTime + 1;
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, unlock);
+
+  function tone(freq, { at = 0, length = 0.4, gain = 0.15, type = 'sine', to = freq, wet = false } = {}) {
+    if (!ctx || muted) return;
+    const t = ctx.currentTime + at;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + length);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(gain, t + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    osc.connect(env).connect(master);
+    if (wet) env.connect(echo);
+    osc.start(t);
+    osc.stop(t + length + 0.05);
+  }
+  const chime = (notes, gap = 0.09) => notes.forEach((n, i) => tone(hz(n + 12), { at: i * gap, length: 0.5, gain: 0.12, type: 'triangle', wet: true }));
+
+  const effects = {
+    'item:apanhado': () => chime([4, 9], 0.06),
+    'item:vendido': () => chime([12, 16], 0.05),
+    'item:comprado': () => chime([7, 4], 0.06),
+    'animal:festas': () => tone(70, { length: 0.9, gain: 0.12, type: 'triangle', to: 64 }),
+    'animal:comeu': () => [0, 0.14, 0.28].forEach((at) => tone(190, { at, length: 0.07, gain: 0.12, type: 'square', to: 90 })),
+    'animal:brincou': () => chime([7, 12, 9, 14], 0.07),
+    'animal:adotado': () => chime([0, 4, 7, 12, 16], 0.1),
+    'missao:passo': () => chime([7, 12]),
+    'missao:capitulo': () => chime([0, 4, 7, 12, 7, 12, 16], 0.11),
+    'horta:semeou': () => tone(160, { length: 0.12, to: 90 }),
+    'horta:regou': () => [0, 0.07, 0.15, 0.2].forEach((at) => tone(900, { at, length: 0.09, gain: 0.05, to: 1500 })),
+    'horta:colheu': () => chime([2, 7, 14], 0.07),
+    'pesca:lancou': () => tone(700, { length: 0.3, gain: 0.07, to: 260 }),
+    'pesca:mordeu': () => tone(500, { length: 0.16, gain: 0.2, to: 150 }),
+    'peixe:apanhado': () => chime([4, 7, 12, 16], 0.06),
+  };
+  game.events.on('*', (_, name) => effects[name]?.());
+
+  return {
+    get muted() {
+      return muted;
+    },
+    toggle() {
+      muted = !muted;
+      game.save.muted = muted;
+      if (master) master.gain.value = muted ? 0 : 0.5;
+    },
+    update() {
+      if (!ctx || muted) return;
+      const phase = Math.floor(game.player.person.phase / Math.PI);
+      if (phase !== stepPhase && game.player.speed > 0.8) tone(110 + Math.random() * 25, { length: 0.06, gain: 0.045, type: 'triangle', to: 60 });
+      stepPhase = phase;
+      if (ctx.currentTime < nextNote) return;
+      const night = game.clock.hour < 6 || game.clock.hour > 20;
+      last = Math.max(0, Math.min(SCALE.length - 1, last + Math.round((Math.random() - 0.5) * 4)));
+      tone(hz(SCALE[last] + (night ? 0 : 12)), { length: 1.8, gain: 0.05, wet: true });
+      if (Math.random() < 0.3) tone(hz(SCALE[last] - 12), { length: 2.6, gain: 0.05 });
+      nextNote = ctx.currentTime + [0.4, 0.8, 0.8, 1.6, 2.4][Math.floor(Math.random() * 5)] * (night ? 1.6 : 1);
+    },
+  };
+}

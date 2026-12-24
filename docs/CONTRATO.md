@@ -1,0 +1,46 @@
+# Contrato entre os módulos
+
+Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outras pelo objeto `game`.
+
+| Pasta | O que faz |
+| --- | --- |
+| `src/core/` | arranque, ciclo, câmara, entrada, relógio, gravação, eventos |
+| `src/player/`, `src/people/` | personagem do jogador e vizinhos |
+| `src/ui/`, `src/quests/`, `src/items/`, `src/audio/` | interface, missões, mochila, som |
+| `src/world/` | terreno, céu, luz, água, casas, vegetação, sítios |
+| `src/animals/` | corpo, vida, necessidades e amizade dos bichos |
+
+## `game`
+
+- `scene`, `renderer`, `camera`, `quality` (`'alta'` ou `'baixa'`)
+- `clock.hour` (0 a 24), `clock.day` (inteiro)
+- `player.position` (Vector3), `player.speed`
+- `bag.count(kind)`, `bag.add(kind, n)`, `bag.take(kind, n)` (devolve `false` se não houver que chegue)
+- `events.on(nome, fn)`, `events.emit(nome, dados)`
+- `save`: JSON simples. Cada módulo guarda na sua chave (`save.animals`, `save.quests`...).
+
+## `createWorld(game)` em `src/world/index.js`
+
+- `group`, `spawn {x, z, yaw}`, `waterLevel`
+- `heightAt(x, z)`, `isWater(x, z)`, `resolve(pos, raio)` (empurra `pos` para fora dos obstáculos)
+- `places`: `{ id, name, x, z, r, yaw? }` por id. Ids usados: `casa`, `caixa`, `taca`, `cama`, `lago`, `bosque`, `praia`, `praca`, `horta`, `cais`, `banca`, `vizinho1`, `vizinho2`, `vizinho3`
+- `habitats`: `[{ species, x, z, r }]`
+- `pickups`: `[{ id, kind, x, y, z, ready }]`, com `kind` `baga`, `madeira`, `flor`, `concha` ou `cogumelo`; `take(id)` esconde e faz renascer
+- `update(dt, { hour, playerPos })`
+
+## `createAnimals(game)` em `src/animals/index.js`
+
+- `group`, `list` (`{ id, species, name, adopted, position }`), `nearest(pos, raio)`
+- `actions(animal)` devolve `[{ id, label, icon }]`; `act(animal, idDaAcao)`
+- `view(animal)` devolve `{ name, speciesName, stage, needs: [{ id, label, icon, value }], bond, trust }`
+- `rename(animal, nome)`, `update(dt)`
+
+## Eventos
+
+`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `aviso` (`{ text }`).
+
+## Regras do jogo
+
+- Os bichos são o centro. O gatinho é o primeiro; os outros ganham-se com confiança.
+- Ninguém morre, e estar fora do jogo nunca é castigo.
+- Uma só moeda, ganha a jogar.
