@@ -16,6 +16,7 @@ export function createBowl() {
   const food = new THREE.Mesh(mergeGeometries(lumps), new THREE.MeshStandardMaterial({ roughness: 0.7 }));
   dish.castShadow = food.castShadow = dish.receiveShadow = true;
   group.add(dish, food);
+  group.scale.setScalar(1.6);
   group.visible = false;
   return {
     group,
@@ -32,13 +33,13 @@ export function createBowl() {
 
 /** Novelo de lã que rola e salta. */
 export function createYarn(color = '#e4572e') {
-  const R = 0.085;
+  const R = 0.13;
   const parts = [new THREE.SphereGeometry(R * 0.96, 24, 16)];
   const turn = new THREE.Euler();
   for (let i = 0; i < 15; i++) {
     const tilt = (i % 3) * 1.05;
     const off = ((Math.floor(i / 3) - 2) / 2.6) * R;
-    const g = new THREE.TorusGeometry(Math.sqrt(R * R - off * off) * 0.985, 0.0065, 6, 30).translate(0, 0, off);
+    const g = new THREE.TorusGeometry(Math.sqrt(R * R - off * off) * 0.985, 0.01, 6, 30).translate(0, 0, off);
     parts.push(g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(turn.set(tilt * 1.4, tilt * 2, tilt))));
   }
   const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));

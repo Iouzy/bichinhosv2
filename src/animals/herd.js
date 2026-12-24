@@ -31,7 +31,9 @@ class Herd {
     this.heading = 0;
     this.last = new THREE.Vector3().copy(game.player.position);
     this.speed = 0;
-    this.boxLift = 0.04;
+    const box = game.world.places.caixa;
+    // O cesto tem fundo: o gatinho senta-se à altura que o mundo indicar.
+    this.boxLift = Math.max(0, (box.y ?? 0) - game.world.heightAt(box.x, box.z)) + 0.22;
 
     const away = game.save.lastSeen ? (Date.now() - game.save.lastSeen) / 3.6e6 : 0;
     for (const state of this.saved.list) {
@@ -119,7 +121,7 @@ class Herd {
     for (const a of this.list) {
       const d = Math.hypot(a.position.x - pos.x, a.position.z - pos.z);
       // Quem ainda não vive contigo tem prioridade sobre quem te segue sempre.
-      const s = a.adopted ? d : d * 0.45;
+      const s = a.adopted ? d : d * (a.state.trust >= 100 ? 0.15 : 0.45);
       if (d < r && s < score) { best = a; score = s; }
     }
     return best;
@@ -208,9 +210,10 @@ class Herd {
     const bowl = this.freeBowl();
     const dir = animal.position.clone().sub(player.position).setY(0);
     const d = dir.length() || 1;
-    // A tigela fica entre ti e o bicho, à distância do focinho.
-    const reach = body.radius + 0.2 * body.group.scale.y;
-    const at = animal.position.clone().addScaledVector(dir.divideScalar(d), -Math.min(reach, d * 0.5));
+    // Pousas a tigela à tua frente e o bicho vem até ela (o pato sai da água).
+    const reach = body.radius + 0.17 * body.group.scale.y;
+    const at = player.position.clone().addScaledVector(dir.divideScalar(d), Math.min(0.75, d * 0.5));
+    if (world.isWater(at.x, at.z)) at.copy(player.position).addScaledVector(dir, 0.3);
     bowl.serve(kind, at, world.heightAt(at.x, at.z));
     animal.begin('comer', { at, bowl, reach, done: () => {
       this.effects.burst('coracao', body.above(), treat ? 6 : 3);
@@ -249,12 +252,12 @@ class Herd {
   // ---- sentimentos -----------------------------------------------------------
 
   emote(animal, kind) {
-    this.effects.emit(kind, animal.body.above(), kind === 'zzz' ? { size: 0.13, life: 2.2, up: 0.25, spread: 0.06 } : { size: kind === 'espanto' ? 0.2 : 0.13, spread: 0.05 });
+    this.effects.emit(kind, animal.body.above(), kind === 'zzz' ? { size: 0.2, life: 2.2, up: 0.25, spread: 0.06 } : { size: kind === 'espanto' ? 0.32 : 0.2, spread: 0.05 });
   }
 
   speak(animal) {
     animal.body.play('falar');
-    this.effects.emit('nota', animal.body.above(), { size: 0.15, spread: 0.08 });
+    this.effects.emit('nota', animal.body.above(), { size: 0.24, spread: 0.08 });
     this.game.events.emit('animal:falou', { animal, species: animal.species, text: animal.body.species.sound });
   }
 
@@ -337,7 +340,7 @@ class Herd {
     const followers = this.list.filter((a) => a.adopted && a.state.follow);
     for (const a of this.list) {
       const i = followers.indexOf(a), row = Math.floor(i / 3);
-      const slot = { r: 1.35 + row * 0.8, angle: ((i % 3) - (Math.min(3, followers.length - row * 3) - 1) / 2) * 0.75 };
+      const slot = { r: 1.7 + row * 1.1, angle: ((i % 3) - (Math.min(3, followers.length - row * 3) - 1) / 2) * 0.75 };
       a.update(dt, { night, player: p, playerSpeed: this.speed, slot });
     }
     for (const a of this.list) {

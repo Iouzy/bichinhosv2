@@ -7,6 +7,8 @@ import { ACTIONS, CHANNELS, GAITS, MOODS, clearPose } from './poses.js';
 const { sin, cos, min, max, abs, PI } = Math;
 const clamp = (v, a, b) => min(b, max(a, v));
 const damp = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
+/** Tamanho no mundo: os bichos são os protagonistas e têm de se ver bem por cima da erva. */
+export const WORLD_SIZE = 1.75;
 const LEGS = ['FL', 'FR', 'BL', 'BR'];
 const X = new THREE.Vector3(1, 0, 0);
 
@@ -108,7 +110,7 @@ export class Animal {
   /** 0 é cria, 1 é adulto: as crias são pequenas e cabeçudas. */
   setGrowth(growth) {
     this.growth = clamp(growth, 0, 1);
-    this.group.scale.setScalar(THREE.MathUtils.lerp(0.68, 1, this.growth));
+    this.group.scale.setScalar(WORLD_SIZE * THREE.MathUtils.lerp(0.72, 1, this.growth));
     this.headScale = THREE.MathUtils.lerp(1.16, 1, this.growth);
   }
 

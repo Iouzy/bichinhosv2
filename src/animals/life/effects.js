@@ -84,7 +84,7 @@ export function createEffects(max = 48) {
   });
   let next = 0;
 
-  function emit(kind, at, { size = 0.14, life = 1.3, up = 0.45, spread = 0.18, gravity = 0 } = {}) {
+  function emit(kind, at, { size = 0.21, life = 1.3, up = 0.45, spread = 0.18, gravity = 0 } = {}) {
     const p = pool[next++ % max];
     const r = () => (Math.random() - 0.5) * 2;
     p.sprite.material.map = texture(kind);

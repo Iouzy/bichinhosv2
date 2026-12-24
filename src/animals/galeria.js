@@ -2,6 +2,7 @@
 // Na consola ou nos testes: __galeria.show([{ species, look, action, mood, speed, time, yaw }], { cols, ... })
 import * as THREE from 'three';
 import { createAnimal, SPECIES } from './index.js';
+import { WORLD_SIZE } from './Animal.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
@@ -29,6 +30,7 @@ function show(items, { cols = items.length, gap = 0.62, elevation = items.length
   const rows = Math.ceil(items.length / cols);
   current = items.map((item, i) => {
     const animal = createAnimal({ species: item.species, look: item.look, seed: i + 1, growth: item.growth ?? 1 });
+    animal.group.scale.divideScalar(WORLD_SIZE);
     animal.group.position.set(((i % cols) - (cols - 1) / 2) * gap, 0, (Math.floor(i / cols) - (rows - 1) / 2) * gap * 1.4);
     animal.group.rotation.y = item.yaw ?? 0.5;
     if (item.mood) animal.setMood(item.mood);

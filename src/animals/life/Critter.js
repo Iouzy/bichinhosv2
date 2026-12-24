@@ -128,7 +128,7 @@ export class Critter {
       const x = player.x + sin(a) * slot.r, z = player.z + cos(a) * slot.r;
       const off = hypot(x - this.position.x, z - this.position.z);
       if (d > 28) return this.herd.fetch(this);
-      if (playerSpeed > 0.8 ? off > 0.5 && d > 1.1 : d > slot.r + 1.6) {
+      if (playerSpeed > 0.8 ? off > 0.5 && d > 1.3 : d > slot.r + 1.8) {
         this.go(x, z, { run: d > 3.6 || playerSpeed > 4.5 });
         this.wait = 0.8 + Math.random() * 1.5;
         return;
@@ -150,9 +150,9 @@ export class Critter {
     } else if (d > 14) this.noted = false;
     if (d < 5 && playerSpeed < 3.6) {
       life.trust(state, GRID_STEP * 1.6, life.PRESENCE_TRUST);
-      if (state.trust > 45 && d > 1.6 && !this.goal) {
+      if (state.trust > 45 && d > 2 && !this.goal) {
         // Já com alguma confiança, vem espreitar mais de perto.
-        const k = 1.3 / d;
+        const k = 1.6 / d;
         return this.go(player.x + (this.position.x - player.x) * k, player.z + (this.position.z - player.z) * k);
       }
       if (d < 2.6 && !this.goal) {
@@ -204,8 +204,8 @@ export class Critter {
         break;
       case 'comer':
         if (!task.eating) {
-          if (this.goal) break;
-          if (flat(task.at, this.position) > 0.6 && task.t < 6) { this.go(task.at.x, task.at.z, { run: true, near: task.reach }); break; }
+          if (this.goal && task.t < 7) break;
+          if (flat(task.at, this.position) > task.reach + 0.12 && task.t < 7) { this.go(task.at.x, task.at.z, { run: true, near: task.reach }); break; }
           this.stop();
           task.eating = true; task.t = 0;
           body.play('comer');
@@ -248,7 +248,7 @@ export class Critter {
       this.wait = 2;
       return;
     }
-    if (d > body.radius + 0.2) this.go(at.x, at.z, { run: d > 0.9, near: body.radius + 0.17 });
+    if (d > body.radius + 0.28) this.go(at.x, at.z, { run: d > 0.9, near: body.radius + 0.24 });
     else { this.stop(); body.play('brincar'); }
   }
 
@@ -284,7 +284,7 @@ export class Critter {
         const turn = angle(want - this.yaw);
         this.yaw += turn * (1 - exp(-(goal.run ? 9 : 6) * dt));
         // Correr tem de chegar para acompanhar quem corre.
-        const top = goal.run ? max(species.runSpeed, min(7, d * 1.7)) : species.walk;
+        const top = goal.run ? max(species.runSpeed * 1.4, min(7.5, d * 1.7)) : species.walk * 1.5;
         speed = min(top, d * 4 + 0.15) * max(0.15, cos(turn));
         if (this.onWater()) speed = min(speed, goal.run ? 2.2 : 0.5);
       }
@@ -312,12 +312,12 @@ export class Critter {
     } else this.detour = 0;
 
     const swim = this.onWater();
-    if (swim && body.action !== 'nadar') body.play('nadar');
+    if (swim && body.action !== 'nadar' && !this.task?.eating) body.play('nadar');
     else if (!swim && body.action === 'nadar') body.play('parado');
 
     const y = this.ground(p.x, p.z) + (this.boxed ? this.herd.boxLift : 0);
     p.y += (y - p.y) * (1 - exp(-16 * dt));
-    const g = body.group, ahead = 0.18;
+    const g = body.group, ahead = 0.3;
     g.rotation.y += angle(this.yaw - g.rotation.y) * (1 - exp(-14 * dt));
     if (!swim) {
       const sx = sin(g.rotation.y) * ahead, sz = cos(g.rotation.y) * ahead;
