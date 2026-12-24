@@ -18,6 +18,7 @@ import { DECOR } from '../src/items/decor.js';
 import { packSave, unpackSave } from '../src/core/luggage.js';
 import { cleanCode, cleanIsland, cleanPerson, cleanSpot, newCode } from '../src/net/protocol.js';
 import { bringHome, visitSave } from '../src/net/visits.js';
+import { EPISODES, TASKS, createDuo } from '../src/net/duo.js';
 import { LETTERS } from '../src/quests/letters.js';
 import { createDays } from '../src/quests/days.js';
 import { CHAPTERS, createQuests } from '../src/quests/quests.js';
@@ -273,4 +274,39 @@ test('de uma visita só se traz o que é teu', () => {
   assert.equal(own.animals.list[0].bond, 10);
   bringHome(own, save);
   assert.deepEqual([own.coins, own.decor.length, own.decor[0].type, own.animals.list[0].bond, own.quests], [20, 1, 'banco', 12, null]);
+});
+
+test('um capítulo a dois acaba nas duas ilhas e só há um por dia', () => {
+  const pair = [null, { host: 'casa' }].map((visit) => {
+    const game = { ...fakeGame(), visit, player: { position: {}, seat: null } };
+    game.puppets = { people: new Map([['x', {}]]), nearest: () => ({ act: '' }) };
+    return game;
+  });
+  const wire = [];
+  const [host, guest] = pair.map((game, i) => createDuo(game, { puppets: game.puppets, say: (m) => wire.push([1 - i, m]) }));
+  const flow = () => {
+    while (wire.length) {
+      const [to, m] = wire.shift();
+      [host, guest][to].hear[m.t](m);
+    }
+  };
+  host.begin();
+  host.tell();
+  flow();
+  assert.equal(guest.now().title, EPISODES[0].title);
+  guest.hear.par({ e: 99, f: [] }); // capítulo que não existe
+  pair[1].events.emit('visita:festas', {});
+  flow();
+  assert.deepEqual(host.now().tasks.map((t) => t.done), [true, false, false]);
+  for (const id of EPISODES[0].tasks) host.hear.feito({ i: id });
+  flow();
+  for (const [i, duo] of [host, guest].entries()) {
+    assert.equal(duo.told().length, 1);
+    assert.equal(duo.takePage().title, EPISODES[0].title);
+    assert.equal(pair[i].bag.count('novelo'), 1);
+    assert.equal(duo.now(), null);
+  }
+  host.begin();
+  assert.equal(host.now(), null);
+  for (const e of EPISODES) assert.ok(e.tasks.every((t) => TASKS[t]) && (!e.gift || DECOR[e.gift]), e.title);
 });

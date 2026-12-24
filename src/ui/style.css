@@ -69,7 +69,7 @@ output.codigo { background: var(--sol); border-radius: 14px; padding: 8px; user-
 #ui .redondo { width: 48px; height: 48px; border-radius: 50%; background: var(--tinta); font-size: 21px; display: grid; place-items: center; transition: transform 0.15s; }
 #ui .redondo:hover { transform: scale(1.08); }
 
-.bicho { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); width: 220px; display: grid; gap: 5px; }
+.bicho { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); width: 220px; display: grid; gap: 5px; }
 .bicho h3, .bichos h3 { font-size: 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 small { font: 500 13px var(--texto); opacity: 0.8; }
 .linha { display: grid; grid-template-columns: 1fr 88px; align-items: center; font-size: 14px; gap: 8px; }
@@ -189,7 +189,7 @@ input[type='range'] { width: 100%; min-width: 0; padding: 0; border: 0; backgrou
 
 @media (max-width: 900px), (pointer: coarse) {
   kbd { display: none; }
-  .bicho { bottom: auto; top: 182px; width: 204px; }
+  .bicho { position: relative; inset: auto; width: 204px; }
   .bicho .linha { grid-template-columns: 1fr 58px; }
   .acoes { max-width: 62vw; left: auto; right: max(14px, env(safe-area-inset-right)); transform: none; justify-content: flex-end; }
   .missao p { font-size: 14px; }

@@ -12,6 +12,7 @@ A Aurora tricotou a ilha e segurava-a com um fio só. Já com as mãos cansadas,
 | 2. Cinco cores novas, 6 capítulos | acabar o arco 1 | `src/quests/story.js` |
 | 3. Quem é A.?, 8 capítulos | cartas 2, 5, 9, 12, 14, 16, 18 e 20 | `src/quests/story.js` |
 | Cartas, 20 | três nós num dia, no máximo uma por dia real | `src/quests/letters.js` |
+| Dois fios, 8 capítulos a dois | visitas, um por dia real | `src/net/duo.js` |
 | Histórias dos vizinhos, 15 | amizade 2, 5 e 9 com cada um | `src/people/tales.js` |
 
 O arco 3 leva, no mínimo, 20 dias reais. Faltar um dia não perde nada.

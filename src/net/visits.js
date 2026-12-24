@@ -3,6 +3,7 @@ import { DECOR } from '../items/decor.js';
 import { ITEMS } from '../items/items.js';
 import { localDay } from '../quests/days.js';
 import { SPECIES, createPuppets } from './puppets.js';
+import { createDuo } from './duo.js';
 import { cleanCode, cleanDecor, cleanIsland, cleanName, cleanPerson, cleanSpot, cleanText, newCode } from './protocol.js';
 import { CLOSED, connect } from './transport.js';
 
@@ -39,7 +40,7 @@ export function knock(code) {
 export function visitSave(own, { island }) {
   const pet = own.animals?.list?.find((a) => a.adopted && a.follow);
   return {
-    ...newSave(), ...structuredClone({ coins: own.coins, bag: own.bag, fish: own.fish, look: own.look, name: own.name, track: own.track, muted: own.muted, quality: own.quality, visitDay: own.visitDay, photos: own.photos ?? {}, spots: own.spots }),
+    ...newSave(), ...structuredClone({ coins: own.coins, bag: own.bag, fish: own.fish, look: own.look, name: own.name, track: own.track, muted: own.muted, quality: own.quality, visitDay: own.visitDay, photos: own.photos ?? {}, spots: own.spots, gifts: own.gifts ?? {}, duo: own.duo }),
     seen: { ajuda: true, aspeto: true, nome: true }, lastSeen: Date.now(),
     animals: { list: pet ? [structuredClone(pet)] : [], next: 1 },
     decor: island.decor, home: island.home, clock: island.clock, guesthouse: island.guesthouse, secrets: island.found,
@@ -49,7 +50,7 @@ export function visitSave(own, { island }) {
 
 /** O que se traz de uma visita volta à tua gravação; a tua ilha fica como estava. */
 export function bringHome(own, save) {
-  for (const k of ['coins', 'bag', 'fish', 'look', 'track', 'muted', 'quality', 'visitDay', 'photos']) if (save[k] !== undefined) own[k] = save[k];
+  for (const k of ['coins', 'bag', 'fish', 'look', 'track', 'muted', 'quality', 'visitDay', 'photos', 'gifts', 'duo']) if (save[k] !== undefined) own[k] = save[k];
   const pet = save.animals.list.find((a) => a.adopted);
   const mine = pet && own.animals.list.find((a) => a.id === pet.id);
   if (mine) Object.assign(mine, { bond: pet.bond, needs: pet.needs });
@@ -73,9 +74,13 @@ export function createVisits(game) {
   let selfKey = '';
   const say = (m) => line?.send(m);
 
+  const duo = createDuo(game, { puppets, say });
+
   const island = () => ({ decor: save.decor, home: save.home, clock: { day: game.clock.day, hour: game.clock.hour }, guesthouse: save.guesthouse, chapter: save.quests.chapter, found: save.secrets });
 
   const HEAR = {
+    feito: duo.hear.feito,
+    par: (m) => visit && m.de === visit.host && duo.hear.par(m),
     ola: ({ id }) => {
       me = id;
       tries = 0;
@@ -101,6 +106,8 @@ export function createVisits(game) {
       if (known) return;
       game.notify(visit ? `${info.name} está aqui!` : `${info.name} chegou à tua ilha! 👋`);
       events.emit('visita:chegou', { name: info.name });
+      duo.begin();
+      duo.tell();
       if (visit && m.para) say(self()); // quem já cá estava ainda não me conhece
     },
     aqui: (m) => puppets.move(m.de, {
@@ -197,6 +204,7 @@ export function createVisits(game) {
       return visit ? visit.code : save.island?.code ?? null;
     },
     owner: visit?.owner ?? null,
+    duo,
     people: () => [...puppets.people.values()],
     /** Abre a tua ilha: o código fica sempre o mesmo até pedires outro. */
     open(fresh = false) {
@@ -231,6 +239,7 @@ export function createVisits(game) {
       const p = puppets.people.get(id);
       if (!p || !line || !game.bag.take(kind, 1)) return;
       say({ t: 'prenda', para: id, k: kind, n: 1 });
+      events.emit('visita:deu', { kind });
       game.player.play('apanhar');
       game.notify(`Deste ${ITEMS[kind].icon} a ${p.name}.`);
     },
@@ -246,6 +255,7 @@ export function createVisits(game) {
         game.animals.effects.burst('coracao', found.pet.body.above(), 6, { spread: 0.3 });
         events.emit('animal:falou', { animal: { position: found.pet.body.group.position }, species: found.pet.species, text: SPECIES[found.pet.species].sound });
         say({ t: 'festas', para: found.person.id, b: found.pet.id });
+        events.emit('visita:festas', {});
       } });
       return out;
     },
@@ -258,6 +268,7 @@ export function createVisits(game) {
       }
       if (!line || (!visit && state !== 'aberta')) return;
       meet();
+      duo.update();
       if ((tick -= dt) > 0) return;
       tick = EVERY;
       if (!puppets.people.size) return;
