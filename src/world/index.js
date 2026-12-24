@@ -16,6 +16,7 @@ import { SEASON_DAYS, SEASONS, seasonAt } from './seasons.js';
 import { createRain, weatherAt } from './weather.js';
 import { createDetails, createFestive, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
+import { createWoodlife } from './woodlife.js';
 import { createPhysics } from './physics.js';
 import { season as seasonTint, vivid, wind } from './materials.js';
 
@@ -89,6 +90,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
   const physics = createPhysics(terrain, colliders, decks, interiors);
+  const woodlife = createWoodlife(terrain, flora, physics.isWater, createRng(SEED + 6));
+  island.add(woodlife.group);
   const secrets = createSecrets(physics.heightAt);
   island.add(secrets.mesh);
   const spot = (id, name, x, z, r, yaw = 0) => ({ id, name, x, z, r, y: physics.heightAt(x, z), yaw });
@@ -212,7 +215,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     sun.position.copy(anchor).addScaledVector(light.lightDirection, 80);
 
     grass.update(playerPos);
-    flora.update(anchor, season.winter);
+    flora.update(anchor, season);
+    woodlife.update(dt, elapsed, season, playerPos, light.night, wet);
     festive.update(elapsed, season.winter, light.night);
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);

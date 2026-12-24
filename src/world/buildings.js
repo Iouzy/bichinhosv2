@@ -432,6 +432,13 @@ export function createBuildings(terrain, rng, colliders, decks) {
       b.lathe([[0.2, -0.1], [0.14, 0.7], [0.17, 1.3]], '#efe7da', { s: size });
       b.lathe([[0.1, 1.15], [0.8, 1.1], [0.72, 1.45], [0.35, 1.75], [0.01, 1.82]], '#3f7f9a', { top: '#7fd0d8', s: size });
       b.add(new THREE.CircleGeometry(0.7, 22).rotateX(Math.PI / 2), '#a8fff0', { y: 1.09 * size, s: size, glow: true });
+      // Pintas no chapéu, que são o que se vê de longe à noite.
+      for (let n = 0; n < 9; n++) {
+        const around = n * 2.4;
+        const down = 0.25 + (n / 9) * 0.95;
+        const r = Math.sin(down) * 0.79;
+        b.ball(0.05 + (n % 3) * 0.022, '#a8fff0', { x: Math.cos(around) * r * size, y: (1.13 + Math.cos(down) * 0.68) * size, z: Math.sin(around) * r * size, s: size, sides: 8, glow: true });
+      }
       block(px, pz, 0.3 * size);
     }
     b.at(x, ground(x, z), z);
