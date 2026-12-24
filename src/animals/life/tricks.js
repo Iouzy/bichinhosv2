@@ -19,6 +19,8 @@ export const TALENT = {
 };
 
 const LESSON = 25;
+/** O primeiro truque de todos aprende-se logo, para se ver do que são capazes. */
+const FIRST = 'senta';
 
 export const findTrick = (id) => TRICKS.find((t) => t.id === id) ?? null;
 
@@ -38,7 +40,7 @@ export function nextLesson(state) {
 /** Uma lição. Devolve se acertou desta vez e se acabou de aprender. */
 export function practise(state, id, random = Math.random) {
   if (knows(state, id)) return { ok: true, learned: false };
-  const now = Math.min(100, progress(state, id) + LESSON * (TALENT[state.species] === id ? 2 : 1));
+  const now = Math.min(100, progress(state, id) + LESSON * (TALENT[state.species] === id || id === FIRST ? 2 : 1));
   (state.tricks ??= {})[id] = now;
   // Quanto mais treina, mais vezes acerta; na última lição acerta sempre.
   return { ok: now >= 100 || random() < now / 130, learned: now >= 100 };

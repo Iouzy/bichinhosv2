@@ -21,6 +21,10 @@ const MEMORIES = {
   mar: { icon: '🌊', text: () => 'Foi ver o mar contigo.' },
   pedido: { icon: '💌', text: () => 'Pediu-te uma coisa e tu ouviste.' },
   regresso: { icon: '🏡', text: () => 'Fez uma festa quando voltaste.' },
+  nasceu: { icon: '🐣', text: (names) => `Nasceu na ilha, da família de ${names}.` },
+  cria: { icon: '🍼', text: (name) => `Teve uma cria: ${name}.` },
+  escondidas: { icon: '🙈', text: () => 'Jogou às escondidas contigo.' },
+  porsol: { icon: '🌇', text: () => 'Viu o pôr do sol contigo.' },
   inseparaveis: { icon: '🏅', text: () => 'Ficaram inseparáveis.' },
 };
 
@@ -30,7 +34,7 @@ export const MEMORY_KINDS = Object.keys(MEMORIES);
 export function remember(state, kind, day, what = null) {
   if (!MEMORIES[kind]) return false;
   state.memories ??= [];
-  if (state.memories.some((m) => m.kind === kind && (kind !== 'amigo' || m.with === what))) return false;
+  if (state.memories.some((m) => m.kind === kind && (!['amigo', 'cria'].includes(kind) || m.with === what))) return false;
   state.memories.push({ kind, day, ...(what ? { with: what } : {}) });
   return true;
 }
@@ -43,7 +47,7 @@ export const memoriesOf = (state) => (state.memories ?? []).filter((m) => MEMORI
 export const LEVELS = [
   { at: 0, name: 'A conhecer-se' },
   { at: 20, name: 'Amigos', gain: 'De vez em quando traz-te uma prenda.', icon: '🎁' },
-  { at: 45, name: 'Bons amigos', gain: 'Já se deixa abraçar.', icon: '🤗' },
+  { at: 45, name: 'Bons amigos', gain: 'Já se deixa abraçar e senta-se ao teu lado quando paras.', icon: '🤗' },
   { at: 70, name: 'Grandes amigos', gain: 'De manhã acorda-te com uma prenda.', icon: '🌅' },
   { at: 95, name: 'Inseparáveis', gain: 'Já pode usar a medalha do coração.', icon: '🏅' },
 ];
@@ -70,6 +74,7 @@ const REQUESTS = [
   { id: 'miminho', icon: '😋', text: (what) => `Apetece-lhe ${ITEMS[what].name.toLowerCase()}`, event: 'animal:comeu', needs: (s, ctx) => pick(ctx.treats, ctx.random) },
   { id: 'truque', icon: '🎪', text: () => 'Quer mostrar-te um truque', event: 'animal:truque', needs: (s) => TRICKS.some((t) => knows(s, t.id)) },
   { id: 'aula', icon: '🎓', text: () => 'Quer aprender um truque', event: 'animal:aula', needs: (s) => TRICKS.some((t) => !knows(s, t.id) && s.bond >= t.bond) },
+  { id: 'escondidas', icon: '🙈', text: () => 'Quer jogar às escondidas', event: 'animal:jogo' },
   { id: 'vestir', icon: '👒', text: () => 'Quer experimentar uma roupa', event: 'animal:vestiu' },
   { id: 'mar', icon: '🌊', text: () => 'Quer ver o mar', place: 'praia' },
   { id: 'lagoa', icon: '🪷', text: () => 'Quer passear até à lagoa', place: 'lagoa' },

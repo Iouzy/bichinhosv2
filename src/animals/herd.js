@@ -8,6 +8,7 @@ import { createBowl, createYarn } from './life/props.js';
 import { WARDROBE, findOption, wool } from './wardrobe.js';
 import * as life from './life/needs.js';
 import { KNOWN_AT, findGift, natureOf } from './life/nature.js';
+import * as family from './life/family.js';
 import * as story from './life/story.js';
 import * as school from './life/tricks.js';
 
@@ -57,7 +58,7 @@ class Herd {
     this.latest = [];
     this.thought = createThought();
     this.group.add(this.thought.sprite);
-    for (const name of ['animal:brincou', 'animal:comeu', 'animal:truque', 'animal:aula', 'animal:vestiu']) {
+    for (const name of ['animal:brincou', 'animal:comeu', 'animal:truque', 'animal:aula', 'animal:vestiu', 'animal:jogo']) {
       game.events.on(name, (e) => e.animal && this.answered(name, e));
     }
 
@@ -126,7 +127,8 @@ class Herd {
 
   /** Há sempre um bicho por conhecer em cada habitat, até haver três de cada espécie. */
   populate({ species }) {
-    const same = this.saved.list.filter((a) => a.species === species);
+    // As crias nascidas na ilha não tiram lugar a quem ainda está por conhecer.
+    const same = this.saved.list.filter((a) => a.species === species && !a.parents);
     if (same.some((a) => !a.adopted) || same.length >= MAX_PER_SPECIES) return;
     if ((this.saved.arrivals[species] ?? 0) > this.game.clock.day) return;
     const looks = Object.keys(SPECIES[species].looks);
@@ -135,6 +137,42 @@ class Herd {
     const state = life.newAnimal(species, `${species}-${this.saved.next++}`, pool[Math.floor(Math.random() * pool.length)]);
     this.saved.list.push(state);
     this.unborn.push(state);
+  }
+
+  /** Quando o teu gatinho já é de casa, aparece outro na caixa, e mais tarde ainda outro. */
+  newKitten() {
+    const cats = this.saved.list.filter((a) => a.species === 'gatinho');
+    const born = cats.filter((a) => a.parents).length;
+    if (cats.some((a) => !a.adopted || (!a.parents && a.bond < family.FAMILY_BOND)) || cats.length - born >= MAX_PER_SPECIES) return;
+    if ((this.saved.arrivals.gatinho ?? 0) > this.game.clock.day) return;
+    const free = Object.keys(SPECIES.gatinho.looks).filter((l) => !cats.some((a) => a.look === l));
+    const state = life.newAnimal('gatinho', `gatinho-${this.saved.next++}`, free[Math.floor(Math.random() * free.length)]);
+    state.trust = 100;
+    this.saved.list.push(state);
+    this.spawn(state);
+    this.game.notify('Ouve-se um miau à porta de casa. Está alguém na caixa! 📦');
+  }
+
+  /** De manhã pode haver uma surpresa: uma cria que sai aos pais. */
+  litter() {
+    const { day } = this.game.clock;
+    const pair = family.readyPair(this.saved.list, this.saved.litters, day);
+    if (!pair) return;
+    const looks = SPECIES[pair[0].species].looks;
+    const child = family.birth(...pair, `${pair[0].species}-${this.saved.next++}`, (s) => (typeof s.look === 'object' ? s.look : looks[s.look] ?? Object.values(looks)[0]));
+    this.saved.litters.push({ parents: pair.map((p) => p.id), child: child.id, day });
+    this.saved.list.push(child);
+    const baby = this.spawn(child);
+    const parents = pair.map((p) => this.list.find((a) => a.id === p.id));
+    // Nasce ao pé de quem estiver contigo; se nenhum estiver, vem logo ter contigo.
+    const near = parents.find((p) => p.state.follow);
+    if (near) this.dropNear(baby, near.position, 0.7);
+    this.effects.burst('coracao', baby.body.above(), 12, { spread: 0.4, life: 2 });
+    baby.begin('regresso', { delay: 0.5 });
+    const names = parents.map((p) => p.name).join(' e ');
+    this.remember(baby, 'nasceu', names);
+    this.game.notify(`Nasceu uma cria! É da família de ${names} 🐣`);
+    this.game.events.emit('animal:nasceu', { animal: baby, parents });
   }
 
   /** Traz para perto quem ficou longe, por trás de ti para não se ver aparecer. */
@@ -188,7 +226,7 @@ class Herd {
     if (!life.befriend(a.state, b.state)) return;
     this.effects.burst('coracao', a.body.above(), 6, { spread: 0.3 });
     this.effects.burst('coracao', b.body.above(), 6, { spread: 0.3 });
-    this.game.notify(`${a.name} e ${b.name} são grandes amigos! 💕`);
+    this.game.notify(`${a.name} e ${b.name} são grandes amigos! 💕${a.species === b.species ? ' Quem sabe um dia tenham uma cria…' : ''}`);
     this.remember(a, 'amigo', b.name);
     this.remember(b, 'amigo', a.name);
     this.game.events.emit('animal:amigos', { animal: a, other: b });
@@ -266,7 +304,8 @@ class Herd {
     if (animal.boxed || (!animal.adopted && animal.state.trust >= 100)) return [{ id: 'adotar', label: animal.boxed ? 'Adotar o gatinho' : 'Convidar para viver contigo', icon: '🐾' }];
     if (['comer', 'novelo', 'fugir'].includes(animal.task?.kind)) return [];
     if (animal.curled) return [{ id: 'esperar', label: 'Esperar quietinho', icon: '🤫' }];
-    if (this.menu?.animal === animal) return this.trickMenu(animal);
+    if (animal.task?.kind === 'esconder') return [];
+    if (this.menu?.animal === animal) return this.menu.games ? this.gameMenu() : this.trickMenu(animal);
     const food = this.foodFor(animal);
     const eat = { id: 'comer', label: food ? 'Dar de comer' : 'Tem fome?', icon: FOOD_ICONS[food ?? animal.body.species.food] };
     if (!animal.adopted) {
@@ -280,6 +319,57 @@ class Herd {
     out.push({ id: 'truques', label: 'Truques', icon: '🎓' });
     out.push(animal.state.follow ? { id: 'ficar', label: 'Fica em casa', icon: '🏡' } : { id: 'seguir', label: 'Vem comigo', icon: '👣' });
     return out;
+  }
+
+  gameMenu() {
+    return [
+      { id: 'jogo:novelo', label: 'Atirar um novelo', icon: '🧶' },
+      { id: 'jogo:escondidas', label: 'Jogar às escondidas', icon: '🙈' },
+      { id: 'voltar', label: 'Voltar', icon: '↩️' },
+    ];
+  }
+
+  /** O bicho vai esconder-se atrás de uma árvore ou de um muro ali perto, e tu procuras. */
+  hideAndSeek(animal) {
+    const { player, world } = this.game, p = player.position;
+    if (this.list.some((a) => a.task?.kind === 'esconder')) return this.game.notify('Ainda há alguém escondido. Encontra-o primeiro!');
+    if (this.room(p)) return this.game.notify('Aqui dentro não há onde esconder. Vamos lá para fora?');
+    if (animal.state.needs.sono < 12) return this.game.notify(`${animal.name} está com muito sono para brincar.`);
+    let best = null;
+    const at = new THREE.Vector3();
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 8;
+      const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
+      world.resolve(at.set(x, 0, z), animal.body.radius + 0.25);
+      const moved = Math.hypot(at.x - x, at.z - z);
+      if (world.isWater(at.x, at.z) || this.room(at)) continue;
+      // Encostado a um obstáculo e do lado de lá é onde melhor se esconde.
+      const behind = moved > 0.02 ? 1 + ((at.x - x) * Math.sin(a) + (at.z - z) * Math.cos(a)) / moved : 0;
+      if (!best || behind > best.score) best = { score: behind, x: at.x, z: at.z };
+    }
+    if (!best) return this.game.notify('Aqui não há onde esconder. Tenta noutro sítio.');
+    animal.begin('esconder', { at: best });
+    animal.body.setMood('feliz');
+    this.game.notify(`${animal.name} foi esconder-se. Conta até cinco e vai à procura! 🙈`);
+    return true;
+  }
+
+  /** Acabou o jogo: encontraste-o ou cansou-se de esperar. */
+  found(animal, seconds) {
+    const { state, body } = animal;
+    life.fill(state, 'diversao', 45);
+    if (seconds === null) {
+      this.game.notify(`${animal.name} cansou-se de esperar e vem ter contigo. Escondeu-se mesmo bem!`);
+      return;
+    }
+    state.bond = Math.min(100, state.bond + 2);
+    this.effects.burst('estrela', body.above(), 8, { spread: 0.4, life: 1.6 });
+    this.effects.burst('coracao', body.above(), 5, { spread: 0.3 });
+    const time = Math.max(1, Math.round(seconds)), record = state.record && time < state.record;
+    state.record = Math.min(state.record ?? Infinity, time);
+    this.game.notify(`Encontraste ${animal.name} em ${time} segundos!${record ? ' É o teu recorde 🏆' : ''}`);
+    this.remember(animal, 'escondidas');
+    this.game.events.emit('animal:jogo', { animal, game: 'escondidas', seconds: time });
   }
 
   /** Botões dos truques: a lição seguinte, os que já sabe e a saída, sempre cinco no máximo. */
@@ -371,7 +461,12 @@ class Herd {
         break;
       }
       case 'comer': this.feed(animal); break;
+      case 'jogo:escondidas': this.menu = null; this.hideAndSeek(animal); break;
+      case 'jogo:novelo':
       case 'brincar': {
+        // Os teus bichos sabem mais do que uma brincadeira: escolhe-se qual.
+        if (state.adopted && id === 'brincar') { this.menu = { animal, games: true, page: 0, idle: 0 }; animal.wakeUp(); animal.stop(); break; }
+        this.menu = null;
         if (state.needs.sono < 12) { this.game.notify(`${animal.name} está com muito sono para brincar.`); break; }
         const yarn = this.freeYarn();
         const from = player.position.clone().setY(player.position.y + 0.9);
@@ -494,6 +589,7 @@ class Herd {
       stage: STAGES[life.stage(state)],
       bond: Math.round(state.bond),
       trust: Math.round(state.trust),
+      parents: (state.parents ?? []).map((id) => this.list.find((a) => a.id === id)?.name).filter(Boolean),
       nature: state.known ? { id: state.nature, name: natureOf(state).name, icon: natureOf(state).icon } : null,
       level: { index: story.levelOf(state), name: story.LEVELS[story.levelOf(state)].name },
       request: this.saved.request?.animal === animal.id ? story.describeRequest(this.saved.request) : null,
@@ -530,7 +626,21 @@ class Herd {
     animal.body.wear(slot, id, color);
   }
 
-  rename(animal, name) { animal.state.name = String(name).trim().slice(0, 16) || animal.state.name; }
+  rename(animal, name) {
+    const { state } = animal, first = !state.name;
+    state.name = String(name).trim().slice(0, 16) || state.name;
+    // Os pais lembram-se da cria pelo nome que lhe deres.
+    if (first && state.name) for (const id of state.parents ?? []) {
+      const parent = this.list.find((a) => a.id === id);
+      if (parent) this.remember(parent, 'cria', state.name);
+    }
+  }
+
+  /** O que cada dia novo pode trazer. */
+  sunrise() {
+    this.newKitten();
+    this.litter();
+  }
 
   // ---- sentimentos -----------------------------------------------------------
 
@@ -645,6 +755,8 @@ class Herd {
     if (!state.adopted) return;
     const up = story.levelUp(state);
     if (up) {
+      // A primeira prenda não se faz esperar.
+      if (up.index === 1) animal.gift = Math.min(animal.gift, 12);
       this.effects.burst('estrela', animal.body.above(), 10, { spread: 0.4, life: 1.8 });
       this.game.notify(up.name === 'Inseparáveis' ? `Tu e ${animal.name} são inseparáveis! ${up.gain} ${up.icon}` : `Tu e ${animal.name}: ${up.name.toLowerCase()}! ${up.gain} ${up.icon}`);
       this.game.events.emit('animal:nivel', { animal, level: up.index, name: up.name });
@@ -718,6 +830,7 @@ class Herd {
     const vx = p.x - this.last.x, vz = p.z - this.last.z;
     const speed = dt ? Math.hypot(vx, vz) / dt : 0;
     this.speed += (Math.min(speed, 8) - this.speed) * (1 - Math.exp(-10 * dt));
+    this.still = this.speed < 0.15 ? (this.still ?? 0) + dt : 0;
     if (this.speed > 0.6 && speed > 0.1) {
       const want = Math.atan2(vx, vz);
       this.heading += Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) * (1 - Math.exp(-3 * dt));
@@ -750,7 +863,8 @@ class Herd {
     }
     for (const y of this.yarns) y.update(dt, this.game.world);
     const asking = this.asking();
-    const show = asking && !asking.asleep && asking.position.distanceTo(p) < 14;
+    // O balão não pode denunciar quem está escondido.
+    const show = asking && !asking.asleep && asking.task?.kind !== 'esconder' && asking.position.distanceTo(p) < 14;
     this.thought.show(show ? story.describeRequest(this.saved.request).icon : null);
     if (show) {
       const { sprite } = this.thought;
@@ -761,6 +875,7 @@ class Herd {
     if (this.day !== clock.day) {
       this.day = clock.day;
       for (const h of this.habitats()) this.populate(h);
+      if (!this.game.waiting) this.sunrise();
     }
   }
 }

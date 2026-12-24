@@ -14,8 +14,13 @@ export const WISHES = [
   { id: 'colher', text: 'Colhe na horta', event: 'horta:colheu', n: 1 },
   { id: 'pedido', text: 'Faz um pedido de um vizinho', event: 'pedido', n: 1 },
   { id: 'truque', text: 'Faz um truque com um bicho', event: 'animal:truque', n: 1 },
+  { id: 'fogueira', text: 'Ouve uma história na fogueira, à noite', event: 'fogueira', n: 1 },
+  { id: 'batido', text: 'Prova um batido no Café da Maré', event: 'batido', n: 1 },
+  { id: 'filme', text: 'Vê um filme no cinema, à noite', event: 'filme', n: 1 },
   { id: 'conversa', text: 'Conversa com 2 vizinhos', event: 'conversa', n: 2 },
 ];
+/** As escondidas também são brincar. */
+export const same = (name) => (name === 'animal:jogo' ? 'animal:brincou' : name);
 const matches = (step, name, data) => step.event === name && (!step.species || data.animal?.species === step.species) && Object.entries(step.match ?? {}).every(([k, v]) => data[k] === v);
 
 export function createQuests(game) {
@@ -59,7 +64,7 @@ export function createQuests(game) {
 
   game.events.on('*', (data, name) => {
     const step = current();
-    if (step && !step.manual && matches(step, name, data)) {
+    if (step && !step.manual && matches(step, same(name), data)) {
       state.n += 1;
       if (state.n >= (step.n ?? 1)) advance();
     }

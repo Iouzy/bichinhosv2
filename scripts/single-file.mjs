@@ -8,7 +8,10 @@ const css = read('.css').replace(/url\(([^)]+?\.woff2)\)/g, (_, path) => {
   const data = readFileSync(`dist/assets/${path.replace(/['"]/g, '').split('/').pop()}`);
   return `url(data:font/woff2;base64,${data.toString('base64')})`;
 });
-const js = read('.js').replaceAll('</script', '<\\/script');
+// Os sons vão lá dentro em base64: a página de um só ficheiro não pode ir buscar nada
+const js = read('.js')
+  .replace(/new URL\((["'`])([^"'`]+\.mp3)\1, ?import\.meta\.url\)\.href|(["'`])([^"'`]*assets\/[^"'`]+\.mp3)\3/g, (_, a, one, b, two) => `"data:audio/mpeg;base64,${readFileSync(`dist/assets/${(one ?? two).split('/').pop()}`).toString('base64')}"`)
+  .replaceAll('</script', '<\\/script');
 const html = readFileSync('dist/index.html', 'utf8')
   .replace(/\s*<script type="module"[^>]*><\/script>/, '')
   .replace(/\s*<link rel="stylesheet"[^>]*>/, '')

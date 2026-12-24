@@ -103,7 +103,7 @@ export class Critter {
     }
 
     // Se foste para longe de repente, larga o que estava a fazer e vai ter contigo.
-    if (state.adopted && state.follow && this.task && d > 28) { this.quit(); this.herd.fetch(this); }
+    if (state.adopted && state.follow && this.task && d > (this.task.kind === 'esconder' ? 60 : 28)) { this.quit(); this.herd.fetch(this); }
 
     if (this.boxed) this.stayInBox(dt, d, player);
     else if (this.task) this.doTask(dt, player, playerSpeed);
@@ -162,6 +162,9 @@ export class Critter {
       }
       if (playerSpeed > 0.8) return;
     }
+    if (playerSpeed > 0.8) this.snug = false;
+    // Quem já é teu amigo senta-se ao teu lado quando paras a olhar à volta.
+    if (state.follow && state.bond >= 45 && this.herd.still > 6 && !this.snug && !this.onWater() && state.needs.sono > 25) return this.begin('companhia', { angle: slot.angle });
     if (this.goal || this.wait > 0 || body.action !== body.resting) return;
     // A coruja troca o dia pela noite.
     const bedtime = body.species.nocturnal ? !night && state.needs.sono < 45 : night && state.needs.sono < 85;
@@ -351,6 +354,8 @@ export class Critter {
       case 'apanhada': this.tag(dt); break;
       case 'ola': this.sayHello(dt); break;
       case 'cama': this.toBed(player, playerSpeed); break;
+      case 'esconder': this.hideOut(dt, player); break;
+      case 'companhia': this.keepCompany(player, playerSpeed); break;
       case 'regresso': this.comeBack(player); break;
       case 'prenda': this.bringGift(player); break;
       case 'truque': this.showTrick(dt, player); break;
@@ -362,6 +367,68 @@ export class Critter {
         }
         break;
       default: this.task = null;
+    }
+  }
+
+  /** Escondido, muito quieto. De vez em quando não resiste a dar sinal. */
+  hideOut(dt, player) {
+    const { task, body, herd } = this;
+    const d = flat(player, this.position);
+    if (!task.hidden) {
+      if (!task.ran) { task.ran = true; this.go(task.at.x, task.at.z, { run: true, near: 0.25 }); return; }
+      if (this.goal && task.t < 8) return;
+      this.stop();
+      task.hidden = true; task.t = 0; task.hint = 7; task.band = null;
+      body.play('sentar');
+      return;
+    }
+    body.lookAt(d < 6 ? herd.face : null);
+    if (d < 1.9) {
+      this.task = null;
+      this.wait = 3;
+      body.play('parado');
+      body.play('saltar');
+      herd.found(this, task.t);
+      return;
+    }
+    if (task.t > 90) {
+      herd.found(this, null);
+      this.begin('regresso', { delay: 0 });
+      return;
+    }
+    task.hint -= dt;
+    if (task.hint > 0) return;
+    task.hint = 6;
+    herd.speak(this);
+    body.play('sentar');
+    const band = d < 5 ? 'Quente, quente! 🔥' : d < 10 ? 'Morno… 🌤️' : 'Frio, frio… ❄️';
+    if (band !== task.band) this.game.notify(band);
+    task.band = band;
+  }
+
+  /** Encosta-se e fica a ver a paisagem contigo, até te levantares. */
+  keepCompany(player, playerSpeed) {
+    const { task, body, herd } = this;
+    if (playerSpeed > 0.5 || task.t > 40) { this.task = null; this.stop(); this.wait = 1; body.play('parado'); this.snug = task.t > 40; return; }
+    if (!task.seat) {
+      const side = task.angle >= 0 ? 1 : -1, a = this.game.player.yaw + side * (1.15 + Math.abs(task.angle) * 0.9);
+      const r = body.radius + 0.5;
+      const at = { x: player.x + sin(a) * r, z: player.z + cos(a) * r };
+      task.seat = body.species.swims || !this.water(at.x, at.z) ? at : herd.shore(at.x, at.z, body.radius) ?? at;
+      this.go(task.seat.x, task.seat.z, { near: 0.18 });
+    } else if (!this.goal) {
+      // Vira-se para onde tu olhas.
+      const { yaw } = this.game.player;
+      this.turnTo({ x: this.position.x + sin(yaw), z: this.position.z + cos(yaw) });
+      if (!task.sat) {
+        task.sat = true;
+        body.play('sentar');
+        body.setMood('feliz');
+        herd.emote(this, 'coracao');
+        this.state.needs.carinho = min(100, this.state.needs.carinho + 8);
+        const { hour } = this.game.clock;
+        if (hour > 17.8 && hour < 20 && !this.room) herd.remember(this, 'porsol');
+      }
     }
   }
 

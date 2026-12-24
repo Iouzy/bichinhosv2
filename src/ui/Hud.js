@@ -1,4 +1,5 @@
 import { ITEMS } from '../items/items.js';
+import { packSave, unpackSave } from '../core/luggage.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
 import { RECIPES, canMake, make } from '../items/recipes.js';
 import { CLOTH_COLORS } from '../player/look.js';
@@ -50,7 +51,7 @@ export class Hud {
     game.events.on('item:apanhado', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${ITEMS[kind].name.toLowerCase()}`));
     game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
     game.events.on('missao:capitulo', ({ title, reward }) => this.toast(`Capítulo «${title}» completo! +${reward} 🪙`));
-    game.events.on('animal:adotado', ({ animal }) => this.openPanel('nome', animal));
+    for (const name of ['animal:adotado', 'animal:nasceu']) game.events.on(name, ({ animal }) => this.openPanel('nome', animal));
   }
 
   /** Na primeira vez, cria-se a personagem e explica-se como se joga. */
@@ -548,7 +549,48 @@ export class Hud {
       button(`Música: ${TRACKS[game.sound.track].name}`, () => this.openPanel('discos')),
       button(`Gráficos: ${game.quality === 'alta' ? 'bonitos' : 'rápidos'}`, again(() => game.setQuality(game.quality === 'alta' ? 'baixa' : 'alta'))),
       button('Como se joga', () => this.openPanel('ajuda')),
+      button('Levar o jogo para outro sítio', () => this.openPanel('mala')),
+      button('Créditos', () => this.openPanel('creditos')),
     )];
+  }
+
+  /** Passar a gravação de um aparelho ou endereço para outro. */
+  panel_mala() {
+    const { game } = this;
+    const mine = el('textarea', { readOnly: true, rows: 3, value: 'A fazer a mala…', 'aria-label': 'O código do teu jogo', onfocus: () => mine.select() });
+    packSave(game.save).then((code) => (mine.value = code));
+    const copy = button('Copiar o código', async () => {
+      mine.select();
+      const done = await navigator.clipboard?.writeText(mine.value).then(() => true, () => false);
+      copy.textContent = done || document.execCommand('copy') ? 'Copiado!' : 'Copia o texto à mão';
+    }, 'principal');
+    const other = el('textarea', { rows: 3, placeholder: 'Cola aqui o código', 'aria-label': 'Código de outro jogo', autocomplete: 'off', spellcheck: false });
+    const say = el('p', { role: 'status' });
+    let found = null;
+    const bring = button('Abrir este jogo', async () => {
+      if (found) return game.replaceSave(found);
+      found = await unpackSave(other.value);
+      if (!found) return void (say.textContent = 'Este código não está completo. Copia-o outra vez, do princípio ao fim.');
+      const pets = found.animals?.list?.filter((a) => a.adopted).length ?? 0;
+      say.textContent = `É um jogo no dia ${found.clock.day}, com ${pets} ${pets === 1 ? 'bicho' : 'bichos'}. Vai ficar no lugar do jogo que está aqui, no dia ${game.save.clock.day}.`;
+      bring.textContent = 'Sim, trocar';
+    });
+    other.oninput = () => {
+      found = null;
+      bring.textContent = 'Abrir este jogo';
+    };
+    return ['Levar o jogo', el('div.mala', {},
+      el('h3', {}, 'Levar este jogo'), el('p', {}, 'Copia o código e cola-o no jogo, no outro sítio.'), mine, copy,
+      el('h3', {}, 'Trazer um jogo para aqui'), other, say, bring,
+    )];
+  }
+
+  panel_creditos() {
+    return ['Créditos', [
+      el('p', {}, 'Efeitos e ambientes: Kenney e pessoas do OpenGameArt, em domínio público (CC0 1.0).'),
+      el('p', {}, 'Notas de piano, guitarra, violoncelo, harpa e contrabaixo: tonejs-instruments, licença CC BY 3.0, cortadas e comprimidas.'),
+      el('p', {}, 'As músicas, a história, a ilha e os bichos foram feitos de raiz para este jogo.'),
+    ]];
   }
 
   panel_aspeto(tab) {

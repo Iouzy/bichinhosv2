@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEvents } from '../src/core/events.js';
@@ -14,6 +15,7 @@ import { HOME_DEFAULT, normalizeHome } from '../src/items/home.js';
 import { fitScreen, startPath } from '../src/core/homeCinema.js';
 import { clearFraction } from '../src/core/FollowCamera.js';
 import { DECOR } from '../src/items/decor.js';
+import { packSave, unpackSave } from '../src/core/luggage.js';
 import { LETTERS } from '../src/quests/letters.js';
 import { createDays } from '../src/quests/days.js';
 import { CHAPTERS, createQuests } from '../src/quests/quests.js';
@@ -201,13 +203,15 @@ test('todas as prendas das cartas existem', () => {
   for (const l of LETTERS) assert.ok(DECOR[l.gift], l.gift);
 });
 
+const KITS = new Set(readdirSync('src/audio/sons').map((f) => /^nota-(\w+)-/.exec(f)?.[1]).filter(Boolean));
+
 test('os discos têm sempre compassos certos e notas que se ouvem', () => {
   for (const [id, t] of Object.entries(TRACKS)) {
     if (!t.chords) continue;
     const steps = t.steps ?? 8;
     assert.equal(t.melody.length, t.chords.length, id);
     assert.ok(t.melody.every((bar) => bar.length === steps), id);
-    for (let i = 0; i < steps * t.chords.length * 4; i++) for (const n of playStep(t, i).notes) assert.ok(Number.isFinite(n.n) && n.length > 0 && n.gain < 0.12, id);
+    for (let i = 0; i < steps * t.chords.length * 4; i++) for (const n of playStep(t, i).notes) assert.ok(Number.isFinite(n.n) && n.length > 0 && n.gain < 0.35 && KITS.has(n.kit), `${id} ${n.kit}`);
   }
 });
 
@@ -232,4 +236,12 @@ test('o vídeo cabe no ecrã sem ficar esticado', () => {
   assert.deepEqual(fitScreen(1920, 1080), [1, 1]);
   assert.deepEqual(fitScreen(900, 1600).map((n) => +n.toFixed(3)), [0.316, 1]);
   assert.deepEqual(fitScreen(3200, 900), [1, 0.5]);
+});
+
+test('a mala leva o jogo inteiro e recusa códigos estragados', async () => {
+  const save = { ...newSave(), coins: 77, animals: { list: [{ name: 'Açúcar 🍬', adopted: true }] } };
+  const code = await packSave(save);
+  assert.deepEqual(await unpackSave(` ${code.slice(0, 40)}\n${code.slice(40)} `), save);
+  assert.equal(await unpackSave(code.slice(0, -20)), null);
+  assert.equal(await unpackSave('olá'), null);
 });

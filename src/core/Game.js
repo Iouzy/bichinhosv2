@@ -169,6 +169,15 @@ export class Game {
     this.events.emit('aviso', { text });
   }
 
+  /** Troca o jogo todo por outra gravação e volta a abrir a página. */
+  async replaceSave(save) {
+    this.persist = () => {}; // ao sair, a gravação antiga não pode passar por cima
+    save.lastSeen = Date.now();
+    writeSave(save);
+    await this.cloud?.store(save, true);
+    location.reload();
+  }
+
   persist(leaving = false) {
     this.sinceSave = 0;
     const { x, z } = this.player.position;

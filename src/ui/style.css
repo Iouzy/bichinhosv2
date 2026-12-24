@@ -41,6 +41,8 @@ button, input { -webkit-tap-highlight-color: transparent; }
 .no.dado { background: var(--sol); filter: none; }
 .carta { display: grid; gap: 16px; padding: 4px 2px; }
 .carta .pagina { font-size: clamp(18px, 3vw, 22px); min-height: 0; }
+.mala { display: grid; gap: 10px; }
+.mala textarea { width: 100%; resize: none; padding: 10px 12px; border: 2px solid #10343d33; border-radius: 14px; background: #fff; color: inherit; font: 13px/1.4 ui-monospace, monospace; word-break: break-all; user-select: text; -webkit-user-select: text; }
 .novas { display: grid; gap: 6px; }
 .selos { display: flex; justify-content: space-between; gap: 4px; }
 .selos i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px dashed #10343d55; font-style: normal; font-size: 18px; filter: grayscale(1) opacity(0.35); }
@@ -182,7 +184,7 @@ input[type='range'] { width: 100%; min-width: 0; padding: 0; border: 0; backgrou
 
 @media (max-width: 900px), (pointer: coarse) {
   kbd { display: none; }
-  .bicho { bottom: auto; top: 172px; width: 184px; }
+  .bicho { bottom: auto; top: 172px; width: 204px; }
   .acoes { max-width: 62vw; left: auto; right: max(14px, env(safe-area-inset-right)); transform: none; justify-content: flex-end; }
   .missao p { font-size: 14px; }
   .avisos { top: auto; bottom: 34%; }
