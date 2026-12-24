@@ -23,7 +23,7 @@ function legs(rig, material, length, out, wide = 0) {
   for (const { hip, knee } of rig.legs) {
     if (length >= 1) put(hip, sleeve(m.thighR + out, m.kneeR + out + wide * 0.3, m.thigh - 0.02), material);
     else put(hip, cuff(m.thighR + out * 1.2, m.thighR + out * 1.6, m.thigh * length), material);
-    if (length > 1) put(knee, cuff(m.kneeR + out + wide * 0.3, m.ankleR + out * 1.6 + wide, m.shin * (length - 1)), material);
+    if (length > 1) put(knee, cuff(m.kneeR + out + wide * 0.3, Math.max(m.ankleR + out * 1.6, 0.061) + wide, m.shin * (length - 1)), material);
   }
 }
 

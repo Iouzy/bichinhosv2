@@ -85,8 +85,8 @@ function beard(head, look) {
   const full = look.beard === 'cheia' || look.beard === 'curta';
   if (full) {
     const big = look.beard === 'cheia' ? 1 : 0.62;
-    for (let i = 0; i <= 14; i++) {
-      const a = -1.42 + (i / 14) * 2.84; // de orelha a orelha, pelo queixo
+    for (let i = 0; i <= 26; i++) {
+      const a = -1.42 + (i / 26) * 2.84; // de orelha a orelha, pelo queixo
       const low = Math.cos(a);
       const r = (0.034 + low * 0.026) * big;
       const y = -0.035 - low * 0.112;

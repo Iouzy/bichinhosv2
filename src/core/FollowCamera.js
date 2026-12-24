@@ -2,8 +2,10 @@ import * as THREE from 'three';
 
 const MIN_DIST = 3;
 const MAX_DIST = 18;
+const MAX_INDOORS = 7.5;
 const HEAD = 1.25; // altura para onde a câmara olha
 
+const CROWDED = 2.6; // mais perto do que isto, a câmara sobe em vez de tapar tudo com a cabeça
 const CLEARANCE = 0.45; // metros entre a câmara e uma parede
 
 /**
@@ -68,6 +70,7 @@ export class FollowCamera {
     this.pitch = 0.42;
     this.dist = 9;
     this.smoothDist = 9;
+    this.indoors = false;
     this.target = new THREE.Vector3();
     this.head = new THREE.Vector3();
     this.open = 1; // fração da distância que está livre
@@ -134,7 +137,7 @@ export class FollowCamera {
 
   update(dt, pos, world) {
     this.target.lerp(pos, 1 - Math.exp(-dt * 9));
-    this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.dist, 8, dt);
+    this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.indoors ? Math.min(this.dist, MAX_INDOORS) : this.dist, 8, dt);
     const flat = Math.cos(this.pitch) * this.smoothDist;
     const c = this.camera.position;
     c.set(
@@ -148,6 +151,8 @@ export class FollowCamera {
     // Encolhe logo, para nunca se ver o interior; afasta-se com calma.
     this.open = free < this.open ? free : THREE.MathUtils.damp(this.open, free, 4, dt);
     c.lerpVectors(this.head, c, this.open);
+    const crowd = 1 - Math.min(1, c.distanceTo(this.head) / CROWDED);
+    c.y += crowd * 3.2;
     c.y = Math.max(c.y, world.heightAt(c.x, c.z) + 0.5, world.waterLevel + 0.5);
     this.camera.lookAt(this.target.x, this.target.y + HEAD, this.target.z);
   }

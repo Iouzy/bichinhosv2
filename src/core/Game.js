@@ -14,6 +14,7 @@ import { Player } from '../player/Player.js';
 import { createNeighbours } from '../people/neighbours.js';
 import { createQuests } from '../quests/quests.js';
 import { createYarnTrail } from '../quests/YarnTrail.js';
+import { createRooms } from './rooms.js';
 import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { Hud } from '../ui/Hud.js';
@@ -60,6 +61,8 @@ export class Game {
     this.scene.add(this.trail.group);
     this.input = new Input(this.canvas, this);
     this.hud = new Hud(this.uiRoot, this);
+    this.rooms = createRooms(this);
+    this.rooms.restore();
     this.cam.reset(this.player.position, this.world.spawn.yaw + Math.PI);
 
     addEventListener('resize', () => this.resize());
@@ -85,7 +88,9 @@ export class Game {
   begin() {
     this.waiting = false;
     this.uiRoot.hidden = false;
-    this.cam.reset(this.player.position, this.player.yaw + Math.PI);
+    // Da primeira vez vê-se a casa e a caixa; depois, a câmara fica atrás.
+    const arriving = !this.save.lastSeen;
+    this.cam.reset(this.player.position, this.player.yaw + (arriving ? 0.45 : Math.PI));
     this.canvas.focus();
     this.hud.welcome();
   }
@@ -123,7 +128,7 @@ export class Game {
   /** A ilha ganha cor à medida que os pedaços do fio voltam. */
   warmWorld() {
     const wool = this.quests.wool();
-    this.world.setWarmth?.(wool.filter((w) => w.found).length / wool.length);
+    this.world.setWarmth(0.35 + 0.65 * (wool.filter((w) => w.found).length / wool.length));
   }
 
   visitPlaces() {

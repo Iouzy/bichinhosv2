@@ -43,6 +43,9 @@ p { margin: 0; }
 .las { display: flex; align-items: center; gap: 4px; }
 .las i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #ffffffb0; background: repeating-linear-gradient(35deg, #0000 0 2px, #ffffff59 2px 3.5px); }
 
+.vestir :is(.topo, .menu, .acoes) { visibility: hidden; }
+.vontade { font-size: 14px; line-height: 1.3; }
+
 .menu { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: grid; gap: 8px; }
 #ui .redondo { width: 48px; height: 48px; border-radius: 50%; background: var(--tinta); font-size: 21px; display: grid; place-items: center; transition: transform 0.15s; }
 #ui .redondo:hover { transform: scale(1.08); }

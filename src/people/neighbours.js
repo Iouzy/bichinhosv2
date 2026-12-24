@@ -5,7 +5,7 @@ import { ITEMS } from '../items/items.js';
 /** Quem vive na ilha, onde está e o que diz. */
 export const NEIGHBOURS = [
   {
-    id: 'benedita', name: 'Benedita', role: 'padeira', place: 'vizinho1',
+    id: 'benedita', room: 'vizinho1', name: 'Benedita', role: 'padeira', place: 'vizinho1',
     look: {
       skin: '#84543a', hair: '#1f1715', hairStyle: 'afro', fringe: 'nenhuma', eyes: 'felizes', mouth: 'riso', build: 0.8, hips: 0.8, bust: 0.7, height: 0.4, lipstick: true, lips: '#c8323c',
       dress: { id: 'rodado', color: '#e4572e', color2: '#fff4e2', pattern: 'bolinhas' }, shoes: { id: 'sapatos', color: '#6b3f2a' }, neck: { id: 'lenco', color: '#ffb627' }, ears: { id: 'argolas', color: '#ffc94d' },
@@ -18,7 +18,7 @@ export const NEIGHBOURS = [
     ],
   },
   {
-    id: 'xavier', name: 'Xavier', role: 'inventor', place: 'vizinho2',
+    id: 'xavier', room: 'vizinho2', name: 'Xavier', role: 'inventor', place: 'vizinho2',
     look: {
       skin: '#f3c6a2', hair: '#cfcac4', hairStyle: 'espetado', fringe: 'nenhuma', eyes: 'grandes', eyeColor: '#3f7d58', brows: 'grossas', mouth: 'maroto', beard: 'bigode', build: 0.15, shoulders: 0.5, hips: 0.1, bust: 0, height: 0.95,
       top: { id: 'camisa', color: '#fff4e2' }, bottom: { id: 'calcas', color: '#8a5a3a', color2: '#ffb627', pattern: 'xadrez' }, coat: { id: 'colete', color: '#4b8f6b' }, shoes: { id: 'botas', color: '#6b3f2a' }, glasses: { id: 'redondos', color: '#c98a2b' }, neck: { id: 'laco', color: '#d8454c' },
@@ -31,7 +31,7 @@ export const NEIGHBOURS = [
     ],
   },
   {
-    id: 'tome', name: 'Tomé', role: 'faroleiro', place: 'vizinho3',
+    id: 'tome', room: 'farol', name: 'Tomé', role: 'faroleiro', place: 'vizinho3',
     look: {
       skin: '#c98d63', hair: '#a9552b', hairStyle: 'ondas', fringe: 'nenhuma', eyes: 'sono', brows: 'grossas', mouth: 'calma', beard: 'cheia', build: 0.85, shoulders: 0.95, hips: 0.3, bust: 0, height: 0.8,
       top: { id: 'gola', color: '#fff4e2', color2: '#27476e', pattern: 'riscas' }, bottom: { id: 'calcas', color: '#24262e' }, coat: { id: 'casaco', color: '#27476e', color2: '#ffb627' }, shoes: { id: 'galochas', color: '#ffb627', color2: '#fff4e2' }, hat: { id: 'gorro', color: '#d8454c', color2: '#fff4e2' },
@@ -126,7 +126,17 @@ export function createNeighbours(game) {
       return true;
     },
     update(dt) {
+      const room = game.rooms.id;
       for (const n of list) {
+        // Quem é visitado recebe-nos dentro de casa.
+        const inside = room === n.room;
+        if (inside !== !!n.inside) {
+          n.inside = inside;
+          n.goal = null;
+          const at = inside ? game.world.rooms[room].owner : n.home;
+          n.position.set(at.x, 0, at.z);
+          if (at.yaw !== undefined) n.yaw = at.yaw;
+        }
         const d = n.position.distanceTo(game.player.position);
         if (d < 5) {
           n.person.speed = 0;
@@ -134,7 +144,7 @@ export function createNeighbours(game) {
           if (!n.greeted) n.person.play('acenar');
           n.greeted = true;
         } else {
-          n.person.speed = wander(n, dt);
+          n.person.speed = inside ? 0 : wander(n, dt);
           if (d > 14) n.greeted = false;
         }
         n.position.y = game.world.heightAt(n.position.x, n.position.z);

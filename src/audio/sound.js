@@ -72,6 +72,8 @@ export function createSound(game) {
     'animal:brincou': () => chime([7, 12, 9, 14], 0.07),
     'animal:adotado': () => chime([0, 4, 7, 12, 16], 0.1),
     'decor:pos': () => [0, 0.12].forEach((at) => tone(150, { at, length: 0.09, gain: 0.2, type: 'triangle', to: 80 })),
+    'receita:feita': () => chime([4, 7, 11, 16], 0.08),
+    'casa:entrou': () => tone(130, { length: 0.16, gain: 0.18, type: 'triangle', to: 70 }),
     'missao:passo': () => chime([7, 12]),
     'missao:capitulo': () => chime([0, 4, 7, 12, 7, 12, 16], 0.11),
     'horta:semeou': () => tone(160, { length: 0.12, to: 90 }),

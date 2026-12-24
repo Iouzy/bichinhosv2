@@ -21,7 +21,7 @@ export function findActions(game) {
   // Os teus bichos andam sempre atrás de ti: o que o sítio oferece vem antes deles.
   if (animal && !animal.adopted) out.push(...care);
 
-  const neighbour = game.neighbours.nearest(pos, 2.4);
+  const neighbour = game.neighbours.nearest(pos, 2);
   if (neighbour) out.push({ id: 'conversar', label: `Falar com ${neighbour.name}`, icon: '💬', run: () => game.hud.openPanel('conversa', neighbour) });
 
   let best = null;
@@ -40,10 +40,9 @@ export function findActions(game) {
     } });
   }
 
-  out.push(...game.garden.actions(pos));
+  out.push(...game.rooms.actions(pos), ...game.garden.actions(pos));
   if (near(pos, places.banca, places.banca.r + 1)) out.push({ id: 'loja', label: 'Ver a banca', icon: '🧺', run: () => game.hud.openPanel('banca') });
   if (near(pos, places.cais, places.cais.r + 1) || near(pos, places.lago, places.lago.r + 2.5)) out.push(...game.fishing.actions());
-  if (near(pos, places.cama, places.cama.r)) out.push({ id: 'dormir', label: 'Dormir até de manhã', icon: '🌙', run: () => game.hud.sleep() });
   out.push(...game.decor.actions(pos));
   if (animal?.adopted) out.push(...care);
   return out;

@@ -41,7 +41,7 @@ export function createYarnTrail(game) {
     group,
     update(dt) {
       time += dt;
-      const goal = game.quests.now()?.target;
+      const goal = game.rooms.id ? null : game.quests.now()?.target;
       const p = game.player.position;
       const dist = goal ? Math.hypot(goal.x - p.x, goal.z - p.z) : 0;
       group.visible = dist > (goal?.r ?? 0) + 1.5;
