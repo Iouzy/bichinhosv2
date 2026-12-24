@@ -112,8 +112,8 @@ export class Animal {
   /** 0 é cria, 1 é adulto: as crias são pequenas e cabeçudas. */
   setGrowth(growth) {
     this.growth = clamp(growth, 0, 1);
-    this.group.scale.setScalar(WORLD_SIZE * THREE.MathUtils.lerp(0.72, 1, this.growth));
-    this.headScale = THREE.MathUtils.lerp(1.16, 1, this.growth);
+    this.group.scale.setScalar(WORLD_SIZE * THREE.MathUtils.lerp(0.68, 1, this.growth));
+    this.headScale = THREE.MathUtils.lerp(1.26, 1, this.growth);
   }
 
   setSpeed(speed) { this.targetSpeed = max(0, speed); }
@@ -133,6 +133,8 @@ export class Animal {
 
   start(name) {
     Object.assign(this.from, this.pose);
+    // Uma volta inteira acaba onde começou: a passagem seguinte não a desenrola.
+    for (const c of ['yaw', 'roll']) this.from[c] = Math.atan2(sin(this.from[c]), cos(this.from[c]));
     this.fade = 0;
     this.fadeTime = name === 'assustar' || name === 'saltar' ? 0.08 : name === 'dormir' ? 0.8 : 0.35;
     this.action = name;

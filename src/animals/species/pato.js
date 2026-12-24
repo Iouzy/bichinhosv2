@@ -76,5 +76,7 @@ export default {
     amarelo: { name: 'Amarelinho', base: '#ffd84d', belly: '#fff0a8', wing: '#f7b92e', wingTip: '#ee9f22', beak: '#ff8a2b', blush: '#ff9a5c', eyes: ['#4a2f28', '#241614'], line: '#6b3a1c' },
     lagoa: { name: 'Lagoa', base: '#cbb79c', belly: '#ece2d0', head: '#2f9a72', collar: '#ffffff', back: '#8b6b52', wing: '#a88a6d', wingTip: '#3f7fd0', beak: '#ffb52e', blush: '#6fcf9c', eyes: ['#3b2a26', '#1d1413'], line: '#3a2c22' },
     branco: { name: 'Branquinho', base: '#fffaf0', belly: '#ffffff', wing: '#f2e8d8', wingTip: '#e6d8c2', beak: '#ffa03a', blush: '#ffb3a1', eyes: ['#3e6fb5', '#1f3d70'], line: '#7a5236' },
+    pessego: { name: 'Pêssego', base: '#ffc3a0', belly: '#ffe9da', wing: '#fba582', wingTip: '#ee8566', beak: '#f7a02f', blush: '#ff8f7a', eyes: ['#5b3430', '#2c1917'], line: '#74402f' },
+    ceu: { name: 'Céu', base: '#a9d6ec', belly: '#e9f7fc', wing: '#83bfdf', wingTip: '#4f93c4', beak: '#ffb13b', blush: '#f7a6b0', eyes: ['#2f4a6d', '#172739'], line: '#355069' },
   },
 };

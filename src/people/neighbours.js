@@ -151,7 +151,7 @@ export function createNeighbours(game) {
         const o = n.person.object;
         const turn = Math.atan2(Math.sin(n.yaw - o.rotation.y), Math.cos(n.yaw - o.rotation.y));
         o.rotation.y += turn * (1 - Math.exp(-dt * 6));
-        o.visible = d < 120;
+        o.visible = d < (game.quality === 'alta' ? 120 : 55);
         if (d < 60) n.person.animate(dt);
       }
     },

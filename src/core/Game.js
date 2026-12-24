@@ -17,9 +17,11 @@ import { createYarnTrail } from '../quests/YarnTrail.js';
 import { createRooms } from './rooms.js';
 import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
+import { setDetail } from '../player/shapes.js';
 import { Hud } from '../ui/Hud.js';
 
 const SAVE_EVERY = 10; // segundos
+const DETAIL = { alta: 1, baixa: 0.6 }; // das pessoas
 
 export class Game {
   constructor(canvas, uiRoot, { save, cloud = null }) {
@@ -46,6 +48,7 @@ export class Game {
   }
 
   start() {
+    setDetail(DETAIL[this.quality] ?? 1);
     this.world = createWorld(this);
     this.decor = createDecor(this);
     this.player = new Player(this);
@@ -165,6 +168,7 @@ export class Game {
   setQuality(quality) {
     this.quality = quality;
     this.save.quality = quality;
+    setDetail(DETAIL[quality] ?? 1);
     this.resize();
     this.events.emit('qualidade', { quality });
   }

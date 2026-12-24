@@ -273,6 +273,69 @@ export const ACTIONS = {
     },
   },
 
+  patinha: {
+    duration: 2.6,
+    pose(P, t, A) {
+      const k = bell(0.1, 0.5, 2.1, 2.6, t), shake = sin(t * 9) * bell(0.6, 0.8, 1.6, 1.9, t);
+      rest(P, A, 1);
+      P.headPitch -= 0.2 * k; P.headRoll += 0.14 * k; P.smile += 0.5 * k;
+      if (A.biped) { P.wing += 1.3 * k; P.wingFlap += 0.2 * k * abs(shake); P.roll += 0.12 * k; return; }
+      P.FLy += k * (1.35 + 0.25 * shake); P.FLz += 0.85 * k; P.FLp -= 0.7 * k; P.roll -= 0.06 * k;
+    },
+  },
+
+  /** Salto com uma volta inteira no ar. */
+  pirueta: {
+    duration: 1.2,
+    pose(P, t) {
+      const crouch = bell(0, 0.18, 0.22, 0.34, t), air = sin(PI * min(1, max(0, (t - 0.26) / 0.68))), land = bell(0.9, 0.97, 1.02, 1.2, t);
+      P.look = 0;
+      P.y += -0.36 * crouch + 2.1 * air - 0.3 * land; P.free = smooth(0.04, 0.2, air);
+      P.yaw += TAU * smooth(0.3, 0.9, t);
+      P.squash += 0.1 * air - 0.15 * (crouch + land);
+      P.FLz += 0.2 * air; P.FRz += 0.2 * air; P.FLy += 0.25 * air; P.FRy += 0.25 * air; P.BLz -= 0.15 * air; P.BRz -= 0.15 * air;
+      P.wing += 1.5 * air; P.wingFlap += 0.6 * air; P.tailLift += 0.4 * air; P.eyesHappy += air; P.open += 0.5 * air; P.earOut += 0.3 * air;
+    },
+  },
+
+  venia: {
+    duration: 2.4,
+    pose(P, t, A) {
+      const k = bell(0.05, 0.6, 1.6, 2.3, t);
+      P.look = 1 - k; P.eyesShut += 0.95 * k; P.smile += 0.5 * k;
+      if (A.biped) { P.pitch += 0.55 * k; P.neckPitch += 0.35 * k; P.headPitch += 0.2 * k; P.wing += 1.2 * k; return; }
+      P.pitch += 0.38 * k; P.y -= 0.2 * k; P.neckPitch += 0.08 * k; P.headPitch -= 0.08 * k;
+      P.FLz += 0.75 * k; P.FRz += 0.1 * k; P.FRy += 0.12 * k; P.tailLift += 0.5 * k; P.earBack += 0.2 * k;
+    },
+  },
+
+  /** Deita-se de lado muito quieto, mas abre um olho para ver se estás a olhar. */
+  fingir: {
+    duration: 3.6,
+    pose(P, t, A) {
+      const k = bell(0.05, 0.7, 3, 3.6, t), peek = bell(1.9, 2, 2.3, 2.4, t);
+      P.look = 1 - k; P.free = smooth(0.1, 0.5, k);
+      P.roll += 1.42 * k; P.y -= ((A.bodyY - A.bellyR * 1.02) / A.L) * k;
+      P.headRoll -= 0.3 * k; P.neckPitch += 0.1 * k; P.headYaw -= 0.15 * k;
+      P.eyesShut += k * (1 - 0.8 * peek); P.lick += 0.7 * k * (1 - peek); P.smile += 0.5 * k;
+      P.FLz += 0.3 * k; P.FRz += 0.3 * k; P.BLz -= 0.2 * k; P.BRz -= 0.2 * k; P.tailLift -= 0.2 * k; P.tailSway += 0.6 * peek;
+    },
+  },
+
+  /** De pé nas patas de trás, a dar às da frente ao compasso. */
+  dancar: {
+    duration: 4,
+    pose(P, t, A) {
+      const k = bell(0, 0.45, 3.5, 4, t), beat = sin(t * TAU * 1.1), hop = abs(sin(t * TAU * 1.1));
+      P.look = 1 - 0.5 * k; P.eyesHappy += k; P.smile += 0.6 * k; P.open += 0.35 * k * hop;
+      P.headRoll += 0.2 * k * beat; P.tailLift += 0.3 * k; P.tailYaw += 0.4 * k * beat;
+      if (A.biped) { P.roll += 0.22 * k * beat; P.y += 0.3 * k * hop; P.wing += k * (0.7 + 0.6 * hop); P.yaw += 0.25 * k * beat; return; }
+      P.pitch -= 0.95 * k; P.y += k * (0.3 + 0.12 * hop); P.roll += 0.1 * k * beat; P.neckPitch += 0.4 * k; P.headPitch += 0.35 * k;
+      P.BLz += 0.2 * k; P.BRz += 0.2 * k; P.FLz += 0.45 * k; P.FRz += 0.45 * k;
+      P.FLy += k * (1.75 + 0.4 * beat); P.FRy += k * (1.75 - 0.4 * beat); P.FLp -= 0.6 * k; P.FRp -= 0.6 * k;
+    },
+  },
+
   /** De pé, a afiar as unhas num poste. */
   arranhar: {
     duration: 3.2,

@@ -6,6 +6,8 @@ import { WARDROBE, wool } from '../src/animals/wardrobe.js';
 import { Critter } from '../src/animals/life/Critter.js';
 import { Body } from '../src/animals/sdf.js';
 import { expandBones } from '../src/animals/rig.js';
+import * as school from '../src/animals/life/tricks.js';
+import { ACTIONS } from '../src/animals/poses.js';
 import { ITEMS } from '../src/items/items.js';
 
 test('estar fora nunca é castigo', () => {
@@ -88,4 +90,33 @@ test('o ouriço fecha-se quando alguém chega e abre-se com sossego', () => {
   for (let i = 0; i < 12; i++) hedgehog.hide(3, 0);
   assert.equal(hedgehog.curled, false);
   assert.deepEqual(gained, [5]);
+});
+
+test('cada truque tem pose e cada espécie um talento', () => {
+  for (const t of school.TRICKS) assert.ok(ACTIONS[t.pose], t.id);
+  for (const id of Object.keys(SPECIES)) assert.ok(school.findTrick(school.TALENT[id]), id);
+});
+
+test('os truques aprendem-se com treino, e o talento poupa lições', () => {
+  const lessons = (species, id) => {
+    const a = life.newAnimal(species, 'x', 'y');
+    let n = 1;
+    while (!school.practise(a, id, () => 1).learned) n++;
+    assert.ok(school.knows(a, id));
+    assert.deepEqual(school.practise(a, id, () => 1), { ok: true, learned: false }, 'depois de aprender nunca falha');
+    return n;
+  };
+  assert.equal(lessons('gatinho', 'senta'), 4);
+  assert.equal(lessons('gatinho', 'pirueta'), 2);
+});
+
+test('a lição seguinte respeita a ligação e o que já vai a meio', () => {
+  const a = life.newAnimal('coelho', 'x', 'y');
+  assert.equal(school.nextLesson(a).id, 'senta');
+  a.bond = 20;
+  a.tricks = { senta: 100, deita: 25 };
+  assert.equal(school.nextLesson(a).id, 'deita');
+  a.bond = 0; a.tricks = { senta: 100 };
+  assert.equal(school.nextLesson(a), null);
+  assert.equal(life.normalise({ list: [{ id: 'g', species: 'gatinho', adopted: true }] }, SPECIES).list[0].tricks.senta, undefined);
 });

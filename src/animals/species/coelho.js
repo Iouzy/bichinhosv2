@@ -78,5 +78,7 @@ export default {
     neve: { name: 'Neve', base: '#fbf6f1', shade: '#efe6e4', ear: '#f9b7bd', blush: '#f9a8ae', nose: '#f08c9c', eyes: ['#6f7fd1', '#3b4596'], line: '#7a5560' },
     ameixa: { name: 'Ameixa', base: '#8f86a8', shade: '#786e95', white: '#f6f1f7', ear: '#efb0bd', blush: '#dd8ba2', nose: '#cf7288', eyes: ['#5b3f6e', '#30203f'], line: '#3f3350' },
     malhado: { name: 'Malhado', base: '#fff8ef', shade: '#f7ead9', patches: '#6d4c41', patchSeed: 14, ear: '#f3ada8', blush: '#f59a94', nose: '#e27e88', eyes: ['#7a4a2c', '#3e2417'], line: '#5d3a33' },
+    caramelo: { name: 'Caramelo', base: '#e8a765', shade: '#d28a47', white: '#fff4e2', tips: '#b56a35', ear: '#f8b6a4', blush: '#f38f78', nose: '#d96f72', eyes: ['#4f8f6a', '#255240'], line: '#6b3c28' },
+    noite: { name: 'Noite estrelada', base: '#474a68', shade: '#363953', white: '#dfe3f5', ear: '#c99bb8', blush: '#b0709a', nose: '#d58fae', eyes: ['#8fd3f0', '#3a7fb8'], line: '#24243a', whisker: '#e6e8f6' },
   },
 };

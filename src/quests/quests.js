@@ -13,13 +13,14 @@ export const WISHES = [
   { id: 'peixe', text: 'Pesca 2 peixes', event: 'peixe:apanhado', n: 2 },
   { id: 'colher', text: 'Colhe na horta', event: 'horta:colheu', n: 1 },
   { id: 'pedido', text: 'Faz um pedido de um vizinho', event: 'pedido', n: 1 },
+  { id: 'truque', text: 'Faz um truque com um bicho', event: 'animal:truque', n: 1 },
   { id: 'conversa', text: 'Conversa com 2 vizinhos', event: 'conversa', n: 2 },
 ];
 export const WISH_REWARD = 6;
 
 /** Os três desejos de um dia: o mesmo dia dá sempre os mesmos. */
 export function wishesFor(day) {
-  const start = (day * 3) % WISHES.length;
+  const start = (day * 4) % WISHES.length;
   return [0, 1, 2].map((i) => WISHES[(start + i) % WISHES.length]);
 }
 

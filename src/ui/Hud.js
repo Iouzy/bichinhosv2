@@ -8,6 +8,7 @@ import { button, el } from './dom.js';
 import { drawMap } from './map.js';
 import { Wardrobe } from './Wardrobe.js';
 
+const SEASON_ICONS = { primavera: '🌸', verao: '☀️', outono: '🍂', inverno: '❄️' };
 const meter = (value, label) => el('div.fio', { role: 'meter', 'aria-label': label, 'aria-valuenow': Math.round(value), 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i', { style: `width:${value}%` }));
 
 export class Hud {
@@ -110,7 +111,8 @@ export class Hud {
 
     if ((this.slow -= dt) > 0) return;
     this.slow = 0.2;
-    this.clock.textContent = `Dia ${game.clock.day} · ${game.clock.label()}`;
+    this.clock.textContent = `${SEASON_ICONS[game.world.season.id] ?? ''} Dia ${game.clock.day} · ${game.clock.label()}`;
+    this.clock.title = game.world.season.name;
     this.coins.textContent = `🪙 ${game.save.coins}`;
     this.updateQuest();
     this.updatePet();

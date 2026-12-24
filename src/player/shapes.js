@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 
-export const ball = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, w, h);
-export const ring = (r, tube, seg = 32) => new THREE.TorusGeometry(r, tube, 10, seg).rotateX(Math.PI / 2);
+let detail = 1;
+/** Quantos lados têm as formas feitas a seguir: 1 nos gráficos bonitos, menos nos rápidos. */
+export const setDetail = (k) => (detail = k);
+const sides = (n, least = 6) => Math.max(Math.min(n, least), Math.round(n * detail));
+
+export const ball = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, sides(w, 8), sides(h));
+export const ring = (r, tube, seg = 32) => new THREE.TorusGeometry(r, tube, sides(10, 5), sides(seg, 14)).rotateX(Math.PI / 2);
 
 export function put(parent, geo, material, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geo, material);
@@ -19,14 +24,14 @@ export function lathe(points, { gap = 0, flat = 1, seg = 36, smooth = true } = {
   // De baixo para cima, para as faces ficarem viradas para fora.
   const upward = points[0][1] <= points.at(-1)[1] ? points : [...points].reverse();
   const v = upward.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y));
-  const profile = smooth && v.length > 2 ? new THREE.SplineCurve(v).getPoints(v.length * 5) : v;
+  const profile = smooth && v.length > 2 ? new THREE.SplineCurve(v).getPoints(Math.round(v.length * 5 * detail)) : v;
   for (const p of profile) p.x = Math.max(p.x, 0.0001);
-  return new THREE.LatheGeometry(profile, seg, gap / 2, Math.PI * 2 - gap).scale(1, 1, flat);
+  return new THREE.LatheGeometry(profile, sides(seg, 12), gap / 2, Math.PI * 2 - gap).scale(1, 1, flat);
 }
 
 /** Pano com pregas: como `lathe`, mas a bainha ondula. */
 export function pleats(points, { folds = 9, depth = 0.05, ...options } = {}) {
-  const geo = lathe(points, { seg: 72, ...options });
+  const geo = lathe(points, { seg: Math.max(72, folds * 6), ...options });
   const pos = geo.attributes.position;
   const ys = points.map((p) => p[1]);
   const top = Math.max(...ys);
