@@ -4,6 +4,7 @@ import { SPECIES } from './species/index.js';
 import { Critter } from './life/Critter.js';
 import { createEffects } from './life/effects.js';
 import { createBowl, createYarn } from './life/props.js';
+import { WARDROBE, findOption, wool } from './wardrobe.js';
 import * as life from './life/needs.js';
 
 const MAX_PER_SPECIES = 3;
@@ -67,6 +68,9 @@ class Herd {
     } else if (state.adopted && state.follow) this.fetch(animal, 1.2 + this.list.length * 0.4);
     else if (state.x !== null && !world.isWater(state.x, state.z)) animal.place(state.x, state.z);
     else this.dropNear(animal, home, home.r * 0.6);
+    // Quem anda à solta traz um pedacinho do fio perdido; em casa fica com um laço dessa cor.
+    state.wear ??= { pescoco: { id: state.adopted ? 'laco' : 'fio', color: wool(state.species) } };
+    for (const [slot, piece] of Object.entries(state.wear)) if (piece) body.wear(slot, piece.id, piece.color);
     this.group.add(body.group);
     this.list.push(animal);
     return animal;
@@ -135,9 +139,14 @@ class Herd {
   actions(animal) {
     if (animal.boxed || (!animal.adopted && animal.state.trust >= 100)) return [{ id: 'adotar', label: animal.boxed ? 'Adotar o gatinho' : 'Convidar para viver contigo', icon: '🐾' }];
     if (['comer', 'novelo', 'fugir'].includes(animal.task?.kind)) return [];
+    if (animal.curled) return [{ id: 'esperar', label: 'Esperar quietinho', icon: '🤫' }];
     const food = this.foodFor(animal);
     const eat = { id: 'comer', label: food ? 'Dar de comer' : 'Tem fome?', icon: FOOD_ICONS[food ?? animal.body.species.food] };
-    if (!animal.adopted) return animal.state.trust >= 45 ? [{ id: 'festas', label: 'Fazer festas', icon: '💛' }, eat] : [eat];
+    if (!animal.adopted) {
+      const wild = animal.species === 'cachorro' ? [{ id: 'brincar', label: 'Atirar um novelo', icon: '🧶' }, eat] : [eat];
+      if (animal.state.trust >= 45) wild.unshift({ id: 'festas', label: 'Fazer festas', icon: '💛' });
+      return wild;
+    }
     const out = [{ id: 'festas', label: 'Fazer festas', icon: '💛' }, eat, { id: 'brincar', label: 'Brincar', icon: '🧶' }];
     if (animal.state.needs.fome < 45 && food) out.unshift(...out.splice(1, 1));
     out.push(animal.state.follow ? { id: 'ficar', label: 'Fica em casa', icon: '🏡' } : { id: 'seguir', label: 'Vem comigo', icon: '👣' });
@@ -159,6 +168,7 @@ class Herd {
           animal.position.x = player.position.x + out.x * 0.75;
           animal.position.z = player.position.z + out.z * 0.75;
         }
+        this.wear(animal, 'pescoco', 'laco', wool(state.species));
         animal.begin('festas');
         body.setMood('apaixonado');
         body.play('saltar');
@@ -184,10 +194,15 @@ class Herd {
         yarn.throw(from, dir, 2.6);
         animal.begin('novelo', { yarn, count: 0 });
         body.setMood('feliz');
-        life.fill(state, 'diversao', this.game.bag.count('novelo') ? 45 : 32);
+        if (state.adopted) life.fill(state, 'diversao', this.game.bag.count('novelo') ? 45 : 32);
+        else this.addTrust(animal, animal.lastPlay && performance.now() - animal.lastPlay < 20000 ? 4 : 26);
+        animal.lastPlay = performance.now();
         events.emit('animal:brincou', { animal });
         break;
       }
+      case 'esperar':
+        this.game.notify('Chiu… se ficares parado, o ouriço espreita.');
+        break;
       case 'ficar':
         state.follow = false;
         animal.stop();
@@ -231,6 +246,12 @@ class Herd {
     body.setMood('feliz');
   }
 
+  /** Vens acompanhado? */
+  company() {
+    const p = this.game.player.position;
+    return this.list.some((a) => a.adopted && Math.hypot(a.position.x - p.x, a.position.z - p.z) < 5);
+  }
+
   addTrust(animal, amount) {
     const before = animal.state.trust;
     if (life.trust(animal.state, amount) <= 0) return;
@@ -249,8 +270,26 @@ class Herd {
       stage: STAGES[life.stage(state)],
       bond: Math.round(state.bond),
       trust: Math.round(state.trust),
+      wish: state.adopted ? null : life.WISHES[state.species] ?? null,
       needs: Object.entries(life.NEEDS).map(([id, n]) => ({ id, label: n.label, icon: n.icon, value: Math.round(state.needs[id]) })),
     };
+  }
+
+  /** Tudo o que há para vestir: [{ slot, name, options: [{ id, name, icon, tintable, color }] }]. */
+  wardrobe() { return WARDROBE; }
+
+  /** O que o bicho traz vestido: { cabeca, pescoco, corpo }, cada um com o id ou null. */
+  wearing(animal) { return Object.fromEntries(WARDROBE.map(({ slot }) => [slot, animal.state.wear?.[slot]?.id ?? null])); }
+
+  /** Cor escolhida para a peça vestida nesse sítio, ou null se for a de origem. */
+  wornColor(animal, slot) { return animal.state.wear?.[slot]?.color ?? null; }
+
+  wear(animal, slot, id = null, color = null) {
+    if (id && !findOption(slot, id)) return false;
+    (animal.state.wear ??= {})[slot] = id ? { id, color } : null;
+    animal.body.wear(slot, id, color);
+    this.game.events.emit('animal:vestiu', { animal, slot, id });
+    return true;
   }
 
   rename(animal, name) { animal.state.name = String(name).trim().slice(0, 16) || animal.state.name; }

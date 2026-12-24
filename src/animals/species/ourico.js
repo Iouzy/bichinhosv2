@@ -58,6 +58,7 @@ export default {
     { bone: 'earL', tag: 'orelha', cut: true, c: [0.057, 0.182, 0.094], r: [0.013, 0.014, 0.009], k: 0.005, mirror: true },
     ...legShapes(legs, { top: 0.02, wrist: 0.0135, paw: [0.0175, 0.012, 0.022], thigh: [0.024, 0.03, 0.03], k: 0.02 }),
   ],
+  fit: { cloth: 0.024, hat: 0.82, sleeve: 0.45 },
   spines: {
     where: (p, n) => back(p.x, p.y, p.z) > 0.6 && p.y > 0.066 && n.y > -0.35 && p.distanceTo({ x: Math.sign(p.x) * 0.054, y: 0.18, z: 0.082 }) > 0.026,
     gap: 0.0125,

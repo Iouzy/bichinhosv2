@@ -98,10 +98,16 @@ export class Critter {
     }
 
     if (!this.asleep && this.task?.kind !== 'fugir') body.lookAt(d < (state.adopted ? 5 : 7) ? this.herd.face : null);
-    if (!this.task) body.setMood(state.adopted ? life.mood(state) : state.trust > 60 ? 'feliz' : d < 7 ? 'curioso' : 'contente');
+    if (!this.task) body.setMood(state.adopted ? life.mood(state) : this.wildMood(d));
     this.move(dt);
     this.feelings(dt, d);
     state.x = this.position.x; state.z = this.position.z;
+  }
+
+  wildMood(d) {
+    if (this.state.trust > 60) return 'feliz';
+    if (this.species === 'cachorro' || (this.species === 'pato' && !this.herd.company())) return 'triste';
+    return d < 7 ? 'curioso' : 'contente';
   }
 
   stayInBox(dt, d, player) {
@@ -142,14 +148,19 @@ export class Critter {
 
   decideWild(d, player, playerSpeed) {
     const { state, body } = this;
-    // Correr assusta quem ainda não te conhece.
-    if (d < 4.2 && playerSpeed > 4.8 && state.trust < 70) return this.herd.scare(this);
+    // Correr assusta quem ainda não te conhece, e o coelho mais do que todos.
+    const shy = this.species === 'coelho' ? 6.5 : 3.6;
+    if (this.species === 'ourico' ? this.hide(d, playerSpeed) : d < shy && playerSpeed > 4.8 && state.trust < 70) {
+      return this.species === 'ourico' ? undefined : this.herd.scare(this);
+    }
     if (d < 7 && !this.noted) {
       this.noted = true;
       this.herd.emote(this, 'espanto');
     } else if (d > 14) this.noted = false;
     if (d < 5 && playerSpeed < 3.6) {
-      life.trust(state, GRID_STEP * 1.6, life.PRESENCE_TRUST);
+      // O pato ganha coragem quando vens acompanhado.
+      const company = this.species === 'pato' ? (this.herd.company() ? 2.4 : 0.5) : 1;
+      life.trust(state, GRID_STEP * 1.6 * company, life.PRESENCE_TRUST);
       if (state.trust > 45 && d > 2 && !this.goal) {
         // Já com alguma confiança, vem espreitar mais de perto.
         const k = 1.6 / d;
@@ -162,6 +173,28 @@ export class Critter {
     }
     if (this.goal || this.wait > 0 || body.action !== body.resting) return;
     this.idle(this.home, this.home.r * 0.7);
+  }
+
+  /** O ouriço fecha-se numa bola até estares quieto um bocadinho. Devolve se está fechado. */
+  hide(d, playerSpeed) {
+    if (this.state.trust >= 70) return false;
+    if (d < 5 && playerSpeed > 1 && !this.curled) {
+      this.curled = true;
+      this.stop();
+      this.body.play('enrolar');
+      this.herd.emote(this, 'espanto');
+    }
+    if (!this.curled) return false;
+    this.calm = playerSpeed < 0.4 ? (this.calm ?? 0) + GRID_STEP : 0;
+    if (this.calm > 2.6 || d > 8) {
+      this.curled = false;
+      this.calm = 0;
+      this.wait = 2;
+      this.body.play('parado');
+      this.body.play('cheirar');
+      if (d < 5) this.herd.addTrust(this, 5);
+    }
+    return this.curled;
   }
 
   idle(center, radius) {

@@ -33,6 +33,7 @@ function show(items, { cols = items.length, gap = 0.62, elevation = items.length
     animal.group.scale.divideScalar(WORLD_SIZE);
     animal.group.position.set(((i % cols) - (cols - 1) / 2) * gap, 0, (Math.floor(i / cols) - (rows - 1) / 2) * gap * 1.4);
     animal.group.rotation.y = item.yaw ?? 0.5;
+    for (const [slot, [id, color]] of Object.entries(item.wear ?? {})) animal.wear(slot, id, color);
     if (item.mood) animal.setMood(item.mood);
     if (item.speed) animal.setSpeed(item.speed);
     if (item.action) animal.play(item.action);

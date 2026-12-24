@@ -68,6 +68,14 @@ export function stage({ growth }) {
   return growth < 0.4 ? 'cria' : growth < 1 ? 'jovem' : 'adulto';
 }
 
+/** Medo ou desejo de cada espécie enquanto ganha confiança. */
+export const WISHES = {
+  coelho: 'Assusta-se com quem corre. Vai devagar.',
+  pato: 'Tem saudades de companhia. Traz os teus bichos.',
+  ourico: 'É envergonhado. Fica quietinho até ele espreitar.',
+  cachorro: 'Perdeu a vontade de brincar. Atira-lhe um novelo.',
+};
+
 /** Soma confiança até um limite (estar perto não chega; é preciso comida e mimo). */
 export function trust(state, amount, cap = 100) {
   const before = state.trust;
@@ -94,5 +102,5 @@ export function normalise(raw, species, random = Math.random) {
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => Number.isFinite(o?.[k])).map((k) => [k, o[k]]));
 
 export function newAnimal(species, id, look, random = Math.random) {
-  return { id, species, look, name: null, adopted: false, trust: 0, bond: 0, growth: 0.25 + random() * 0.4, follow: true, needs: newNeeds(), x: null, z: null };
+  return { id, species, look, name: null, adopted: false, wear: null, met: false, trust: 0, bond: 0, growth: 0.25 + random() * 0.4, follow: true, needs: newNeeds(), x: null, z: null };
 }

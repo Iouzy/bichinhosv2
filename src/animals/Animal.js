@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildShape, buildSkeleton, paint } from './rig.js';
 import { buildFace } from './face.js';
 import { furMaterial } from './materials.js';
+import { dress, findOption } from './wardrobe.js';
 import { ACTIONS, CHANNELS, GAITS, MOODS, clearPose } from './poses.js';
 
 const { sin, cos, min, max, abs, PI } = Math;
@@ -56,6 +57,7 @@ export class Animal {
     this.face = buildFace(this.shape, species, this.look, this.bones.head);
     species.extras?.(this);
 
+    this.outfit = {};
     this.legs = LEGS.filter((name) => this.bones[`${name}1`]).map((name) => {
       const [a, b, c] = [1, 2, 3].map((i) => this.bones[`${name}${i}`]);
       const at = [a, b, c].map((bone) => bone.userData.at);
@@ -136,6 +138,15 @@ export class Animal {
     this.action = name;
     this.time = 0;
     if (name === 'saltar') this.onEvent?.('salto');
+  }
+
+  /** Veste uma peça num sítio ('cabeca', 'pescoco', 'corpo'); id null despe. */
+  wear(slot, id = null, color = null) {
+    const now = this.outfit[slot];
+    if (now?.id === id && now?.color === color) return;
+    for (const mesh of now?.meshes ?? []) { mesh.removeFromParent(); mesh.geometry.dispose(); }
+    delete this.outfit[slot];
+    if (id && findOption(slot, id)) this.outfit[slot] = { id, color, meshes: dress(this, slot, id, color) };
   }
 
   /** Ponto do mundo por cima da cabeça, para balões e corações. */
@@ -350,6 +361,7 @@ export class Animal {
 
   dispose() {
     this.group.removeFromParent();
+    for (const slot of Object.keys(this.outfit)) this.wear(slot);
     this.group.traverse((o) => {
       if (!o.isMesh) return;
       // A forma do corpo é partilhada entre bichos; só a pele pintada é deste.
