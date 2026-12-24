@@ -124,6 +124,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       spot('taca', 'Taça', casa.x - 1.5, casa.z + 4.8, 1.2),
       spot('cama', 'Cama do gatinho', casa.x - 2.7, casa.z + 4.4, 1.2),
       spot('banca', 'Banca', PLACES.praca.x + 3.2, PLACES.praca.z + 2.1, 2, 1.24),
+      spot('quadro', 'Quadro da ilha', buildings.board.x, buildings.board.z, 2),
       from('casa', 'Casa', casa, 8),
       from('praca', 'Praça do Novelo', PLACES.praca),
       from('horta', 'Horta', PLACES.horta),

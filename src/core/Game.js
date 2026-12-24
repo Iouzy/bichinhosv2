@@ -61,6 +61,7 @@ export class Game {
     this.actions = [];
     this.sinceSave = 0;
     this.here = null;
+    this.guide = null; // sítio aonde se pediu para ir, no quadro da ilha
   }
 
   start() {

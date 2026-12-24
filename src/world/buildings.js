@@ -120,6 +120,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
   solid.side = THREE.DoubleSide;
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   const lamps = [];
+  const board = { x: PLACES.praca.x - 4.6, z: PLACES.praca.z + 3.2, yaw: 2.1 };
   const novelo = new THREE.Group();
   const strands = new THREE.Group();
   const glowing = { uGlow: { value: 0 }, uFaded: { value: 0 } };
@@ -283,6 +284,19 @@ export function createBuildings(terrain, rng, colliders, decks) {
     for (let i = 0; i < 8; i++) b.add(new THREE.CylinderGeometry(1.05, 1.05, 0.4, 12, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), i % 2 ? '#fff4e0' : '#f0944d', { x: -1.4 + i * 0.4, y: 2.45, s: [1, 0.55, 0.95] });
     for (let i = 0; i < 9; i++) b.ball(0.13, ['#e2503f', '#f4b53d', '#7db54a'][Math.floor(i / 3)], { x: -1.1 + (i % 3) * 0.24 + Math.floor(i / 3) * 0.85, y: 1.16, z: 0.12 + (i % 2) * 0.16, sides: 10 });
     blockBox(x + 4.6, z + 2.6, 1.5, 0.65, -1.9);
+
+    // Quadro da ilha: cortiça com papéis, debaixo de um telhadinho.
+    b.at(board.x, ground(board.x, board.z), board.z, board.yaw);
+    for (const side of [-1, 1]) b.cylinder(0.07, 0.09, 2.35, WOOD, { x: side * 0.98, y: 1.17, sides: 9 });
+    b.box(1.9, 1.15, 0.1, '#8a5a38', { y: 1.42 });
+    b.box(1.74, 0.99, 0.04, '#d3a066', { y: 1.42, z: 0.055 });
+    for (const side of [-1, 1]) b.box(2.5, 0.08, 0.5, '#d1495b', { y: 2.38, z: side * 0.2, rx: side * 0.6, top: '#ef7b86' });
+    [['#fff7e6', -0.58, 1.6, 0.06], ['#ffd9e2', -0.12, 1.66, -0.08], ['#d8f0ee', 0.38, 1.58, 0.05], ['#fff0b8', -0.42, 1.2, -0.05], ['#fff7e6', 0.1, 1.2, 0.07], ['#e6dcff', 0.58, 1.22, -0.06]].forEach(([paper, px, py, tilt], i) => {
+      b.box(0.34, 0.36, 0.012, paper, { x: px, y: py, z: 0.085, rz: tilt });
+      b.ball(0.03, ['#e2503f', '#3d8bd4', '#f4b53d'][i % 3], { x: px, y: py + 0.14, z: 0.1, sides: 8 });
+      for (let k = 0; k < 3; k++) b.box(0.2 - k * 0.04, 0.018, 0.012, '#8c7a6c', { x: px, y: py + 0.05 - k * 0.07, z: 0.09, rz: tilt });
+    });
+    blockBox(board.x, board.z, 1.1, 0.2, board.yaw);
   }
 
   // Horta: cerca e espantalho. Os canteiros são do jogo (src/items/garden.js).
@@ -508,5 +522,5 @@ export function createBuildings(terrain, rng, colliders, decks) {
     [PLACES.casa.x + 2.5, ground(PLACES.casa.x, PLACES.casa.z) + 6.8, PLACES.casa.z - 1.4],
     [PLACES.vizinho2.x + Math.cos(-2.6) * 4.6, ground(PLACES.vizinho2.x, PLACES.vizinho2.z) + 3.8, PLACES.vizinho2.z - Math.sin(-2.6) * 4.6],
   ];
-  return { group, update, cais, smoke, lamps };
+  return { group, update, cais, board, smoke, lamps };
 }

@@ -41,9 +41,11 @@ export function createYarnTrail(game) {
     group,
     update(dt) {
       time += dt;
-      const goal = game.rooms.id ? null : game.quests.now()?.target;
+      const goal = game.rooms.id ? null : game.guide ?? game.quests.now()?.target;
       const p = game.player.position;
       const dist = goal ? Math.hypot(goal.x - p.x, goal.z - p.z) : 0;
+      // Chegaste aonde pediste para te levarem: o fio volta à história.
+      if (goal && goal === game.guide && dist < Math.min(goal.r, 3) + 1.5) game.guide = null;
       group.visible = dist > (goal?.r ?? 0) + 1.5;
       if (!group.visible) return game.world.setTrail?.();
       const dx = (goal.x - p.x) / dist;
