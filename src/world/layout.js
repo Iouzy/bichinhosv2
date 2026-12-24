@@ -25,6 +25,8 @@ export const PLACES = {
   pedras: { x: -83, z: -8, r: 5.5 },
   arvore: { x: -66, z: -44, r: 5 },
   clareira: { x: -54, z: -30, r: 7 },
+  cinema: { x: 35, z: 45, r: 9.5 },
+  loja: { x: 21, z: 36, r: 5, yaw: 0.5 },
 };
 
 export const BIOMES = {
@@ -55,6 +57,8 @@ export const PATHS = [
   [[-18, 2], [-20, -16], [-16, -34], [-10, -52]],
   // Casa, lagoa e bosque de outono.
   [[-18, 2], [-28, 14], [-32, 25], [-46, 26], [-64, 22]],
+  // Casa, loja da mala e cinema ao ar livre.
+  [[2, 24], [12, 35], [22.5, 40.5], [29, 49], [35, 50]],
   // Desvio para a cascata.
   [[40, 4], [44, -8], [42, -20], [40, -26]],
 ];
@@ -67,6 +71,10 @@ export const BARE = [
   [PLACES.guardasol.x + 0.8, PLACES.guardasol.z, 0.4, 0.8],
   [PLACES.guardasol.x - 2.4, PLACES.guardasol.z - 1, 0.2, 0.2],
   [PLACES.termas.x, PLACES.termas.z, 1.6, 1.6],
+  [PLACES.cinema.x, PLACES.cinema.z + 1, 2.2, 1.2],
+  [PLACES.cinema.x - 4, PLACES.cinema.z + 2.6, 0.9, 2.1],
+  [PLACES.cinema.x + 4, PLACES.cinema.z + 2.6, 0.9, 2.1],
+  [PLACES.loja.x, PLACES.loja.z, 2.3, 2.1],
 ];
 
 /** Sítios onde o chão é alisado para lá caber alguma coisa: [sítio, altura]. */
@@ -81,4 +89,6 @@ export const FLAT = [
   [PLACES.termas, 3.4],
   [PLACES.pedras, 3.6],
   [PLACES.arvore, 2.6],
+  [PLACES.cinema, 2.7],
+  [PLACES.loja, 2.4],
 ];
