@@ -273,7 +273,7 @@ test('do balão desce-se em terra livre, com a recompensa uma vez por dia', () =
   const { game, pet, spots } = visit();
   const { world, player, events } = game;
   // A margem do mar fica logo ali ao lado.
-  Object.assign(world, { heightAt: () => 2, isWater: (x) => x < 50, resolve: (p) => p });
+  Object.assign(world, { heightAt: () => 2, isWater: (x) => x < 40, resolve: (p) => p });
   Object.assign(player, { velocity: { set() {} }, person: {}, seat: null });
   player.position = { x: 61, y: 2, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } };
   Object.assign(pet, { position: { set() {} }, stop() {} });
@@ -286,7 +286,7 @@ test('do balão desce-se em terra livre, com a recompensa uma vez por dia', () =
   events.on('balao', () => trips++);
   const fly = (s) => { for (let t = 0; t < s; t += 0.05) spots.update(0.05); };
   for (let n = 0; n < 2; n++) {
-    player.position.set(world.balloon.position.x + 1.7, 2, 60);
+    player.position.set(world.balloon.position.x + 1.7, 2, world.balloon.position.z);
     spots.actions(player.position).find((a) => a.id === 'balao').run();
     assert.equal(spots.flying, true);
     fly(12);
