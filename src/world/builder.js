@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const ZONE = 40;
+const TINY = 0.4; // peças mais pequenas do que isto não fazem sombra que se note
 const scratch = new THREE.Color();
 
 /** Pinta os vértices com uma cor, ou com um degradé de baixo para cima. */
@@ -89,13 +90,14 @@ export class Builder {
       for (const part of this.parts[name]) {
         part.computeBoundingBox();
         part.boundingBox.getCenter(center);
-        const id = `${Math.round(center.x / ZONE)},${Math.round(center.z / ZONE)}`;
+        const tiny = name === 'solid' && part.boundingBox.max.distanceTo(center) < TINY;
+        const id = `${Math.round(center.x / ZONE)},${Math.round(center.z / ZONE)}${tiny ? ',m' : ''}`;
         if (!zones.has(id)) zones.set(id, []);
         zones.get(id).push(part);
       }
-      for (const parts of zones.values()) {
+      for (const [id, parts] of zones) {
         const mesh = new THREE.Mesh(merge(parts), material);
-        mesh.castShadow = name === 'solid';
+        mesh.castShadow = name === 'solid' && !id.endsWith('m');
         mesh.receiveShadow = name === 'solid';
         group.add(mesh);
       }

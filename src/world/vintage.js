@@ -317,7 +317,9 @@ export function createVintage(terrain, colliders, lamps) {
     lamps.push([x + Math.sin(yaw) * 2.6, ground(x, lz) + 3.2, lz + Math.cos(yaw) * 2.6]);
   }
 
-  group.add(b.build(solid, glow));
+  const scenery = b.build(solid, glow);
+  const casters = scenery.children.filter((mesh) => mesh.castShadow);
+  group.add(scenery);
   const film = new THREE.Mesh(new THREE.PlaneGeometry(w, h), filmMaterial());
   film.position.set(cinema.x, floor + y, cinema.z + z);
   group.add(film);
@@ -348,7 +350,9 @@ export function createVintage(terrain, colliders, lamps) {
   const state = { seats, playing: false };
   let reach = 90;
   function update(time, night, daylight, position) {
-    group.visible = Math.hypot(position.x - cinema.x, position.z - cinema.z) < reach;
+    const away = Math.hypot(position.x - cinema.x, position.z - cinema.z);
+    group.visible = away < reach;
+    for (const mesh of casters) mesh.castShadow = away < 34;
     const power = THREE.MathUtils.smoothstep(night, 0.35, 0.75);
     state.playing = power > 0.5;
     if (!group.visible) return;

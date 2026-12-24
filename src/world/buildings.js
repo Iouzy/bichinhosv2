@@ -253,7 +253,11 @@ export function createBuildings(terrain, rng, colliders, decks) {
     novelo.position.set(x, y + 0.4, z);
     const n = new Builder();
     yarnBall(n, 0, 1.4, 0, 1.45, ['#e8506a', '#f5788a', '#d93f5d', '#ff97a2'], 58);
-    novelo.add(n.build(wool));
+    // Os fios não fazem sombra: basta uma bola lisa lá dentro.
+    const threads = n.build(wool);
+    for (const mesh of threads.children) mesh.castShadow = false;
+    const core = new Builder().ball(1.42, '#d93f5d', { y: 1.4, sides: 20 }).build(wool);
+    novelo.add(threads, core);
     // Voltas de fio caídas à volta, que só se veem enquanto ele está desfeito.
     const loose = new Builder();
     for (let i = 0; i < 11; i++) {

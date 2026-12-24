@@ -25,6 +25,7 @@ export const PLACES = {
   pedras: { x: -83, z: -8, r: 5.5 },
   arvore: { x: -66, z: -44, r: 5 },
   clareira: { x: -54, z: -30, r: 7 },
+  gruta: { x: 37.1, z: -36.1, r: 3, yaw: -0.62 },
   cinema: { x: 35, z: 45, r: 9.5 },
   loja: { x: 21, z: 36, r: 5, yaw: 0.5 },
 };
