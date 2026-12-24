@@ -134,12 +134,13 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('gruta', 'Gruta dos Cristais', PLACES.gruta, 2.5, PLACES.gruta.yaw),
       from('cascata', 'Cascata', PLACES.cascata, 9),
       from('moinho', 'Moinho da Alfazema', PLACES.moinho, 9),
-      from('baloico', 'Baloiço das Cerejeiras', PLACES.baloico, 4),
+      { ...from('baloico', 'Baloiço das Cerejeiras', PLACES.baloico, 4), seats: [{ x: PLACES.baloico.x, z: PLACES.baloico.z, yaw: 0, y: 0.58 }] },
       { ...from('cinema', 'Cinema ao Luar', PLACES.cinema, 8), seats: vintage.state.seats },
       from('loja', 'Baú da Lua', PLACES.loja, 5, PLACES.loja.yaw),
       from('aboboras', 'Canteiro das Abóboras', PLACES.aboboras, 4),
       from('barco', 'Barco Encalhado', PLACES.barco, 4),
-      from('termas', 'Termas', PLACES.termas, 4),
+      // Dentro de água, encostado às pedras.
+      { ...from('termas', 'Termas', PLACES.termas, 4), seats: [0.6, 2.2, 3.8, 5.4].map((a) => ({ x: PLACES.termas.x + Math.sin(a) * 1.45, z: PLACES.termas.z + Math.cos(a) * 1.45, yaw: a + Math.PI, y: 0.06 })) },
       from('pedras', 'Pedras das Orelhas', PLACES.pedras, 5),
       from('arvore', 'Casa na Árvore', PLACES.arvore, 4),
       spot('cerejeiras', 'Cerejal', 57, 14, 16),
@@ -293,6 +294,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     findSecret: secrets.find,
     /** `playing` diz se o filme está a passar: só de noite. */
     cinema: vintage.state,
+    /** O baloiço: `rotation.x` é o ângulo das cordas. */
+    swing: details.swing,
     /** Roseiras, uma por espécie: `bushes` e `grow(species, 0..5, now)`. */
     roses,
     /** Lanternas de papel: `launch(pos)` solta uma e `setCount(n)` diz quantas já são estrelas. */

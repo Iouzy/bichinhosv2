@@ -8,6 +8,7 @@ import { leafTexture, plantMaterial, solidMaterial } from './materials.js';
 const WOOD = '#8a5f42';
 const WOOD_LIGHT = '#c39a6c';
 const ROPE = '#d9c39a';
+export const SWING = 2.3; // comprimento das cordas do baloiço
 
 /** Os recantos escondidos da ilha: um por cada passeio que valha a pena. */
 export function createDetails(terrain, rng, colliders, smoke) {
@@ -17,6 +18,7 @@ export function createDetails(terrain, rng, colliders, smoke) {
   const ground = terrain.groundHeightAt;
   const block = (x, z, r, h) => colliders.push({ x, z, r, h });
   const at = ({ x, z }, yaw = 0) => b.at(x, ground(x, z), z, yaw);
+  const swing = new THREE.Group(); // roda à volta da trave
 
   // Cerejal: baloiço e manta de piquenique.
   {
@@ -28,8 +30,6 @@ export function createDetails(terrain, rng, colliders, smoke) {
     }
     b.cylinder(0.08, 0.08, 3.5, WOOD, { y: 2.85, rz: Math.PI / 2 });
     for (let i = 0; i < 12; i++) b.ball(0.13, ['#ff9cc2', '#fff0f6', '#ffc3d9'][i % 3], { x: -1.6 + i * 0.29, y: 2.93 + (i % 2) * 0.06, z: (i % 3) * 0.05, sides: 8 });
-    for (const side of [-1, 1]) b.cylinder(0.018, 0.018, 2.3, ROPE, { x: side * 0.45, y: 1.68, sides: 6 });
-    b.box(1.1, 0.08, 0.4, '#e8506a', { y: 0.54 });
     b.at(x + 1, ground(x + 1, z + 3.2) + 0.03, z + 3.2, 0.4);
     for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) b.box(0.4, 0.03, 0.4, (i + j) % 2 ? '#ffffff' : '#e8685f', { x: (i - 2) * 0.4, y: 0.02, z: (j - 1.5) * 0.4 });
     b.cylinder(0.28, 0.22, 0.26, WOOD_LIGHT, { x: 0.5, y: 0.17, z: -0.3 });
@@ -169,20 +169,31 @@ export function createDetails(terrain, rng, colliders, smoke) {
 
   const solid = solidMaterial();
   solid.side = THREE.DoubleSide;
+  {
+    const { x, z } = PLACES.baloico;
+    const rope = new Builder();
+    for (const side of [-1, 1]) rope.cylinder(0.018, 0.018, SWING, ROPE, { x: side * 0.45, y: -SWING / 2, sides: 6 });
+    rope.box(1.1, 0.08, 0.4, '#e8506a', { y: 0.01 - SWING });
+    swing.add(rope.build(solid));
+    swing.position.set(x, ground(x, z) + 2.83, z);
+  }
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   for (const mesh of [...b.build(solid, glow).children]) group.add(mesh);
   const spheres = group.children.map((mesh) => {
     mesh.geometry.computeBoundingSphere();
     return { mesh, center: mesh.geometry.boundingSphere.center.clone().add(mesh.position), radius: mesh.geometry.boundingSphere.radius };
   });
+  group.add(swing);
   let reach = 0; // ao longe estes pormenores não se distinguem
   return {
     group,
+    swing,
     setReach: (metres) => (reach = metres),
     update(night, position) {
       for (const { mesh, center, radius } of spheres) mesh.visible = center.distanceTo(position) - radius < reach;
+      swing.visible = swing.position.distanceTo(position) < reach;
       glow.color.setScalar(0.45 + night * 0.95);
-      pool.material.emissive.set('#2aa9a0').multiplyScalar(night * 0.25);
+      pool.material.emissive.set('#2aa9a0').multiplyScalar(0.18 + night * 0.12);
     },
   };
 }

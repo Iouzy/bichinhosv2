@@ -124,7 +124,7 @@ export class Game {
       this.decor.update();
       this.fishing.update(dt);
       this.cinema.update(dt);
-      this.spots.update();
+      this.spots.update(dt);
       this.visitPlaces();
       this.trail.update(dt);
     } else if (this.hud.wardrobe) this.player.person.animate(dt);

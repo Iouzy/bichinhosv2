@@ -1,6 +1,7 @@
 import { canMake } from '../items/recipes.js';
 import { FIRESIDE } from '../quests/fireside.js';
 import { CONSTELLATIONS, STARS } from '../world/lanterns.js';
+import { SWING } from '../world/details.js';
 import { FULL } from '../world/roses.js';
 
 /** Batidos do Café da Maré. Cada espécie tem um preferido, que só se descobre a provar. */
@@ -24,32 +25,42 @@ const LANTERN_COST = { madeira: 1, flor: 1 };
 const LANTERN_BOND = 2;
 const SKY_BOND = 6;
 const SKY_COINS = 40;
-const SIDE = 1.9;
+const BATH = { seconds: 8, bond: 2 };
+const RIDE = { seconds: 10, bond: 2, first: 0.28, most: 0.75 };
+const SEA_GIFTS = [['concha', 2], ['madeira', 3], ['peixe', 1], ['novelo', 1], ['concha', 3], ['cristal', 1], ['semente', 4]];
+const VIEW = { fogueira: 1.9, termas: 0.75, baloico: 1.2 }; // de que lado fica a câmara
 const NIGHT = { from: 19.5, to: 5 };
 
 const isNight = ({ hour }) => hour >= NIGHT.from || hour < NIGHT.to;
 /** A noite que começa num dia acaba na madrugada do seguinte, e é a mesma. */
 const nightOf = ({ hour, day }) => (hour < NIGHT.to ? day - 1 : day);
 
-/** O que se faz com os bichos na fogueira, no café, no jardim de rosas e no miradouro das lanternas. */
+/** O que se faz com os bichos na fogueira, no café, no jardim de rosas, no miradouro, nas termas, no baloiço e no barco. */
 export function createSpots(game) {
   const { save, bag, clock, animals, events, world } = game;
-  const state = (save.spots = { tales: [], night: null, snack: null, tastes: {}, roses: {}, watered: {}, lanterns: 0, lit: null, ...save.spots });
+  const state = (save.spots = { tales: [], night: null, snack: null, tastes: {}, roses: {}, watered: {}, lanterns: 0, lit: null, done: {}, ...save.spots });
   for (const [species, stage] of Object.entries(state.roses)) world.roses.grow(species, stage, true);
   world.lanterns.setCount(state.lanterns);
   let rising = null; // a lanterna que ainda vai a caminho do céu
-  const { seats } = world.places.fogueira;
-  let atFire = false;
+  const { fogueira, termas, baloico, barco, lanternas } = world.places;
+  let rest = null; // onde estás sentado: { id, t } e, no baloiço, a altura e a fase
 
   const company = () => animals.list.filter((a) => a.adopted && a.state.follow);
   const closer = (animal, n) => (animal.state.bond = Math.min(100, animal.state.bond + n));
   const comfort = (animal, need, n) => (animal.state.needs[need] = Math.min(100, animal.state.needs[need] + n));
 
-  function sit(seat) {
+  const nearest = (seats, pos, r) => {
+    const far = (s) => Math.hypot(s.x - pos.x, s.z - pos.z);
+    const seat = seats.reduce((a, b) => (far(b) < far(a) ? b : a));
+    return far(seat) < r ? seat : null;
+  };
+
+  function sit(id, seat) {
     game.player.sit({ ...seat, seat: { y: seat.y, z: 0 } });
-    game.cam.reset(game.player.position, seat.yaw + SIDE); // de lado, para se verem o lume, tu e os bichos
+    game.cam.reset(game.player.position, seat.yaw + VIEW[id]);
     for (const a of company()) animals.fetch(a, 1.3);
-    atFire = true;
+    rest = { id, seat, t: 0, high: RIDE.first, swing: 0, phase: 0, y: game.player.position.y };
+    if (id !== 'fogueira') return;
     if (!isNight(clock)) game.notify('As histórias só se contam depois de escurecer. Mas o lugar já está quentinho.');
   }
 
@@ -66,6 +77,55 @@ export function createSpots(game) {
     game.hud.openPanel('livro', { title: tale.title, pages: tale.pages, at: 0 });
     game.notify(friends.length ? 'Os teus bichos ouviram a história encostados a ti. ❤️' : 'Que bonita história! Da próxima, traz os teus bichos.');
     events.emit('fogueira', { id: tale.id, friends: friends.length });
+  }
+
+  /** Uma vez por dia, passado um bocado, o descanso faz bem a todos. */
+  function enjoy(id, { bond }, needs, text) {
+    if (state.done[id] === clock.day) return;
+    state.done[id] = clock.day;
+    const friends = company();
+    for (const a of friends) {
+      closer(a, bond);
+      for (const [need, n] of Object.entries(needs)) comfort(a, need, n);
+      animals.effects.burst('coracao', a.body.above(), 4, { spread: 0.3 });
+    }
+    game.notify(friends.length ? text : 'Que bem que soube! Com os teus bichos ainda sabe melhor.');
+    events.emit(id, { friends: friends.length });
+  }
+
+  /** As cordas e quem lá vai sentado mexem-se juntos. */
+  function ride(dt) {
+    const { player } = game;
+    rest.phase += dt * 2.05; // o ritmo de um pêndulo deste tamanho
+    rest.swing += (rest.high - rest.swing) * (1 - Math.exp(-dt * 0.9));
+    const angle = Math.sin(rest.phase) * rest.swing;
+    world.swing.rotation.x = -angle;
+    player.object.rotation.x = -angle;
+    player.position.z = rest.seat.z + Math.sin(angle) * SWING;
+    player.position.y = rest.y + (1 - Math.cos(angle)) * SWING;
+  }
+
+  function leave() {
+    if (rest.id === 'baloico') world.swing.rotation.x = game.player.object.rotation.x = 0;
+    rest = null;
+  }
+
+  /** O mar deixa sempre qualquer coisa ao pé do barco; quem tem bom faro encontra a dobrar. */
+  function comb() {
+    state.done.barco = clock.day;
+    const [kind, n] = SEA_GIFTS[clock.day % SEA_GIFTS.length];
+    const friends = company();
+    const finder = friends[clock.day % friends.length];
+    const total = finder ? n * 2 : n;
+    game.player.play('apanhar');
+    bag.add(kind, total);
+    if (finder) {
+      closer(finder, 1);
+      animals.effects.burst('estrela', finder.body.above(), 6, { spread: 0.3 });
+    }
+    game.notify(finder ? `${finder.name} farejou a areia e encontrou o dobro! 🌊` : 'O mar deixou-te uma prenda. Com um bicho a farejar encontravas mais.');
+    events.emit('item:apanhado', { kind, n: total });
+    events.emit('barco', { kind, n: total });
   }
 
   /** Cada roseira é de uma espécie: rega-se uma vez por dia e só floresce com um bicho dessa espécie em casa. */
@@ -134,7 +194,14 @@ export function createSpots(game) {
   }
 
   return {
-    update() {
+    update(dt) {
+      if (rest && !game.player.seat) leave();
+      if (rest) {
+        rest.t += dt;
+        if (rest.id === 'baloico') ride(dt);
+        if (rest.id === 'termas' && rest.t > BATH.seconds) enjoy('termas', BATH, { sono: 40, carinho: 15 }, 'Que banho quentinho! Os teus bichos ficaram como novos. ♨️');
+        if (rest.id === 'baloico' && rest.t > RIDE.seconds) enjoy('baloico', RIDE, { diversao: 30 }, 'Tão alto! Os teus bichos não tiraram os olhos de ti. 🌸');
+      }
       if (!rising || world.lanterns.flying) return;
       arrive(rising);
       rising = null;
@@ -142,18 +209,25 @@ export function createSpots(game) {
     actions(pos) {
       const bush = world.roses.bushes.find((it) => Math.hypot(it.x - pos.x, it.z - pos.z) < 1.7);
       if (bush) return rose(bush);
-      const { lanternas } = world.places;
       if (Math.hypot(lanternas.x - pos.x, lanternas.z - pos.z) < 3.4) {
         if (!isNight(clock)) return [{ id: 'lanterna', label: 'Ver as lanternas', icon: '🏮', run: () => game.notify('Lançam-se depois de escurecer, uma por noite. Cada uma fica no céu como estrela.') }];
         return state.lit === nightOf(clock) ? [] : [{ id: 'lanterna', label: 'Lançar uma lanterna', icon: '🏮', run: launch }];
       }
-      const seat = seats.find((s) => Math.hypot(s.x - pos.x, s.z - pos.z) < 1.4);
-      return seat ? [{ id: 'fogueira', label: 'Sentar à fogueira', icon: '🔥', run: () => sit(seat) }] : [];
+      if (Math.hypot(barco.x - pos.x, barco.z - pos.z) < 4) return state.done.barco === clock.day ? [] : [{ id: 'barco', label: 'Ver o que o mar trouxe', icon: '🌊', run: comb }];
+      for (const [id, place, r, label, icon] of [
+        ['fogueira', fogueira, 1.4, 'Sentar à fogueira', '🔥'],
+        ['termas', termas, 2.6, 'Entrar na água quente', '♨️'],
+        ['baloico', baloico, 1.6, 'Andar de baloiço', '🌸'],
+      ]) {
+        const seat = nearest(place.seats, pos, r);
+        if (seat) return [{ id, label, icon, run: () => sit(id, seat) }];
+      }
+      return [];
     },
-    /** O que se faz já sentado à fogueira. */
+    /** O que se faz já sentado. */
     seated() {
-      atFire &&= !!game.player.seat && seats.some((s) => Math.hypot(s.x - game.player.position.x, s.z - game.player.position.z) < 0.5);
-      if (!atFire || !isNight(clock) || state.night === nightOf(clock)) return [];
+      if (rest?.id === 'baloico' && rest.high < RIDE.most) return [{ id: 'balancar', label: 'Mais alto!', icon: '🌸', run: () => (rest.high = Math.min(RIDE.most, rest.high + 0.16)) }];
+      if (rest?.id !== 'fogueira' || !isNight(clock) || state.night === nightOf(clock)) return [];
       return [{ id: 'historia', label: 'Ouvir a história desta noite', icon: '📖', run: tell }];
     },
     /** As histórias já ouvidas, para reler no diário. */
