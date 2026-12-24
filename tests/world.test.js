@@ -164,3 +164,19 @@ test('à volta da fogueira os troncos ficam virados para o lume e fora de obstá
     assert.ok(facing > 1.5);
   }
 });
+
+test('os ovos de lã ficam em terra, longe uns dos outros e mudam de sítio', () => {
+  const { festivals } = world;
+  const seen = new Set();
+  for (let day = 1; day < 16; day++) {
+    festivals.layEggs(day);
+    for (const egg of festivals.eggs) {
+      seen.add(`${egg.x},${egg.z}`);
+      assert.equal(world.isWater(egg.x, egg.z), false, `${egg.x}, ${egg.z}`);
+      const pos = world.resolve({ x: egg.x, z: egg.z }, 0.3);
+      assert.ok(Math.hypot(pos.x - egg.x, pos.z - egg.z) < 0.5, `${egg.x}, ${egg.z}`);
+      for (const other of festivals.eggs) if (other !== egg) assert.ok(Math.hypot(egg.x - other.x, egg.z - other.z) > 4);
+    }
+  }
+  assert.equal(seen.size, 15);
+});

@@ -19,6 +19,7 @@ import { createInteriors } from './interiors.js';
 import { createVintage } from './vintage.js';
 import { createBeach } from './beach.js';
 import { createRoses } from './roses.js';
+import { createFestivals } from './festivals.js';
 import { createLanterns } from './lanterns.js';
 import { createCave } from './cave.js';
 import { createWoodlife } from './woodlife.js';
@@ -103,9 +104,12 @@ export function createWorld({ scene, camera, quality, events, clock }) {
 
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
+  // As estações trazem obstáculos: precisam do chão, e só depois se faz a grelha final.
+  const first = createPhysics(terrain, colliders, decks, interiors);
+  const festivals = createFestivals(first.heightAt, first.resolve, colliders, createRng(SEED + 12));
   const physics = createPhysics(terrain, colliders, decks, interiors);
   const woodlife = createWoodlife(terrain, flora, physics.isWater, createRng(SEED + 6));
-  island.add(woodlife.group);
+  island.add(woodlife.group, festivals.group);
   setQuality(quality);
   events?.on('qualidade', (change) => setQuality(change.quality));
   const secrets = createSecrets(physics.heightAt);
@@ -258,6 +262,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
+    festivals.update(dt, season.id, playerPos);
     details.update(dt, elapsed, light.night, anchor);
     cave.update(light.night);
     beach.update(elapsed, light.night, wet, playerPos);
@@ -299,6 +304,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     /** O baloiço: `rotation.x` é o ângulo das cordas. */
     swing: details.swing,
     stones: details.stones,
+    /** O que só há numa estação: `eggs`, `castle`, `leaves` e `igloo`. */
+    festivals,
     pumpkin: details.pumpkin,
     /** Roseiras, uma por espécie: `bushes` e `grow(species, 0..5, now)`. */
     roses,
