@@ -1,5 +1,7 @@
 // Regras da vida dos bichos, sem nada de 3D: necessidades, amizade, confiança e crescer.
 
+import { natureOf, pickNature } from './nature.js';
+
 export const NEEDS = {
   fome: { label: 'Barriga', icon: '🥣', perMinute: 1.9 },
   sono: { label: 'Energia', icon: '💤', perMinute: 1.3 },
@@ -18,10 +20,11 @@ const clamp = (v, a = 0, b = 100) => Math.min(b, Math.max(a, v));
 export const newNeeds = () => ({ fome: 65, sono: 80, carinho: 60, diversao: 65 });
 
 export function drain(state, seconds, { asleep = false } = {}) {
+  const pace = natureOf(state).drain ?? {};
   for (const [id, def] of Object.entries(NEEDS)) {
     const v = state.needs[id];
     if (id === 'sono' && asleep) state.needs.sono = clamp(v + seconds * 1.6);
-    else state.needs[id] = Math.max(Math.min(v, FLOOR), v - (def.perMinute * (asleep ? 0.4 : 1) * seconds) / 60);
+    else state.needs[id] = Math.max(Math.min(v, FLOOR), v - (def.perMinute * (pace[id] ?? 1) * (asleep ? 0.4 : 1) * seconds) / 60);
   }
 }
 
@@ -105,5 +108,5 @@ export function normalise(raw, species, random = Math.random) {
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => Number.isFinite(o?.[k])).map((k) => [k, o[k]]));
 
 export function newAnimal(species, id, look, random = Math.random) {
-  return { id, species, look, name: null, adopted: false, wear: null, met: false, trust: 0, bond: 0, growth: 0.25 + random() * 0.4, follow: true, tricks: {}, needs: newNeeds(), x: null, z: null };
+  return { id, species, look, name: null, adopted: false, wear: null, met: false, trust: 0, bond: 0, growth: 0.25 + random() * 0.4, follow: true, tricks: {}, nature: pickNature(random), needs: newNeeds(), x: null, z: null };
 }

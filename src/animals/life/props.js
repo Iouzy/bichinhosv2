@@ -31,6 +31,17 @@ export function createBowl() {
   };
 }
 
+/** Embrulhinho que os bichos trazem na boca quando encontram uma coisa para ti. */
+export function createParcel(color) {
+  const g = new THREE.Group();
+  const part = (geometry, tone) => { const m = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: tone, roughness: 0.8 })); m.castShadow = true; g.add(m); return m; };
+  part(new THREE.BoxGeometry(0.05, 0.042, 0.05), color);
+  part(new THREE.BoxGeometry(0.0525, 0.0445, 0.011), '#fff4dc');
+  part(new THREE.BoxGeometry(0.011, 0.0445, 0.0525), '#fff4dc');
+  for (const s of [1, -1]) part(new THREE.TorusGeometry(0.009, 0.0032, 8, 16).scale(1.3, 0.9, 1), '#fff4dc').position.set(s * 0.011, 0.027, 0);
+  return g;
+}
+
 /** Novelo de lã que rola e salta. */
 export function createYarn(color = '#e4572e') {
   const R = 0.13;
