@@ -7,6 +7,7 @@ import { Critter } from '../src/animals/life/Critter.js';
 import { Body } from '../src/animals/sdf.js';
 import { expandBones } from '../src/animals/rig.js';
 import { NATURES, findGift, giftWait } from '../src/animals/life/nature.js';
+import * as story from '../src/animals/life/story.js';
 import * as school from '../src/animals/life/tricks.js';
 import { ACTIONS } from '../src/animals/poses.js';
 import { ITEMS } from '../src/items/items.js';
@@ -144,4 +145,52 @@ test('brincar juntos faz grandes amigos, uma só vez', () => {
   assert.equal(life.bestFriend(a, [a, b]), 'b');
   assert.equal(life.bestFriend(b, [a, b]), 'a');
   assert.equal(life.bestFriend(a, [a]), null, 'só conta quem ainda cá está');
+});
+
+const pet = (id, more) => ({ ...life.newAnimal('gatinho', id, 'x', () => 0.3), adopted: true, bond: 30, ...more });
+
+test('cada memória guarda-se uma vez, e uma por cada grande amigo', () => {
+  const a = pet('a');
+  assert.ok(story.remember(a, 'adotado', 1));
+  assert.ok(!story.remember(a, 'adotado', 5));
+  assert.ok(story.remember(a, 'amigo', 2, 'Tufo') && story.remember(a, 'amigo', 3, 'Pipoca') && !story.remember(a, 'amigo', 4, 'Tufo'));
+  assert.deepEqual(story.memoriesOf(a).map((m) => m.day), [1, 2, 3]);
+  for (const kind of story.MEMORY_KINDS) story.remember(a, kind, 9, 'senta');
+  assert.ok(story.memoriesOf(a).every((m) => m.icon && m.text.endsWith('.')));
+});
+
+test('a ligação sobe de nível uma só vez e nunca desce', () => {
+  const a = pet('a', { bond: 46 });
+  assert.equal(story.levelUp(a).name, 'Bons amigos');
+  assert.equal(story.levelUp(a), null);
+  a.bond = 10;
+  assert.equal(story.levelUp(a), null);
+  a.bond = 100;
+  assert.equal(story.levelUp(a).name, 'Inseparáveis');
+});
+
+test('os pedidos rodam entre os bichos e cumprem-se só pelo próprio', () => {
+  const list = [pet('a'), pet('b'), pet('solto', { adopted: false })];
+  const ctx = { treatsOf: () => ['racao', 'peixe'], places: { praia: {} } };
+  const who = [1, 2, 3, 4].map((day) => story.newRequest(list, day, ctx).animal);
+  assert.equal(new Set(who.slice(0, 2)).size, 2);
+  assert.ok(!who.includes('solto'));
+  assert.equal(story.newRequest([], 1, ctx), null);
+  for (let r = 0; r < 1; r += 0.04) assert.ok(story.describeRequest(story.newRequest([pet('a')], 1, { ...ctx, random: () => r })).text);
+  const wants = { animal: 'a', id: 'miminho', what: 'peixe', done: false };
+  assert.ok(story.fulfils(wants, 'animal:comeu', { animal: 'a', kind: 'peixe' }));
+  assert.ok(!story.fulfils(wants, 'animal:comeu', { animal: 'a', kind: 'racao' }));
+  assert.ok(!story.fulfils(wants, 'animal:comeu', { animal: 'b', kind: 'peixe' }));
+});
+
+test('ao voltar há sempre boas notícias, e o que se acha tem limite', () => {
+  const list = [pet('a', { friends: { b: 80 } }), pet('b')];
+  const name = (s) => s.id;
+  assert.deepEqual(story.newsWhileAway(list, 0.5, { name }), []);
+  assert.deepEqual(story.newsWhileAway([], 50, { name }), []);
+  const gifts = (hours) => story.newsWhileAway(list, hours, { name }).filter((l) => l.gift);
+  assert.ok(gifts(1).length < gifts(9).length);
+  assert.equal(gifts(24).length, gifts(720).length);
+  assert.match(story.newsWhileAway(list, 24, { name })[0].text, /encostados/);
+  assert.ok(gifts(24).every((l) => ITEMS[l.gift] && l.text.endsWith('.')));
 });

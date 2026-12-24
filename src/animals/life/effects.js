@@ -68,6 +68,40 @@ const ICONS = {
   },
 };
 
+/** Balão branco com um desenho dentro, que fica por cima de quem tem um pedido. */
+export function createThought() {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
+  sprite.visible = false;
+  let shown = null;
+  return {
+    sprite,
+    show(icon) {
+      if (icon === shown) return;
+      shown = icon;
+      sprite.visible = !!icon;
+      sprite.material.map?.dispose();
+      if (!icon) return;
+      sprite.material.map = drawIcon((g) => {
+        g.fillStyle = '#fffaf0';
+        g.strokeStyle = '#5a3d52';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(0, -8, 33, 0.72 * Math.PI, 2.28 * Math.PI);
+        g.lineTo(0, 42);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.font = '36px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#5a3d52';
+        g.fillText(icon, 0, -5);
+      });
+      sprite.material.needsUpdate = true;
+    },
+  };
+}
+
 /** Corações, sono, espanto e migalhas: uma reserva fixa de pequenas imagens. */
 export function createEffects(max = 48) {
   const group = new THREE.Group();
