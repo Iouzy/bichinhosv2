@@ -1,4 +1,4 @@
-const ICONS = { balao: '🎈', pista: '🪩', roseiral: '🌹', lanternas: '🏮', cafe: '🥤', fogueira: '🔥', gruta: '💎', cinema: '🎬', loja: '👗', termas: '♨️', barco: '⛵', baloico: '🌳', aboboras: '🎃', cascata: '💦', moinho: '🌾', cerejeiras: '🌸', outono: '🍂', casa: '🏠', lago: '💧', bosque: '🌲', praia: '🏖️', praca: '⛲', horta: '🥕', cais: '🎣', banca: '🧺', vizinho1: '🥖', vizinho2: '🔧', vizinho3: '🗼' };
+const ICONS = { aldeia: '🏡', balao: '🎈', pista: '🪩', roseiral: '🌹', lanternas: '🏮', cafe: '🥤', fogueira: '🔥', gruta: '💎', cinema: '🎬', loja: '👗', termas: '♨️', barco: '⛵', baloico: '🌳', aboboras: '🎃', cascata: '💦', moinho: '🌾', cerejeiras: '🌸', outono: '🍂', casa: '🏠', lago: '💧', bosque: '🌲', praia: '🏖️', praca: '⛲', horta: '🥕', cais: '🎣', banca: '🧺', vizinho1: '🥖', vizinho2: '🔧', vizinho3: '🗼' };
 export const FACES = { gatinho: '🐱', coelho: '🐰', pato: '🦆', ourico: '🦔', cachorro: '🐶', ovelha: '🐑', lontra: '🦦', coruja: '🦉', raposa: '🦊', tartaruga: '🐢' };
 const CELLS = 120;
 

@@ -100,8 +100,9 @@ export function createHints(game) {
         const far = Math.hypot(spot.x - p.x, spot.z - p.z);
         const near = game.rooms.id ? 1.1 : CLOSE;
         sprite.material.opacity = Math.max(0, Math.min(1, (far - near) * 1.5, ((spot.far ?? FAR) - far) / 6));
-        sprite.scale.setScalar(spot.size * (1 + far * 0.025));
         sprite.position.set(spot.x, spot.far ? spot.y : clear(spot, camera.aspect < 1 ? 0.22 : 0.6) + Math.sin(time * 2.2 + i * 1.3) * 0.07, spot.z);
+        // Perto da câmara encolhe, para não tapar o caminho.
+        sprite.scale.setScalar(spot.size * (1 + far * 0.025) * Math.min(1, sprite.position.distanceTo(camera.position) / 9));
       });
     },
   };

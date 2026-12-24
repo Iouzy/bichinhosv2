@@ -7,8 +7,8 @@ const KEYS = [
   { t: 0.27, top: '#5b86c9', horizon: '#ffc1a1', sun: '#ffb27a', sunPower: 1.9, ground: '#7d6a62', ambient: 1.50, night: 0.15 },
   { t: 0.36, top: '#4a9be6', horizon: '#cfe9f5', sun: '#fff0cf', sunPower: 2.9, ground: '#8f9a63', ambient: 1.81, night: 0 },
   { t: 0.62, top: '#3f93e3', horizon: '#d3ecf4', sun: '#fff2d6', sunPower: 3.0, ground: '#949c63', ambient: 1.81, night: 0 },
-  { t: 0.71, top: '#5a86c8', horizon: '#ffd59a', sun: '#ffc077', sunPower: 2.6, ground: '#94795a', ambient: 1.50, night: 0 },
-  { t: 0.77, top: '#4a4f96', horizon: '#ff9a7c', sun: '#ff8d5e', sunPower: 1.5, ground: '#6d5264', ambient: 1.38, night: 0.35 },
+  { t: 0.71, top: '#5a86c8', horizon: '#ffd59a', sun: '#ffc077', sunPower: 2.6, ground: '#a08a62', ambient: 1.68, night: 0 },
+  { t: 0.77, top: '#4a4f96', horizon: '#ff9a7c', sun: '#ff8d5e', sunPower: 2.0, ground: '#8d6a74', ambient: 1.72, night: 0.35 },
   { t: 0.84, top: '#18265c', horizon: '#54508c', sun: '#8fa6ff', sunPower: 0.6, ground: '#2c3355', ambient: 1.19, night: 0.95 },
   { t: 1.0, top: '#0d1a44', horizon: '#2b3f78', sun: '#8fb0ff', sunPower: 0.75, ground: '#26304f', ambient: 1.19, night: 1 },
 ].map((key) => ({

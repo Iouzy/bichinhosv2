@@ -1,5 +1,6 @@
 import { canMake } from '../items/recipes.js';
 import { createDance } from './dance.js';
+import { createVillageLife } from './village.js';
 import { createFlight } from './flight.js';
 import { FIRESIDE } from '../quests/fireside.js';
 import { CONSTELLATIONS, STARS } from '../world/lanterns.js';
@@ -65,6 +66,7 @@ export function createSpots(game) {
   let landed = null; // o dia do arco-íris que está no céu
   const dance = createDance(game, state);
   const flight = createFlight(game, state);
+  const homes = createVillageLife(game, state);
   let rising = null; // a lanterna que ainda vai a caminho do céu
   const { pedras, praia, vizinho3, fogueira, termas, baloico, barco, lanternas } = world.places;
   let rest = null; // onde estás sentado: { id, t } e, no baloiço, a altura e a fase
@@ -441,6 +443,7 @@ export function createSpots(game) {
       turnSeason();
       dance.update(dt);
       flight.update(dt);
+      homes.update(dt);
       if (rest && !game.player.seat) leave();
       if (rest) {
         rest.t += dt;
@@ -465,8 +468,10 @@ export function createSpots(game) {
       // Na ilha de outra pessoa fica-se a gozar os sítios, sem mexer no que é dela.
       if (game.visit) return nook(pos).filter((a) => ['fogueira', 'termas', 'baloico'].includes(a.id));
       if (rainbow.end.here && Math.hypot(rainbow.end.x - pos.x, rainbow.end.z - pos.z) < 2) return [{ id: 'arcoiris', label: 'Abrir o cesto do arco-íris', icon: '🌈', run: treasure }];
-      return [...dance.actions(pos), ...flight.actions(pos), ...wish(pos), ...seasonal(pos), ...nook(pos)];
+      return [...dance.actions(pos), ...flight.actions(pos), ...homes.actions(pos), ...wish(pos), ...seasonal(pos), ...nook(pos)];
     },
+    homeOf: homes.homeOf,
+    bedOf: homes.bedOf,
     /** O que se faz já sentado. */
     seated() {
       if (rest?.id === 'baloico' && rest.high < RIDE.most) return [{ id: 'balancar', label: 'Mais alto!', icon: '🌸', run: () => (rest.high = Math.min(RIDE.most, rest.high + 0.16)) }];
@@ -503,6 +508,7 @@ export function createSpots(game) {
         { icon: '🏮', text: 'Lançar uma lanterna', place: lanternas, done: state.lit === tonight, later: !night && 'à noite' },
         { icon: '🎬', text: 'Ver o filme ao luar', place: places.cinema, done: save.film === clock.day, later: !night && 'à noite' },
       ];
+      if (homes.left() !== null) list.push({ icon: '🏡', text: homes.left() ? `Bater às portas da aldeia (faltam ${homes.left()})` : 'Bater às portas da aldeia', place: homes.next(game.player.position) ?? places.aldeia, done: !homes.left() });
       if (world.weather.stars > 0.3) list.unshift({ icon: '🌠', text: 'Pedir um desejo às estrelas', place: lanternas, done: state.done.estrelas === tonight });
       if (landed) list.unshift({ icon: '🌈', text: 'Procurar a ponta do arco-íris', place: rainbow.end, done: today('arcoiris') });
       return list.map((it) => ({ later: false, ...it, place: { r: 1, ...it.place } }));

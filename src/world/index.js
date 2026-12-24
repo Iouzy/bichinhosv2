@@ -27,6 +27,7 @@ import { createCave } from './cave.js';
 import { createWoodlife } from './woodlife.js';
 import { createPhysics } from './physics.js';
 import { createBalloon } from './balloon.js';
+import { createVillage } from './village.js';
 import { createCulling } from './builder.js';
 import { season as seasonTint, sight, vivid, wind } from './materials.js';
 
@@ -57,6 +58,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const cave = createCave(terrain, createRng(SEED + 8), colliders, decks, buildings.lamps);
   const beach = createBeach(terrain, createRng(SEED + 9), colliders, buildings.lamps, buildings.smoke);
   const roses = createRoses(terrain, createRng(SEED + 10), colliders, buildings.lamps);
+  const village = createVillage(terrain, colliders, buildings.lamps);
   const lanterns = createLanterns(terrain, createRng(SEED + 11), colliders, buildings.lamps);
   const ground = terrain.createMesh();
   const flora = createFlora(terrain, rng, colliders);
@@ -70,7 +72,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rain = createRain(rng);
   group.add(island, interiors.group);
   island.add(
-    details.group, festive.group, dancefloor.group, vintage.group, cave.group, beach.group,
+    details.group, festive.group, village.group, dancefloor.group, vintage.group, cave.group, beach.group,
     roses.group, lanterns.group, lanterns.heavens,
     fauna.group, rain.mesh,
     sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
@@ -94,6 +96,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     details.setReach(level === 'baixa' ? 42 : 85);
     beach.setReach(level === 'baixa' ? 60 : 130);
     roses.setReach(level === 'baixa' ? 45 : 90);
+    village.setReach(level === 'baixa' ? 50 : 100);
     vintage.setReach(level === 'baixa' ? 60 : 110);
     pickups.setShadows(level !== 'baixa');
     woodlife.setShadows(level !== 'baixa');
@@ -144,6 +147,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('praia', 'Praia', PLACES.praia),
       spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
       from('roseiral', 'Jardim das Rosas', PLACES.roseiral, 7),
+      from('aldeia', 'Aldeia dos Bichos', PLACES.aldeia, 8.5),
       from('balao', 'Balão da Ilha', PLACES.balao, 4.5),
       from('pista', 'Pista de Dança', PLACES.pista),
       from('lanternas', 'Miradouro das Lanternas', PLACES.lanternas),
@@ -277,6 +281,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     sight.uHead.value.copy(playerPos).y += 1.1;
     dancefloor.update(dt, light.night, playerPos);
     festivals.update(dt, season.id, playerPos);
+    village.update(dt, playerPos);
     balloon.update(elapsed, light.night);
     rainbow.update(dt, weather.rainbow, playerPos, 1 - light.night);
     details.update(dt, elapsed, light.night, anchor);
@@ -323,6 +328,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     /** O que só há numa estação: `eggs`, `castle`, `leaves` e `igloo`. */
     festivals,
     rainbow,
+    village,
     balloon,
     dancefloor,
     pumpkin: details.pumpkin,

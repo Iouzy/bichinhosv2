@@ -40,10 +40,10 @@ export function knock(code) {
 export function visitSave(own, { island }) {
   const pet = own.animals?.list?.find((a) => a.adopted && a.follow);
   return {
-    ...newSave(), ...structuredClone({ coins: own.coins, bag: own.bag, fish: own.fish, look: own.look, name: own.name, track: own.track, muted: own.muted, quality: own.quality, visitDay: own.visitDay, outfits: own.outfits, photos: own.photos ?? {}, spots: own.spots, gifts: own.gifts ?? {}, duo: own.duo }),
+    ...newSave(), ...structuredClone({ coins: own.coins, bag: own.bag, fish: own.fish, look: own.look, name: own.name, track: own.track, muted: own.muted, quality: own.quality, visitDay: own.visitDay, outfits: own.outfits, photos: own.photos ?? {}, gifts: own.gifts ?? {}, duo: own.duo }),
     seen: { ajuda: true, aspeto: true, nome: true }, lastSeen: Date.now(),
     animals: { list: pet ? [structuredClone(pet)] : [], next: 1 },
-    decor: island.decor, home: island.home, clock: island.clock, guesthouse: island.guesthouse, secrets: island.found,
+    decor: island.decor, home: island.home, clock: island.clock, guesthouse: island.guesthouse, spots: { ...structuredClone(own.spots ?? {}), homes: island.homes }, secrets: island.found,
     quests: { chapter: island.chapter, step: 0, n: 0, told: 999 },
   };
 }
@@ -76,7 +76,7 @@ export function createVisits(game) {
 
   const duo = createDuo(game, { puppets, say });
 
-  const island = () => ({ decor: save.decor, home: save.home, clock: { day: game.clock.day, hour: game.clock.hour }, guesthouse: save.guesthouse, chapter: save.quests.chapter, found: save.secrets });
+  const island = () => ({ decor: save.decor, home: save.home, clock: { day: game.clock.day, hour: game.clock.hour }, guesthouse: save.guesthouse, chapter: save.quests.chapter, found: save.secrets, homes: save.spots?.homes ?? {} });
 
   const HEAR = {
     feito: duo.hear.feito,
