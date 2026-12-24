@@ -45,7 +45,7 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 
 - `group`, `list` (`{ id, species, name, adopted, position }`), `nearest(pos, raio)`
 - `actions(animal)` devolve `[{ id, label, icon }]`; `act(animal, idDaAcao)`
-- `view(animal)` devolve `{ name, speciesName, stage, needs: [{ id, label, icon, value }], bond, trust, nature, friend }`; `friend` é o nome do melhor amigo, ou `null`; `nature` é `{ id, name, icon }`, ou `null` enquanto não se conhece o feitio
+- `view(animal)` devolve `{ name, speciesName, stage, needs: [{ id, label, icon, value }], bond, trust, nature, friend, parents }`; `friend` é o nome do melhor amigo, ou `null`; `nature` é `{ id, name, icon }`, ou `null` enquanto não se conhece o feitio
 - `rename(animal, nome)`, `update(dt)`
 - `news()` devolve `[{ animal, icon, text, gift: { kind, n } | null }]` com o que se passou enquanto a pessoa esteve fora. Lê-se uma só vez; as prendas já estão na mochila. O momento certo é o evento `animais:regresso`: se ninguém as ler aí, contam-se em avisos.
 - `memories(animal)` devolve `[{ id, day, icon, text }]`
@@ -54,7 +54,7 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 
 ## Eventos
 
-`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `animal:truque` (`{ animal, trick, learned }`), `animal:prenda` (`{ animal, kind }`), `animal:feitio` (`{ animal, nature }`), `animal:amigos` (`{ animal, other }`), `animal:pedido` (`{ animal, id }`), `animal:nivel` (`{ animal, level, name }`), `animal:memoria` (`{ animal, kind }`), `animais:regresso`, `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `decor:pos` (`{ type }`), `dormiu`, `pedido` (`{ id }`), `aviso` (`{ text }`).
+`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `animal:truque` (`{ animal, trick, learned }`), `animal:prenda` (`{ animal, kind }`), `animal:feitio` (`{ animal, nature }`), `animal:amigos` (`{ animal, other }`), `animal:pedido` (`{ animal, id }`), `animal:nivel` (`{ animal, level, name }`), `animal:memoria` (`{ animal, kind }`), `animal:nasceu` (`{ animal, parents }`), `animais:regresso`, `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `decor:pos` (`{ type }`), `dormiu`, `pedido` (`{ id }`), `aviso` (`{ text }`).
 
 ## Regras do jogo
 

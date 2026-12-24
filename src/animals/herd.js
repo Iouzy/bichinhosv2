@@ -8,6 +8,7 @@ import { createBowl, createYarn } from './life/props.js';
 import { WARDROBE, findOption, wool } from './wardrobe.js';
 import * as life from './life/needs.js';
 import { KNOWN_AT, findGift, natureOf } from './life/nature.js';
+import * as family from './life/family.js';
 import * as story from './life/story.js';
 import * as school from './life/tricks.js';
 
@@ -126,7 +127,8 @@ class Herd {
 
   /** Há sempre um bicho por conhecer em cada habitat, até haver três de cada espécie. */
   populate({ species }) {
-    const same = this.saved.list.filter((a) => a.species === species);
+    // As crias nascidas na ilha não tiram lugar a quem ainda está por conhecer.
+    const same = this.saved.list.filter((a) => a.species === species && !a.parents);
     if (same.some((a) => !a.adopted) || same.length >= MAX_PER_SPECIES) return;
     if ((this.saved.arrivals[species] ?? 0) > this.game.clock.day) return;
     const looks = Object.keys(SPECIES[species].looks);
@@ -135,6 +137,42 @@ class Herd {
     const state = life.newAnimal(species, `${species}-${this.saved.next++}`, pool[Math.floor(Math.random() * pool.length)]);
     this.saved.list.push(state);
     this.unborn.push(state);
+  }
+
+  /** Quando o teu gatinho já é de casa, aparece outro na caixa, e mais tarde ainda outro. */
+  newKitten() {
+    const cats = this.saved.list.filter((a) => a.species === 'gatinho');
+    const born = cats.filter((a) => a.parents).length;
+    if (cats.some((a) => !a.adopted || (!a.parents && a.bond < family.FAMILY_BOND)) || cats.length - born >= MAX_PER_SPECIES) return;
+    if ((this.saved.arrivals.gatinho ?? 0) > this.game.clock.day) return;
+    const free = Object.keys(SPECIES.gatinho.looks).filter((l) => !cats.some((a) => a.look === l));
+    const state = life.newAnimal('gatinho', `gatinho-${this.saved.next++}`, free[Math.floor(Math.random() * free.length)]);
+    state.trust = 100;
+    this.saved.list.push(state);
+    this.spawn(state);
+    this.game.notify('Ouve-se um miau à porta de casa. Está alguém na caixa! 📦');
+  }
+
+  /** De manhã pode haver uma surpresa: uma cria que sai aos pais. */
+  litter() {
+    const { day } = this.game.clock;
+    const pair = family.readyPair(this.saved.list, this.saved.litters, day);
+    if (!pair) return;
+    const looks = SPECIES[pair[0].species].looks;
+    const child = family.birth(...pair, `${pair[0].species}-${this.saved.next++}`, (s) => (typeof s.look === 'object' ? s.look : looks[s.look] ?? Object.values(looks)[0]));
+    this.saved.litters.push({ parents: pair.map((p) => p.id), child: child.id, day });
+    this.saved.list.push(child);
+    const baby = this.spawn(child);
+    const parents = pair.map((p) => this.list.find((a) => a.id === p.id));
+    // Nasce ao pé de quem estiver contigo; se nenhum estiver, vem logo ter contigo.
+    const near = parents.find((p) => p.state.follow);
+    if (near) this.dropNear(baby, near.position, 0.7);
+    this.effects.burst('coracao', baby.body.above(), 12, { spread: 0.4, life: 2 });
+    baby.begin('regresso', { delay: 0.5 });
+    const names = parents.map((p) => p.name).join(' e ');
+    this.remember(baby, 'nasceu', names);
+    this.game.notify(`Nasceu uma cria! É da família de ${names} 🐣`);
+    this.game.events.emit('animal:nasceu', { animal: baby, parents });
   }
 
   /** Traz para perto quem ficou longe, por trás de ti para não se ver aparecer. */
@@ -188,7 +226,7 @@ class Herd {
     if (!life.befriend(a.state, b.state)) return;
     this.effects.burst('coracao', a.body.above(), 6, { spread: 0.3 });
     this.effects.burst('coracao', b.body.above(), 6, { spread: 0.3 });
-    this.game.notify(`${a.name} e ${b.name} são grandes amigos! 💕`);
+    this.game.notify(`${a.name} e ${b.name} são grandes amigos! 💕${a.species === b.species ? ' Quem sabe um dia tenham uma cria…' : ''}`);
     this.remember(a, 'amigo', b.name);
     this.remember(b, 'amigo', a.name);
     this.game.events.emit('animal:amigos', { animal: a, other: b });
@@ -494,6 +532,7 @@ class Herd {
       stage: STAGES[life.stage(state)],
       bond: Math.round(state.bond),
       trust: Math.round(state.trust),
+      parents: (state.parents ?? []).map((id) => this.list.find((a) => a.id === id)?.name).filter(Boolean),
       nature: state.known ? { id: state.nature, name: natureOf(state).name, icon: natureOf(state).icon } : null,
       level: { index: story.levelOf(state), name: story.LEVELS[story.levelOf(state)].name },
       request: this.saved.request?.animal === animal.id ? story.describeRequest(this.saved.request) : null,
@@ -530,7 +569,21 @@ class Herd {
     animal.body.wear(slot, id, color);
   }
 
-  rename(animal, name) { animal.state.name = String(name).trim().slice(0, 16) || animal.state.name; }
+  rename(animal, name) {
+    const { state } = animal, first = !state.name;
+    state.name = String(name).trim().slice(0, 16) || state.name;
+    // Os pais lembram-se da cria pelo nome que lhe deres.
+    if (first && state.name) for (const id of state.parents ?? []) {
+      const parent = this.list.find((a) => a.id === id);
+      if (parent) this.remember(parent, 'cria', state.name);
+    }
+  }
+
+  /** O que cada dia novo pode trazer. */
+  sunrise() {
+    this.newKitten();
+    this.litter();
+  }
 
   // ---- sentimentos -----------------------------------------------------------
 
@@ -718,6 +771,7 @@ class Herd {
     const vx = p.x - this.last.x, vz = p.z - this.last.z;
     const speed = dt ? Math.hypot(vx, vz) / dt : 0;
     this.speed += (Math.min(speed, 8) - this.speed) * (1 - Math.exp(-10 * dt));
+    this.still = this.speed < 0.15 ? (this.still ?? 0) + dt : 0;
     if (this.speed > 0.6 && speed > 0.1) {
       const want = Math.atan2(vx, vz);
       this.heading += Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) * (1 - Math.exp(-3 * dt));
@@ -761,6 +815,7 @@ class Herd {
     if (this.day !== clock.day) {
       this.day = clock.day;
       for (const h of this.habitats()) this.populate(h);
+      if (!this.game.waiting) this.sunrise();
     }
   }
 }

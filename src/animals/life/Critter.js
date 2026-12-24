@@ -162,6 +162,9 @@ export class Critter {
       }
       if (playerSpeed > 0.8) return;
     }
+    if (playerSpeed > 0.8) this.snug = false;
+    // Quem já é teu amigo senta-se ao teu lado quando paras a olhar à volta.
+    if (state.follow && state.bond >= 45 && this.herd.still > 6 && !this.snug && !this.onWater() && state.needs.sono > 25) return this.begin('companhia', { angle: slot.angle });
     if (this.goal || this.wait > 0 || body.action !== body.resting) return;
     // A coruja troca o dia pela noite.
     const bedtime = body.species.nocturnal ? !night && state.needs.sono < 45 : night && state.needs.sono < 85;
@@ -351,6 +354,7 @@ export class Critter {
       case 'apanhada': this.tag(dt); break;
       case 'ola': this.sayHello(dt); break;
       case 'cama': this.toBed(player, playerSpeed); break;
+      case 'companhia': this.keepCompany(player, playerSpeed); break;
       case 'regresso': this.comeBack(player); break;
       case 'prenda': this.bringGift(player); break;
       case 'truque': this.showTrick(dt, player); break;
@@ -362,6 +366,32 @@ export class Critter {
         }
         break;
       default: this.task = null;
+    }
+  }
+
+  /** Encosta-se e fica a ver a paisagem contigo, até te levantares. */
+  keepCompany(player, playerSpeed) {
+    const { task, body, herd } = this;
+    if (playerSpeed > 0.5 || task.t > 40) { this.task = null; this.stop(); this.wait = 1; body.play('parado'); this.snug = task.t > 40; return; }
+    if (!task.seat) {
+      const side = task.angle >= 0 ? 1 : -1, a = this.game.player.yaw + side * (1.15 + Math.abs(task.angle) * 0.9);
+      const r = body.radius + 0.5;
+      const at = { x: player.x + sin(a) * r, z: player.z + cos(a) * r };
+      task.seat = body.species.swims || !this.water(at.x, at.z) ? at : herd.shore(at.x, at.z, body.radius) ?? at;
+      this.go(task.seat.x, task.seat.z, { near: 0.18 });
+    } else if (!this.goal) {
+      // Vira-se para onde tu olhas.
+      const { yaw } = this.game.player;
+      this.turnTo({ x: this.position.x + sin(yaw), z: this.position.z + cos(yaw) });
+      if (!task.sat) {
+        task.sat = true;
+        body.play('sentar');
+        body.setMood('feliz');
+        herd.emote(this, 'coracao');
+        this.state.needs.carinho = min(100, this.state.needs.carinho + 8);
+        const { hour } = this.game.clock;
+        if (hour > 17.8 && hour < 20 && !this.room) herd.remember(this, 'porsol');
+      }
     }
   }
 
