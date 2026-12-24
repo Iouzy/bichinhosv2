@@ -30,6 +30,9 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `weather`: `{ rain, rainbow }`, cada um de 0 a 1
 - `places`: `{ id, name, x, z, r, yaw? }` por id. Ids usados: `casa`, `caixa`, `taca`, `cama`, `lago`, `bosque`, `praia`, `praca`, `horta`, `cais`, `banca`, `vizinho1`, `vizinho2`, `vizinho3`
 - `surfaceAt(x, z)`: nível da água nesse ponto (a lagoa e o rio estão 1 m acima do mar)
+- `doors`: `[{ id, room, name, inside, x, z, r, to: { x, z, yaw } }]`, a porta de fora e a de dentro de cada casa
+- `rooms[id]`: `owner` e `spots` (`{ x, z, yaw }`, onde se está para usar cada coisa) e `outside`. As salas ficam fora da ilha; `roomAt(x, z)` diz em qual se está, ou `null`
+- `setRoomReady('toco', true)`: arranja a casa abandonada
 - `habitats`: `[{ species, x, z, r }]`
 - `pickups`: `[{ id, kind, x, y, z, ready }]`, com `kind` `baga`, `madeira`, `flor`, `concha` ou `cogumelo`; `take(id)` esconde e faz renascer
 - `update(dt, { hour, playerPos })`

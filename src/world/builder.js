@@ -33,7 +33,7 @@ export const merge = (geometries) => mergeGeometries(geometries.map(normalized))
 /** Junta muitas peças pequenas numa só malha, para se desenharem de uma vez. */
 export class Builder {
   constructor() {
-    this.parts = { solid: [], glow: [] };
+    this.parts = { solid: [], glow: [], glass: [] };
     this.origin = new THREE.Matrix4();
   }
 
@@ -43,7 +43,7 @@ export class Builder {
     return this;
   }
 
-  add(geometry, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, top = color, glow = false } = {}) {
+  add(geometry, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, top = color, glow = false, glass = false } = {}) {
     const scale = Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s);
     const matrix = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
@@ -51,7 +51,7 @@ export class Builder {
       scale,
     );
     paint(geometry, color, top).applyMatrix4(matrix.premultiply(this.origin));
-    this.parts[glow ? 'glow' : 'solid'].push(geometry);
+    this.parts[glass ? 'glass' : glow ? 'glow' : 'solid'].push(geometry);
     return this;
   }
 
@@ -80,10 +80,10 @@ export class Builder {
     return this.add(new THREE.TubeGeometry(curve, options.steps ?? points.length * 5, r, options.sides ?? 7), color, options);
   }
 
-  build(solidMaterial, glowMaterial) {
+  build(solidMaterial, glowMaterial, glassMaterial) {
     const group = new THREE.Group();
     const center = new THREE.Vector3();
-    for (const [name, material] of [['solid', solidMaterial], ['glow', glowMaterial]]) {
+    for (const [name, material] of [['solid', solidMaterial], ['glow', glowMaterial], ['glass', glassMaterial]]) {
       // Uma malha por zona, para não se desenhar o que está fora da vista.
       const zones = new Map();
       for (const part of this.parts[name]) {
