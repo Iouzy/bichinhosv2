@@ -1,0 +1,339 @@
+import * as THREE from 'three';
+import * as life from './needs.js';
+
+const { min, max, hypot, atan2, sin, cos, exp, PI } = Math;
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+const flat = (a, b) => hypot(a.x - b.x, a.z - b.z);
+const GRID_STEP = 0.35; // de quanto em quanto tempo pensa, em segundos
+
+/** Um bicho com vida própria: decide, anda, sente e lembra-se. */
+export class Critter {
+  constructor(herd, state, body, home) {
+    this.herd = herd;
+    this.game = herd.game;
+    this.state = state;
+    this.body = body;
+    this.home = home;
+    this.position = body.group.position;
+    body.group.rotation.order = 'YXZ';
+    this.yaw = Math.random() * PI * 2;
+    this.goal = null;
+    this.wait = 1 + Math.random() * 3;
+    this.think = Math.random() * GRID_STEP;
+    this.task = null; // { kind: 'comer' | 'novelo' | 'festas' | 'fugir', t }
+    this.stuck = 0;
+    this.noted = false;
+    this.emote = 0;
+    this.pace = 0;
+    this.asleep = false;
+    this.boxed = false;
+    body.setGrowth(state.growth);
+    body.onEvent = null;
+  }
+
+  get id() { return this.state.id; }
+
+  get species() { return this.state.species; }
+
+  get name() { return this.state.name ?? this.body.species.name; }
+
+  get adopted() { return this.state.adopted; }
+
+  get sleeping() { return this.asleep; }
+
+  place(x, z) {
+    this.position.set(x, this.ground(x, z), z);
+    this.state.x = x; this.state.z = z;
+  }
+
+  water(x, z) { return this.game.world.isWater(x, z); }
+
+  ground(x, z) {
+    const { world } = this.game;
+    if (this.body.species.swims && this.water(x, z)) return world.surfaceAt?.(x, z) ?? world.waterLevel;
+    return world.heightAt(x, z);
+  }
+
+  /** Vai ter a um sítio; ao chegar chama `done`. */
+  go(x, z, { run = false, near = 0.12, done = null } = {}) {
+    this.goal = { x, z, run, near, done };
+    this.stuck = 0;
+    this.wakeUp();
+  }
+
+  stop() { this.goal = null; this.pace = 0; }
+
+  sleep() { this.asleep = true; this.stop(); this.body.play('dormir'); this.body.lookAt(null); }
+
+  wakeUp() {
+    if (!this.asleep) return;
+    this.asleep = false;
+    this.body.play('parado');
+    this.body.play('espreguicar');
+  }
+
+  begin(kind, data = {}) { this.task = { kind, t: 0, ...data }; this.wakeUp(); }
+
+  // ---- decidir -------------------------------------------------------------
+
+  update(dt, { night, player, playerSpeed, slot }) {
+    const { state, body } = this;
+    const d = flat(player, this.position);
+    if (state.adopted) {
+      life.drain(state, dt, { asleep: this.asleep });
+      if (life.grow(state, dt)) this.herd.grew(this);
+      body.setGrowth(state.growth);
+    }
+
+    if (this.boxed) this.stayInBox(dt, d, player);
+    else if (this.task) this.doTask(dt, player);
+    else {
+      this.wait -= dt;
+      this.think -= dt;
+      if (this.think <= 0) {
+        this.think = GRID_STEP;
+        if (state.adopted) this.decideAtHome(d, player, playerSpeed, night, slot);
+        else this.decideWild(d, player, playerSpeed);
+      }
+    }
+
+    if (!this.asleep && this.task?.kind !== 'fugir') body.lookAt(d < (state.adopted ? 5 : 7) ? this.herd.face : null);
+    if (!this.task) body.setMood(state.adopted ? life.mood(state) : state.trust > 60 ? 'feliz' : d < 7 ? 'curioso' : 'contente');
+    this.move(dt);
+    this.feelings(dt, d);
+    state.x = this.position.x; state.z = this.position.z;
+  }
+
+  stayInBox(dt, d, player) {
+    this.stop();
+    if (d < 9) {
+      this.yaw += angle(atan2(player.x - this.position.x, player.z - this.position.z) - this.yaw) * (1 - exp(-4 * dt));
+      this.body.play('pedir');
+      this.wait -= dt;
+      if (this.wait < 0) { this.wait = 4 + Math.random() * 3; this.herd.speak(this); }
+    } else this.body.play('sentar');
+    this.body.setMood(d < 9 ? 'curioso' : 'contente');
+  }
+
+  decideAtHome(d, player, playerSpeed, night, slot) {
+    const { state, body } = this;
+    if (this.asleep) {
+      const left = state.follow && d > 9;
+      if ((state.needs.sono > 97 && !night) || (left && state.needs.sono > 25)) this.wakeUp();
+      return;
+    }
+    if (state.follow) {
+      // O lugar de cada um é atrás de ti, em meia-lua, para não se atropelarem.
+      const a = this.herd.heading + PI + slot.angle;
+      const x = player.x + sin(a) * slot.r, z = player.z + cos(a) * slot.r;
+      const off = hypot(x - this.position.x, z - this.position.z);
+      if (d > 28) return this.herd.fetch(this);
+      if (playerSpeed > 0.8 ? off > 0.5 && d > 1.1 : d > slot.r + 1.6) {
+        this.go(x, z, { run: d > 3.6 || playerSpeed > 4.5 });
+        this.wait = 0.8 + Math.random() * 1.5;
+        return;
+      }
+      if (playerSpeed > 0.8) return;
+    }
+    if (this.goal || this.wait > 0 || body.action !== body.resting) return;
+    if (state.needs.sono < 14 || (night && state.needs.sono < 85)) return this.goToBed();
+    this.idle(state.follow ? player : this.home, state.follow ? 2.6 : 5);
+  }
+
+  decideWild(d, player, playerSpeed) {
+    const { state, body } = this;
+    // Correr assusta quem ainda não te conhece.
+    if (d < 4.2 && playerSpeed > 4.8 && state.trust < 70) return this.herd.scare(this);
+    if (d < 7 && !this.noted) {
+      this.noted = true;
+      this.herd.emote(this, 'espanto');
+    } else if (d > 14) this.noted = false;
+    if (d < 5 && playerSpeed < 3.6) {
+      life.trust(state, GRID_STEP * 1.6, life.PRESENCE_TRUST);
+      if (state.trust > 45 && d > 1.6 && !this.goal) {
+        // Já com alguma confiança, vem espreitar mais de perto.
+        const k = 1.3 / d;
+        return this.go(player.x + (this.position.x - player.x) * k, player.z + (this.position.z - player.z) * k);
+      }
+      if (d < 2.6 && !this.goal) {
+        if (this.wait < 0) { this.wait = 4 + Math.random() * 3; body.play(state.trust > 45 ? 'pedir' : 'sentar'); }
+        return this.turnTo(player);
+      }
+    }
+    if (this.goal || this.wait > 0 || body.action !== body.resting) return;
+    this.idle(this.home, this.home.r * 0.7);
+  }
+
+  idle(center, radius) {
+    const { state, body } = this;
+    this.wait = 3 + Math.random() * 5;
+    if (Math.random() < 0.45) {
+      const a = Math.random() * PI * 2, r = radius * (0.35 + 0.65 * Math.random());
+      const x = center.x + sin(a) * r, z = center.z + cos(a) * r;
+      if (body.species.swims || !this.water(x, z)) this.go(x, z);
+      return;
+    }
+    const need = life.lowest(state);
+    if (state.adopted && state.needs[need] < 40 && Math.random() < 0.5) {
+      body.play(need === 'sono' ? 'deitar' : 'pedir');
+      if (need !== 'sono') this.herd.speak(this);
+      return;
+    }
+    const options = ['sentar', 'sentar', 'lavar', 'cheirar', 'cocar', 'espreguicar', 'deitar', 'parado'];
+    if (state.adopted && state.needs.diversao > 60) options.push('brincar', 'rebolar', 'saltar');
+    if (this.onWater()) return;
+    body.play(pickOne(options));
+  }
+
+  goToBed() {
+    const bed = this.state.follow ? null : this.herd.bedFor(this);
+    if (bed && flat(bed, this.position) > 0.4) this.go(bed.x, bed.z, { done: () => this.sleep() });
+    else this.sleep();
+  }
+
+  // ---- fazer ---------------------------------------------------------------
+
+  doTask(dt, player) {
+    const { task, body } = this;
+    task.t += dt;
+    switch (task.kind) {
+      case 'festas':
+        this.stop();
+        this.turnTo(player, dt);
+        if (task.t > 3) this.task = null;
+        break;
+      case 'comer':
+        if (!task.eating) {
+          if (this.goal) break;
+          if (flat(task.at, this.position) > 0.6 && task.t < 6) { this.go(task.at.x, task.at.z, { run: true, near: task.reach }); break; }
+          this.stop();
+          task.eating = true; task.t = 0;
+          body.play('comer');
+        }
+        this.turnTo(task.at, dt);
+        task.bowl.left(max(0, 1 - task.t / 4));
+        if (Math.random() < dt * 5) this.herd.effects.emit('migalha', task.bowl.group.position, { size: 0.028, life: 0.6, up: 0.9, spread: 0.05, gravity: 5 });
+        if (task.t > 4.2) {
+          task.bowl.hide();
+          this.task = null;
+          body.play('parado');
+          body.play(pickOne(['lavar', 'saltar', 'festas']));
+          this.wait = 3;
+          task.done?.();
+        }
+        break;
+      case 'novelo': this.chase(dt); break;
+      case 'fugir':
+        if (!this.goal || task.t > 4) {
+          this.task = null;
+          this.stop();
+          if (body.species.ball) { body.play('enrolar'); this.wait = 5; }
+        }
+        break;
+      default: this.task = null;
+    }
+  }
+
+  chase(dt) {
+    const { task, body } = this, ball = task.yarn;
+    const at = ball.mesh.position;
+    const d = flat(at, this.position);
+    if (body.action === 'brincar') { this.stop(); this.turnTo(at, dt); if (body.time > 1.4 && !task.hit) this.kick(ball); return; }
+    task.hit = false;
+    if (task.count >= 3 || task.t > 16) {
+      ball.hide();
+      this.task = null;
+      this.stop();
+      body.play('saltar');
+      this.wait = 2;
+      return;
+    }
+    if (d > body.radius + 0.2) this.go(at.x, at.z, { run: d > 0.9, near: body.radius + 0.17 });
+    else { this.stop(); body.play('brincar'); }
+  }
+
+  kick(ball) {
+    const { task } = this;
+    task.hit = true;
+    task.count++;
+    const dir = ball.mesh.position.clone().sub(this.position);
+    dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 1.6);
+    ball.throw(ball.mesh.position, dir, 1.7 + Math.random());
+    this.herd.effects.burst('estrela', ball.mesh.position, 3, { size: 0.08, life: 0.7 });
+  }
+
+  // ---- andar ---------------------------------------------------------------
+
+  onWater() { return !!this.body.species.swims && this.water(this.position.x, this.position.z); }
+
+  turnTo(at, dt = GRID_STEP) {
+    this.yaw += angle(atan2(at.x - this.position.x, at.z - this.position.z) - this.yaw) * (1 - exp(-6 * dt));
+  }
+
+  move(dt) {
+    const { position: p, body, goal } = this;
+    const { species } = body;
+    let speed = 0;
+    if (goal) {
+      const dx = goal.x - p.x, dz = goal.z - p.z, d = hypot(dx, dz);
+      if (d < goal.near) {
+        this.stop();
+        goal.done?.();
+      } else {
+        const want = atan2(dx, dz) + (this.detour ?? 0);
+        const turn = angle(want - this.yaw);
+        this.yaw += turn * (1 - exp(-(goal.run ? 9 : 6) * dt));
+        // Correr tem de chegar para acompanhar quem corre.
+        const top = goal.run ? max(species.runSpeed, min(7, d * 1.7)) : species.walk;
+        speed = min(top, d * 4 + 0.15) * max(0.15, cos(turn));
+        if (this.onWater()) speed = min(speed, goal.run ? 2.2 : 0.5);
+      }
+    }
+    this.pace += (speed - this.pace) * (1 - exp(-8 * dt));
+    if (this.pace < 0.01) this.pace = 0;
+
+    const x0 = p.x, z0 = p.z;
+    if (this.pace > 0) {
+      const x = p.x + sin(this.yaw) * this.pace * dt, z = p.z + cos(this.yaw) * this.pace * dt;
+      if (species.swims || !this.water(x, z) || this.water(p.x, p.z)) { p.x = x; p.z = z; }
+    }
+    if (!this.boxed && !this.asleep) {
+      this.herd.spread(this, dt);
+      this.game.world.resolve(p, body.radius);
+      if (!species.swims && this.water(p.x, p.z) && !this.water(x0, z0)) { p.x = x0; p.z = z0; }
+    }
+    const moved = dt ? hypot(p.x - x0, p.z - z0) / dt : 0;
+
+    if (this.goal) {
+      // Preso num obstáculo: contorna para um lado; se não der, desiste.
+      if (moved < this.pace * 0.35 || moved < 0.04) this.stuck += dt; else { this.stuck = max(0, this.stuck - dt * 2); if (!this.stuck) this.detour = 0; }
+      if (this.stuck > 0.35 && !this.detour) this.detour = Math.random() < 0.5 ? 1.2 : -1.2;
+      if (this.stuck > 2.5) { this.goal.done?.(); this.stop(); this.detour = 0; }
+    } else this.detour = 0;
+
+    const swim = this.onWater();
+    if (swim && body.action !== 'nadar') body.play('nadar');
+    else if (!swim && body.action === 'nadar') body.play('parado');
+
+    const y = this.ground(p.x, p.z) + (this.boxed ? this.herd.boxLift : 0);
+    p.y += (y - p.y) * (1 - exp(-16 * dt));
+    const g = body.group, ahead = 0.18;
+    g.rotation.y += angle(this.yaw - g.rotation.y) * (1 - exp(-14 * dt));
+    if (!swim) {
+      const sx = sin(g.rotation.y) * ahead, sz = cos(g.rotation.y) * ahead;
+      const slope = -atan2(this.ground(p.x + sx, p.z + sz) - this.ground(p.x - sx, p.z - sz), ahead * 2);
+      const tilt = this.boxed ? 0 : max(-0.5, min(0.5, slope));
+      g.rotation.x += (tilt - g.rotation.x) * (1 - exp(-10 * dt));
+    } else g.rotation.x *= exp(-6 * dt);
+    body.setSpeed(min(moved, this.pace * 1.2 + 0.02) > 0.04 ? moved : 0);
+  }
+
+  feelings(dt, d) {
+    this.emote -= dt;
+    if (this.emote > 0 || d > 22) return;
+    if (this.asleep) { this.emote = 1.5; this.herd.emote(this, 'zzz'); }
+    else if (this.state.adopted && this.state.bond > 60 && d < 2.5 && !this.goal) { this.emote = 6 + Math.random() * 8; this.herd.emote(this, 'coracao'); }
+  }
+}
+
+function angle(a) { return atan2(sin(a), cos(a)); }
