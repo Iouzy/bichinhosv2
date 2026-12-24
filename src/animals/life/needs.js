@@ -123,7 +123,7 @@ export function normalise(raw, species, random = Math.random) {
     if (old) Object.assign(kitten, { name: old.name, adopted: !!old.adopted, bond: old.bond ?? 0, needs: { ...newNeeds(), ...pick(old.needs, ['fome', 'carinho']) } });
     list.unshift(kitten);
   }
-  return { list, next: raw?.next ?? list.length + 1, arrivals: { ...raw?.arrivals } };
+  return { list, next: raw?.next ?? list.length + 1, arrivals: { ...raw?.arrivals }, litters: [...(raw?.litters ?? [])], request: raw?.request ?? null };
 }
 
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => Number.isFinite(o?.[k])).map((k) => [k, o[k]]));

@@ -7,6 +7,7 @@ import { Critter } from '../src/animals/life/Critter.js';
 import { Body } from '../src/animals/sdf.js';
 import { expandBones } from '../src/animals/rig.js';
 import { NATURES, findGift, giftWait } from '../src/animals/life/nature.js';
+import * as family from '../src/animals/life/family.js';
 import * as story from '../src/animals/life/story.js';
 import * as school from '../src/animals/life/tricks.js';
 import { ACTIONS } from '../src/animals/poses.js';
@@ -193,4 +194,39 @@ test('ao voltar há sempre boas notícias, e o que se acha tem limite', () => {
   assert.equal(gifts(24).length, gifts(720).length);
   assert.match(story.newsWhileAway(list, 24, { name })[0].text, /encostados/);
   assert.ok(gifts(24).every((l) => ITEMS[l.gift] && l.text.endsWith('.')));
+});
+
+test('só dois adultos amigos, e teus amigos, têm crias, com descanso e sem irmãos', () => {
+  const grown = { growth: 1, bond: 60 };
+  const a = pet('a', grown), b = pet('b', { ...grown, friends: { a: 80 } });
+  assert.equal(family.readyPair([a, b], [], 5), null, 'ainda não são grandes amigos');
+  a.friends = { b: 80 };
+  assert.ok(family.readyPair([a, b], [], 5));
+  assert.equal(family.readyPair([a, { ...b, growth: 0.5 }], [], 5), null);
+  assert.equal(family.readyPair([a, { ...b, species: 'raposa' }], [], 5), null);
+  const one = [{ parents: ['a', 'b'], day: 4 }];
+  assert.equal(family.readyPair([a, b], one, 5), null);
+  assert.ok(family.readyPair([a, b], one, 8));
+  assert.equal(family.readyPair([a, b], [...one, { parents: ['a', 'b'], day: 8 }], 50), null);
+  assert.equal(family.readyPair([{ ...a, parents: ['x', 'y'] }, { ...b, parents: ['x', 'y'] }], [], 5), null);
+  assert.equal(family.readyPair([a, { ...b, parents: ['a', 'z'] }], [], 5), null);
+});
+
+test('a cria sai aos pais em todas as espécies', () => {
+  for (const [id, { looks }] of Object.entries(SPECIES)) {
+    const all = Object.values(looks);
+    for (let r = 0.02; r < 1; r += 0.12) {
+      const child = family.mixLooks(all[0], all.at(-1), () => r);
+      assert.deepEqual(Object.keys(child).sort(), Object.keys(r < 0.5 ? all[0] : all.at(-1)).sort(), id);
+      assert.ok(child.eyes.flat().every((c) => /^#[0-9a-f]{6}$/i.test(c)), id);
+    }
+  }
+  const mum = pet('a', { nature: 'meigo' }), dad = pet('b', { nature: 'guloso' });
+  const baby = family.birth(mum, dad, 'c', () => SPECIES.gatinho.looks.alperce);
+  assert.ok(['meigo', 'guloso'].includes(baby.nature) && baby.adopted && life.stage(baby) === 'cria');
+  assert.equal(life.bestFriend(mum, [mum, dad, baby]), 'c');
+  const back = life.normalise(JSON.parse(JSON.stringify({ list: [mum, dad, baby], litters: [{ parents: ['a', 'b'], day: 1 }], request: { id: 'mar', day: 3 } })), SPECIES);
+  assert.equal(back.litters.length, 1);
+  assert.equal(back.request.day, 3);
+  assert.deepEqual(back.list[2].look, baby.look);
 });
