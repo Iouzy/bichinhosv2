@@ -12,8 +12,8 @@ const ROSES = 21; // por roseira, quando está toda em flor
 const LEAVES = '#6fae5a';
 export const FULL = 5;
 
-/** Uma roseira por espécie, com a cor das rosas dela. A ordem é a da roda. */
-const BUSHES = [
+/** Uma roseira por espécie, com a cor das rosas dela. A ordem é a da roda. As pedras das orelhas usam as mesmas cores. */
+export const BUSHES = [
   ['gatinho', '#e2343f'], ['coelho', '#ffd65a'], ['pato', '#7fb2f2'], ['ourico', '#ff9a4d'], ['cachorro', '#fff0dc'],
   ['ovelha', '#b98ae6'], ['lontra', '#5fd0c4'], ['coruja', '#ff86b8'], ['raposa', '#ff6f52'], ['tartaruga', '#c9304e'],
 ];

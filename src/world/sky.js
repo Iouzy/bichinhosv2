@@ -12,6 +12,7 @@ export function createSky(light) {
     uTime: { value: 0 },
     uCloudiness: { value: 0.35 },
     uRainbow: { value: 0 },
+    uShower: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -27,7 +28,7 @@ export function createSky(light) {
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
       uniform vec3 uTop, uHorizon, uSunColor, uSun, uMoon;
-      uniform float uNight, uTime, uCloudiness, uRainbow;
+      uniform float uNight, uTime, uCloudiness, uRainbow, uShower;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -59,6 +60,23 @@ export function createSky(light) {
         float star = step(0.9965, hash3(cell)) * smoothstep(0.42, 0.0, length(fract(dir * 95.0) - 0.5));
         float twinkle = 0.65 + 0.35 * sin(uTime * 2.0 + hash3(cell + 3.0) * 40.0);
         color += star * twinkle * uNight * smoothstep(0.02, 0.25, dir.y) * 1.6;
+
+        if (uShower > 0.0) {
+          // Estrelas cadentes: cada uma tem o seu ritmo, e nasce sempre noutro sítio.
+          vec2 here = vec2(atan(dir.x, dir.z), dir.y * 1.3);
+          for (int i = 0; i < 14; i++) {
+            float n = float(i);
+            float clock = uTime * (0.21 + n * 0.013) + n * 0.37;
+            float turn = floor(clock), t = fract(clock) * 2.4;
+            if (t > 1.0) continue;
+            vec2 from = vec2(hash(vec2(turn, n)) * 6.28 - 3.14, 0.45 + 0.6 * hash(vec2(n, turn + 5.0)));
+            vec2 way = normalize(vec2(0.8, -0.45 - 0.3 * hash(vec2(n, 2.0))));
+            vec2 rel = here - from - way * t * 0.75;
+            float back = clamp(-dot(rel, way), 0.0, 0.26);
+            float d = length(rel + way * back);
+            color += vec3(1.0, 0.95, 0.8) * smoothstep(0.0042 * (1.0 - back * 3.4), 0.0, d) * (1.0 - back * 3.7) * sin(t * 3.14) * uShower * 2.2;
+          }
+        }
 
         if (dir.y > 0.015) {
           vec2 p = dir.xz / (dir.y + 0.16) * 1.35 + uTime * vec2(0.006, 0.002);

@@ -22,6 +22,14 @@ export function weatherAt(day, hour) {
   return { rain, rainbow: after * sunny };
 }
 
+/** Chuva de estrelas: uma noite em cada cinco, das nove às quatro. A noite conta pelo dia em que começa. */
+export function starfall(day, hour) {
+  const night = hour < 12 ? day - 1 : day;
+  if (night % 5 !== 2) return 0;
+  const t = hour < 12 ? hour + 24 : hour;
+  return smoothstep(20.5, 21.2, t) * smoothstep(28, 27.4, t);
+}
+
 /** Riscos de chuva numa caixa que acompanha quem joga. */
 export function createRain(rng) {
   const seeds = new Float32Array(DROPS * 2 * 4);

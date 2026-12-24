@@ -28,6 +28,9 @@ const SKY_COINS = 40;
 const BATH = { seconds: 8, bond: 2 };
 const RIDE = { seconds: 10, bond: 2, first: 0.28, most: 0.75 };
 const SEA_GIFTS = [['concha', 2], ['madeira', 3], ['peixe', 1], ['novelo', 1], ['concha', 3], ['cristal', 1], ['semente', 4]];
+const PAW = { bond: 40, coins: 15, all: 150 }; // amizade que acende uma pedra
+const PUMPKIN = { days: 4, coins: 30, gifts: { sopa: 2, semente: 4 } };
+const STAR_BOND = 3;
 const VIEW = { fogueira: 1.9, termas: 0.75, baloico: 1.2 }; // de que lado fica a câmara
 const NIGHT = { from: 19.5, to: 5 };
 
@@ -38,11 +41,13 @@ const nightOf = ({ hour, day }) => (hour < NIGHT.to ? day - 1 : day);
 /** O que se faz com os bichos na fogueira, no café, no jardim de rosas, no miradouro, nas termas, no baloiço e no barco. */
 export function createSpots(game) {
   const { save, bag, clock, animals, events, world } = game;
-  const state = (save.spots = { tales: [], night: null, snack: null, tastes: {}, roses: {}, watered: {}, lanterns: 0, lit: null, done: {}, ...save.spots });
+  const state = (save.spots = { tales: [], night: null, snack: null, tastes: {}, roses: {}, watered: {}, lanterns: 0, lit: null, done: {}, paws: [], pumpkin: 0, ...save.spots });
   for (const [species, stage] of Object.entries(state.roses)) world.roses.grow(species, stage, true);
   world.lanterns.setCount(state.lanterns);
+  for (const species of state.paws) world.stones.light(species, true);
+  world.pumpkin.grow(state.pumpkin, true);
   let rising = null; // a lanterna que ainda vai a caminho do céu
-  const { fogueira, termas, baloico, barco, lanternas } = world.places;
+  const { pedras, praia, vizinho3, fogueira, termas, baloico, barco, lanternas } = world.places;
   let rest = null; // onde estás sentado: { id, t } e, no baloiço, a altura e a fase
 
   const company = () => animals.list.filter((a) => a.adopted && a.state.follow);
@@ -108,6 +113,74 @@ export function createSpots(game) {
   function leave() {
     if (rest.id === 'baloico') world.swing.rotation.x = game.player.object.rotation.x = 0;
     rest = null;
+  }
+
+  /** Cada pedra acende-se quando lhe apresentas um bicho dessa espécie de quem já sejas bom amigo. */
+  function stone({ species }) {
+    if (state.paws.includes(species)) return [];
+    const friends = animals.list.filter((a) => a.adopted && a.species === species);
+    const friend = friends.find((a) => a.state.follow && a.state.bond >= PAW.bond);
+    if (!friend) return [{ id: 'pedra', label: 'Ver a pata gravada', icon: '🐾', run: () => game.notify(friends.length ? `A pedra está à espera de ${friends[0].name}. Traz-lhe esse amigo quando forem mesmo chegados.` : 'Esta pata é de um bicho que ainda não vive contigo.') }];
+    return [{ id: 'pedra', label: `Apresentar à pedra: ${friend.name}`, icon: '🐾', run: () => {
+      state.paws.push(species);
+      world.stones.light(species);
+      animals.effects.burst('estrela', friend.body.above(), 10, { spread: 0.4 });
+      game.player.play('mimo');
+      const all = state.paws.length === world.stones.list.length;
+      game.addCoins(all ? PAW.all : PAW.coins);
+      game.notify(all ? `Todas as pedras acesas! De noite, a luz delas vê-se de longe. +${PAW.all} 🪙` : `A pata de ${friend.name} acendeu-se para sempre (${state.paws.length}/${world.stones.list.length}). +${PAW.coins} 🪙`);
+      events.emit('pedra', { species, n: state.paws.length });
+    } }];
+  }
+
+  /** A abóbora gigante: quatro dias de rega e no fim uma sopa para todos. */
+  function pumpkin() {
+    if (state.done.abobora === clock.day) return [];
+    if (state.pumpkin < PUMPKIN.days) return [{ id: 'abobora', label: 'Regar a abóbora', icon: '🎃', run: () => {
+      state.done.abobora = clock.day;
+      state.pumpkin += 1;
+      world.pumpkin.grow(state.pumpkin);
+      game.player.play('apanhar');
+      game.notify(state.pumpkin === PUMPKIN.days ? 'Que abóbora enorme! Amanhã já se pode colher.' : `A abóbora cresceu (${state.pumpkin}/${PUMPKIN.days}). Volta amanhã.`);
+      events.emit('abobora', { stage: state.pumpkin });
+    } }];
+    return [{ id: 'abobora', label: 'Colher a abóbora gigante', icon: '🎃', run: () => {
+      state.done.abobora = clock.day;
+      state.pumpkin = 0;
+      world.pumpkin.grow(0);
+      game.player.play('apanhar');
+      for (const [kind, n] of Object.entries(PUMPKIN.gifts)) bag.add(kind, n);
+      game.addCoins(PUMPKIN.coins);
+      for (const a of company()) comfort(a, 'fome', 40);
+      game.notify(`Deu sopa para todos! 🍲 +${PUMPKIN.gifts.sopa}, 🌱 +${PUMPKIN.gifts.semente}, +${PUMPKIN.coins} 🪙`);
+      events.emit('abobora', { stage: 0 });
+    } }];
+  }
+
+  /** Em noite de chuva de estrelas pede-se um desejo num sítio de onde se veja bem o céu. */
+  function wish(pos) {
+    if (!(world.weather.stars > 0.3) || state.done.estrelas === nightOf(clock)) return [];
+    if (![praia, lanternas, vizinho3].some((p) => Math.hypot(p.x - pos.x, p.z - pos.z) < p.r + 2)) return [];
+    return [{ id: 'estrela', label: 'Pedir um desejo às estrelas', icon: '🌠', run: () => {
+      state.done.estrelas = nightOf(clock);
+      const friends = company();
+      for (const a of friends) {
+        closer(a, STAR_BOND);
+        animals.effects.burst('estrela', a.body.above(), 6, { spread: 0.35 });
+      }
+      bag.add('cristal', 1);
+      game.player.play('mimo');
+      game.cam.pitch = -0.2;
+      game.notify(friends.length ? 'Todos fecharam os olhos ao mesmo tempo. E caiu um cristal do céu! 💎' : 'Fechaste os olhos e caiu um cristal do céu! 💎');
+      events.emit('estrelas', { friends: friends.length });
+    } }];
+  }
+
+  /** Avisa quando começa, uma vez por noite. */
+  function lookUp() {
+    if (!(world.weather.stars > 0.3) || state.done.aviso === nightOf(clock)) return;
+    state.done.aviso = nightOf(clock);
+    game.notify('Hoje chovem estrelas! Da praia, do farol ou do miradouro veem-se melhor. 🌠');
   }
 
   /** O mar deixa sempre qualquer coisa ao pé do barco; quem tem bom faro encontra a dobrar. */
@@ -193,8 +266,27 @@ export function createSpots(game) {
     else if (at <= STARS) game.notify('A tua lanterna ficou lá em cima. É mais uma estrela ✨');
   }
 
+  /** Os recantos com uma só coisa para fazer. */
+  function nook(pos) {
+    if (Math.hypot(lanternas.x - pos.x, lanternas.z - pos.z) < 3.4) {
+      if (!isNight(clock)) return [{ id: 'lanterna', label: 'Ver as lanternas', icon: '🏮', run: () => game.notify('Lançam-se depois de escurecer, uma por noite. Cada uma fica no céu como estrela.') }];
+      return state.lit === nightOf(clock) ? [] : [{ id: 'lanterna', label: 'Lançar uma lanterna', icon: '🏮', run: launch }];
+    }
+    if (Math.hypot(barco.x - pos.x, barco.z - pos.z) < 4) return state.done.barco === clock.day ? [] : [{ id: 'barco', label: 'Ver o que o mar trouxe', icon: '🌊', run: comb }];
+    for (const [id, place, r, label, icon] of [
+      ['fogueira', fogueira, 1.4, 'Sentar à fogueira', '🔥'],
+      ['termas', termas, 2.6, 'Entrar na água quente', '♨️'],
+      ['baloico', baloico, 1.6, 'Andar de baloiço', '🌸'],
+    ]) {
+      const seat = nearest(place.seats, pos, r);
+      if (seat) return [{ id, label, icon, run: () => sit(id, seat) }];
+    }
+    return [];
+  }
+
   return {
     update(dt) {
+      lookUp();
       if (rest && !game.player.seat) leave();
       if (rest) {
         rest.t += dt;
@@ -209,20 +301,14 @@ export function createSpots(game) {
     actions(pos) {
       const bush = world.roses.bushes.find((it) => Math.hypot(it.x - pos.x, it.z - pos.z) < 1.7);
       if (bush) return rose(bush);
-      if (Math.hypot(lanternas.x - pos.x, lanternas.z - pos.z) < 3.4) {
-        if (!isNight(clock)) return [{ id: 'lanterna', label: 'Ver as lanternas', icon: '🏮', run: () => game.notify('Lançam-se depois de escurecer, uma por noite. Cada uma fica no céu como estrela.') }];
-        return state.lit === nightOf(clock) ? [] : [{ id: 'lanterna', label: 'Lançar uma lanterna', icon: '🏮', run: launch }];
+      if (Math.hypot(pedras.x - pos.x, pedras.z - pos.z) < pedras.r + 1.5) {
+        const near = nearest(world.stones.list, pos, 1.5);
+        if (near) return stone(near);
       }
-      if (Math.hypot(barco.x - pos.x, barco.z - pos.z) < 4) return state.done.barco === clock.day ? [] : [{ id: 'barco', label: 'Ver o que o mar trouxe', icon: '🌊', run: comb }];
-      for (const [id, place, r, label, icon] of [
-        ['fogueira', fogueira, 1.4, 'Sentar à fogueira', '🔥'],
-        ['termas', termas, 2.6, 'Entrar na água quente', '♨️'],
-        ['baloico', baloico, 1.6, 'Andar de baloiço', '🌸'],
-      ]) {
-        const seat = nearest(place.seats, pos, r);
-        if (seat) return [{ id, label, icon, run: () => sit(id, seat) }];
-      }
-      return [];
+      if (Math.hypot(world.pumpkin.x - pos.x, world.pumpkin.z - pos.z) < 2.7) return pumpkin();
+      const sky = wish(pos);
+      if (sky.length) return [...sky, ...nook(pos)];
+      return nook(pos);
     },
     /** O que se faz já sentado. */
     seated() {

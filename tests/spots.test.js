@@ -5,6 +5,7 @@ import { createClock } from '../src/core/clock.js';
 import { newSave } from '../src/core/save.js';
 import { FAVOURITES, SHAKES, createSpots } from '../src/core/spots.js';
 import { ITEMS, createBag } from '../src/items/items.js';
+import { starfall } from '../src/world/weather.js';
 import { STARS } from '../src/world/lanterns.js';
 import { FIRESIDE } from '../src/quests/fireside.js';
 import { SPECIES } from '../src/animals/species/index.js';
@@ -15,7 +16,7 @@ function visit(species = 'gatinho') {
   const pet = { species, name: 'Mimi', adopted: true, body: { above: () => null }, state: { follow: true, bond: 10, needs: { fome: 20, carinho: 20, diversao: 20, sono: 50 } } };
   const player = { position: { x: 0, y: 0, z: 0 }, object: { rotation: { x: 0 } }, yaw: 0, seat: null, play() {}, sit({ x, z, seat }) { this.seat = seat; this.position = { x, y: 0, z }; } };
   const seen = [];
-  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0 }, barco: { x: -90, z: 0 }, termas: { seats: [{ x: 0, z: 90, yaw: 0, y: -0.1 }] }, baloico: { seats: [{ x: 0, z: -90, yaw: 0, y: 0.6 }] } }, swing: { rotation: { x: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
+  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0, r: 4 }, praia: { x: 300, z: 0, r: 5 }, vizinho3: { x: 400, z: 0, r: 3 }, pedras: { x: 200, z: 0, r: 5 }, barco: { x: -90, z: 0 }, termas: { seats: [{ x: 0, z: 90, yaw: 0, y: -0.1 }] }, baloico: { seats: [{ x: 0, z: -90, yaw: 0, y: 0.6 }] } }, weather: { stars: 0 }, pumpkin: { x: 0, z: 300, grow() {} }, stones: { list: [{ species, x: 204, z: 0 }], light() {} }, swing: { rotation: { x: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
   return { game, pet, seen, spots: createSpots(game) };
 }
 
@@ -122,4 +123,40 @@ test('com um bicho a farejar, o mar dá a dobrar, uma vez por dia', () => {
   }
   assert.equal(together.game.bag.count('novelo'), 2 * alone.game.bag.count('novelo'));
   assert.equal(alone.game.bag.count('novelo'), 1);
+});
+
+test('uma pedra só se acende com um amigo chegado da espécie dela', () => {
+  const { game, pet, spots } = visit();
+  const at = { x: 203, z: 0 };
+  spots.actions(at)[0].run();
+  assert.deepEqual(game.save.spots.paws, []);
+  pet.state.bond = 40;
+  spots.actions(at)[0].run();
+  assert.deepEqual(game.save.spots.paws, ['gatinho']);
+  assert.deepEqual(spots.actions(at), []);
+});
+
+test('a abóbora leva quatro dias a crescer e um a colher', () => {
+  const { game, spots } = visit();
+  for (let day = 0; day < 5; day++) {
+    assert.equal(game.bag.count('sopa'), 0);
+    spots.actions({ x: 0, z: 301 })[0].run();
+    assert.deepEqual(spots.actions({ x: 0, z: 301 }), []);
+    game.clock.skip(24);
+  }
+  assert.equal(game.bag.count('sopa'), 2);
+  assert.equal(game.save.spots.pumpkin, 0);
+});
+
+test('há uma noite de estrelas em cada cinco e só um desejo por noite', () => {
+  assert.equal([1, 2, 3, 4, 5, 6, 7].filter((day) => starfall(day, 22) === 1).length, 2);
+  assert.equal(starfall(3, 2), 1); // a madrugada ainda é da noite do dia 2
+  assert.equal(starfall(2, 2), 0);
+  const { game, spots } = visit();
+  const wishes = () => spots.actions({ x: 300, z: 0 }).filter((a) => a.id === 'estrela');
+  assert.equal(wishes().length, 0);
+  game.world.weather.stars = 1;
+  wishes()[0].run();
+  assert.equal(wishes().length, 0);
+  assert.equal(game.bag.count('cristal'), 1);
 });

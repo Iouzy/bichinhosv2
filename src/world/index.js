@@ -13,7 +13,7 @@ import { createPickups } from './pickups.js';
 import { createAmbience } from './ambience.js';
 import { createFauna } from './fauna.js';
 import { SEASON_DAYS, SEASONS, seasonAt } from './seasons.js';
-import { createRain, weatherAt } from './weather.js';
+import { createRain, starfall, weatherAt } from './weather.js';
 import { createDetails, createFestive, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
 import { createVintage } from './vintage.js';
@@ -164,7 +164,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     { species: 'tartaruga', x: -4, z: 80, r: 6 },
   ];
 
-  const weather = { rain: 0, snow: 0, rainbow: 0 };
+  const weather = { rain: 0, snow: 0, rainbow: 0, stars: 0 };
   const season = {};
   // ?estacao=inverno mostra logo essa estação.
   const asked = SEASONS.findIndex((s) => s.id === new URLSearchParams(globalThis.location?.search ?? '').get('estacao'));
@@ -183,6 +183,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     const day = clock?.day ?? 1;
     Object.assign(season, asked < 0 ? seasonAt(day, hour) : seasonAt((asked + 4) * SEASON_DAYS + 3, 0));
     Object.assign(weather, weatherAt(day, hour));
+    weather.stars = starfall(day, hour) * (1 - weather.rain);
+    sky.uniforms.uShower.value = weather.stars;
     // No inverno a chuva cai como neve.
     const wet = weather.rain;
     weather.snow = season.winter > 0.5 ? wet : 0;
@@ -256,7 +258,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
-    details.update(light.night, anchor);
+    details.update(dt, elapsed, light.night, anchor);
     cave.update(light.night);
     beach.update(elapsed, light.night, wet, playerPos);
     roses.update(dt, light.night, playerPos);
@@ -296,6 +298,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     cinema: vintage.state,
     /** O baloiço: `rotation.x` é o ângulo das cordas. */
     swing: details.swing,
+    stones: details.stones,
+    pumpkin: details.pumpkin,
     /** Roseiras, uma por espécie: `bushes` e `grow(species, 0..5, now)`. */
     roses,
     /** Lanternas de papel: `launch(pos)` solta uma e `setCount(n)` diz quantas já são estrelas. */
