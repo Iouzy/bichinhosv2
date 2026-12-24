@@ -81,6 +81,15 @@ export class Critter {
 
   begin(kind, data = {}) { this.dropGift(); this.task = { kind, t: 0, ...data }; this.wakeUp(); }
 
+  /** Larga tudo o que tinha em mãos, sem deixar tigelas nem novelos para trás. */
+  quit() {
+    this.task?.bowl?.hide();
+    this.task?.yarn?.hide();
+    this.dropGift();
+    this.task = null; this.asleep = false; this.bed = this.booked = null;
+    this.body.play('parado');
+  }
+
   // ---- decidir -------------------------------------------------------------
 
   update(dt, { night, player, playerSpeed, slot }) {
@@ -92,6 +101,9 @@ export class Critter {
       if (life.grow(state, dt)) this.herd.grew(this);
       body.setGrowth(state.growth);
     }
+
+    // Se foste para longe de repente, larga o que estava a fazer e vai ter contigo.
+    if (state.adopted && state.follow && this.task && d > 28) { this.quit(); this.herd.fetch(this); }
 
     if (this.boxed) this.stayInBox(dt, d, player);
     else if (this.task) this.doTask(dt, player, playerSpeed);
@@ -310,8 +322,9 @@ export class Critter {
     task.t += dt;
     switch (task.kind) {
       case 'festas':
-        this.stop();
-        this.turnTo(player, dt);
+        // Num abraço encosta-se mesmo a ti.
+        if (task.hug && task.t < 1.2 && flat(player, this.position) > body.radius + 0.42) this.go(player.x, player.z, { near: body.radius + 0.4 });
+        else { this.stop(); this.turnTo(player, dt); }
         if (task.t > 3) this.task = null;
         break;
       case 'comer':
@@ -338,6 +351,7 @@ export class Critter {
       case 'apanhada': this.tag(dt); break;
       case 'ola': this.sayHello(dt); break;
       case 'cama': this.toBed(player, playerSpeed); break;
+      case 'regresso': this.comeBack(player); break;
       case 'prenda': this.bringGift(player); break;
       case 'truque': this.showTrick(dt, player); break;
       case 'fugir':
@@ -349,6 +363,27 @@ export class Critter {
         break;
       default: this.task = null;
     }
+  }
+
+  /** Corre para ti e salta de contente. */
+  comeBack(player) {
+    const { task, body } = this;
+    body.setMood('apaixonado');
+    if (task.t < task.delay) return;
+    if (!task.met) {
+      if (flat(player, this.position) > body.radius + 0.9 && task.t < 7) { this.go(player.x, player.z, { run: true, near: body.radius + 0.8 }); return; }
+      task.met = true; task.t = task.delay;
+      this.stop();
+      body.play('saltar');
+      this.herd.effects.burst('coracao', body.above(), 6, { spread: 0.3 });
+      return;
+    }
+    this.turnTo(player);
+    if (task.t < task.delay + 1.1) return;
+    this.task = null;
+    this.wait = 2;
+    body.play('festas');
+    task.done?.();
   }
 
   /** Vai farejar ali ao lado, encontra qualquer coisa e volta com ela na boca. */

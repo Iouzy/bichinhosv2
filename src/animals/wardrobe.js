@@ -25,6 +25,7 @@ export const WARDROBE = [
     { id: 'laco', name: 'Laço', icon: '🎀', tintable: true, color: '#e23d4e' },
     { id: 'coleira', name: 'Coleira com guizo', icon: '🔔', tintable: true, color: '#3d7fd4' },
     { id: 'cachecol', name: 'Cachecol', icon: '🧣', tintable: true, color: '#d9483b' },
+    { id: 'medalha', name: 'Medalha do coração', icon: '🏅', tintable: true, color: '#e23d4e', bond: 95 },
     { id: 'lenco', name: 'Lenço', icon: '🟥', tintable: true, color: '#d9384f' },
   ] },
   { slot: 'corpo', name: 'Corpo', options: [
@@ -288,6 +289,12 @@ const NECK = {
     const wrap = neckTube(m, 0.0165, { extra: 0.004, drop: 0.002 });
     const band = (g) => { const p = g.attributes.position, k = g.attributes.color, s = new THREE.Color(stripe); for (let i = 0; i < p.count; i++) if (sin((m.neck.y - p.getY(i)) * 260) > 0.35) k.setXYZ(i, s.r, s.g, s.b); return g; };
     return [paintAll(wrap, c), band(end(0.42, 0.1, 0.075)), band(end(0.62, 0.32, 0.055)), paintAll(toFront(m, ball(0.019, 0, 0, 0.004, [1, 1, 0.7]), { out: 0.008, angle: 0.5 }), shade(c, 0.88))];
+  },
+  medalha(m, c) {
+    const heart = new THREE.Shape(Array.from({ length: 36 }, (_, i) => { const t = (i / 36) * PI * 2; return new THREE.Vector2(sin(t) ** 3 * 0.011, (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)) * 0.0007); }));
+    const disc = new THREE.CylinderGeometry(0.022, 0.022, 0.006, 32).rotateX(PI / 2).translate(0, -0.024, 0.009);
+    const mark = new THREE.ExtrudeGeometry(heart, { depth: 0.003, bevelEnabled: false }).translate(0, -0.024, 0.012);
+    return [paintAll(neckTube(m, 0.006), c), paintAll(toFront(m, disc), GOLD), paintAll(toFront(m, new THREE.TorusGeometry(0.022, 0.0026, 8, 32).translate(0, -0.024, 0.011)), '#c98f1f'), paintAll(toFront(m, mark), c)];
   },
   lenco: (m, c) => [paintAll(neckTube(m, 0.0085, { extra: 0.001 }), c)],
 };

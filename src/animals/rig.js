@@ -13,6 +13,11 @@ export function expandBones(bones) {
 }
 
 const cache = new Map();
+let coarse = 1;
+
+/** Malhas mais leves para telemóvel: 1 é o detalhe todo; 1.4 fica com cerca de metade dos triângulos. */
+export function setBodyDetail(factor) { coarse = factor; }
+
 
 /** Forma da espécie (malha, pele e ossos). Só se calcula uma vez; os bichos partilham-na. */
 export function buildShape(species) {
@@ -20,7 +25,7 @@ export function buildShape(species) {
   const bones = expandBones(species.bones);
   const boneIndex = new Map(bones.map((b, i) => [b.name, i]));
   const body = new Body(species.shapes);
-  let { positions, normals, index } = body.mesh(species.cell ?? 0.0075);
+  let { positions, normals, index } = body.mesh((species.cell ?? 0.0075) * coarse);
   let weights = body.weights(positions, index, boneIndex, bones.length);
   let tips = null;
   if (species.spines) ({ positions, normals, index, weights, tips } = addSpines(species.spines, { positions, normals, index, weights }, bones.length));

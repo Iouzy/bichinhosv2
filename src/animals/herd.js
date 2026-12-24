@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { Animal } from './Animal.js';
+import { setBodyDetail } from './rig.js';
 import { SPECIES } from './species/index.js';
 import { Critter } from './life/Critter.js';
-import { createEffects } from './life/effects.js';
+import { createEffects, createThought } from './life/effects.js';
 import { createBowl, createYarn } from './life/props.js';
 import { WARDROBE, findOption, wool } from './wardrobe.js';
 import * as life from './life/needs.js';
-import { KNOWN_AT, natureOf } from './life/nature.js';
+import { KNOWN_AT, findGift, natureOf } from './life/nature.js';
+import * as story from './life/story.js';
 import * as school from './life/tricks.js';
 
 const MAX_PER_SPECIES = 3;
@@ -20,6 +22,7 @@ const FOOD_NAMES = { racao: 'ração', cenoura: 'cenouras', milho: 'milho', maca
 
 /** Todos os bichos da ilha: os que vivem contigo e os que ainda andam à solta. */
 export function createAnimals(game) {
+  setBodyDetail(game.quality === 'baixa' ? 1.45 : 1);
   return new Herd(game);
 }
 
@@ -31,6 +34,7 @@ class Herd {
     this.group.add(this.effects.group);
     this.saved = game.save.animals = life.normalise(game.save.animals, SPECIES);
     this.list = [];
+    this.unborn = [];
     this.bowls = [];
     this.yarns = [];
     this.face = new THREE.Vector3();
@@ -44,10 +48,18 @@ class Herd {
     const away = game.save.lastSeen ? (Date.now() - game.save.lastSeen) / 3.6e6 : 0;
     for (const state of this.saved.list) {
       if (state.adopted && away > 0.02) life.drainAway(state, away);
-      this.spawn(state);
+      // Quem ainda anda à solta nasce a seguir, um de cada vez, para o jogo abrir depressa.
+      if (state.adopted || state.species === 'gatinho') this.spawn(state);
+      else this.unborn.push(state);
     }
     for (const habitat of this.habitats()) this.populate(habitat);
-    if (away > 1) this.list.filter((a) => a.adopted && a.state.follow).forEach((a, i) => this.welcome(a, i));
+    this.away = away;
+    this.latest = [];
+    this.thought = createThought();
+    this.group.add(this.thought.sprite);
+    for (const name of ['animal:brincou', 'animal:comeu', 'animal:truque', 'animal:aula', 'animal:vestiu']) {
+      game.events.on(name, (e) => e.animal && this.answered(name, e));
+    }
 
     game.events.on('dormiu', () => this.slept());
   }
@@ -122,7 +134,7 @@ class Herd {
     const pool = free.length ? free : looks;
     const state = life.newAnimal(species, `${species}-${this.saved.next++}`, pool[Math.floor(Math.random() * pool.length)]);
     this.saved.list.push(state);
-    this.spawn(state);
+    this.unborn.push(state);
   }
 
   /** Traz para perto quem ficou longe, por trás de ti para não se ver aparecer. */
@@ -150,11 +162,7 @@ class Herd {
       if (!a.adopted) continue;
       // Os que ficam em casa andam no alpendre ou lá dentro, conforme onde estiveres.
       if (!a.state.follow && now !== null && now !== 'casa') continue;
-      a.task?.bowl?.hide();
-      a.task?.yarn?.hide();
-      a.dropGift();
-      a.task = null; a.asleep = false; a.bed = a.booked = null;
-      a.body.play('parado');
+      a.quit();
       if (a.state.follow) { this.fetch(a, 1.6); continue; }
       const at = now === 'casa' ? rooms.casa.spots.bichos : places.casa;
       a.home = { x: at.x, z: at.z, r: now === 'casa' ? 1.2 : 6 };
@@ -181,6 +189,8 @@ class Herd {
     this.effects.burst('coracao', a.body.above(), 6, { spread: 0.3 });
     this.effects.burst('coracao', b.body.above(), 6, { spread: 0.3 });
     this.game.notify(`${a.name} e ${b.name} são grandes amigos! 💕`);
+    this.remember(a, 'amigo', b.name);
+    this.remember(b, 'amigo', a.name);
     this.game.events.emit('animal:amigos', { animal: a, other: b });
   }
 
@@ -264,7 +274,8 @@ class Herd {
       if (animal.state.trust >= 45) wild.unshift({ id: 'festas', label: 'Fazer festas', icon: '💛' });
       return wild;
     }
-    const out = [{ id: 'festas', label: 'Fazer festas', icon: '💛' }, eat, { id: 'brincar', label: 'Brincar', icon: '🧶' }];
+    const hug = animal.state.bond >= 45;
+    const out = [{ id: 'festas', label: hug ? 'Dar um abraço' : 'Fazer festas', icon: hug ? '🤗' : '💛' }, eat, { id: 'brincar', label: 'Brincar', icon: '🧶' }];
     if (animal.state.needs.fome < 45 && food) out.unshift(...out.splice(1, 1));
     out.push({ id: 'truques', label: 'Truques', icon: '🎓' });
     out.push(animal.state.follow ? { id: 'ficar', label: 'Fica em casa', icon: '🏡' } : { id: 'seguir', label: 'Vem comigo', icon: '👣' });
@@ -304,10 +315,16 @@ class Herd {
     animal.begin('truque', { trick, ok, done: () => {
       if (!ok) { this.emote(animal, 'espanto'); return; }
       this.effects.burst(learned ? 'estrela' : 'coracao', body.above(), learned ? 10 : 3, { spread: 0.35, life: 1.6 });
+      if (learned) {
+        this.remember(animal, 'truque', id);
+        if (school.TRICKS.every((t) => school.knows(state, t.id))) this.remember(animal, 'artista');
+      }
       if (learned) this.game.notify(`${animal.name} aprendeu ${trick.lesson}!`);
       this.pleased(animal, 'truque');
       this.game.events.emit('animal:truque', { animal, trick: id, learned });
     } });
+    const wasKnown = !learned && school.knows(state, id);
+    if (!wasKnown) this.game.events.emit('animal:aula', { animal, trick: id });
     body.setMood('feliz');
     life.fill(state, 'diversao', 8);
     state.needs.sono = Math.max(8, state.needs.sono - 1.5);
@@ -334,7 +351,8 @@ class Herd {
           animal.position.x = player.position.x + out.x * 0.75;
           animal.position.z = player.position.z + out.z * 0.75;
         }
-        this.wear(animal, 'pescoco', 'laco', wool(state.species));
+        this.dressed(animal, 'pescoco', 'laco', wool(state.species));
+        this.remember(animal, 'adotado');
         animal.begin('festas');
         body.setMood('apaixonado');
         body.play('saltar');
@@ -343,9 +361,10 @@ class Herd {
         break;
       }
       case 'festas': {
-        if (!animal.asleep) { animal.begin('festas'); body.setMood('apaixonado'); body.play('festas'); }
-        this.effects.burst('coracao', body.above(), 4);
-        if (state.adopted) { life.fill(state, 'carinho', 24); this.pleased(animal, 'festas'); }
+        const hug = state.adopted && state.bond >= 45;
+        if (!animal.asleep) { animal.begin('festas', { hug }); body.setMood('apaixonado'); body.play('festas'); }
+        this.effects.burst('coracao', body.above(), hug ? 9 : 4);
+        if (state.adopted) { life.fill(state, 'carinho', hug ? 36 : 24); this.pleased(animal, 'festas'); }
         else this.addTrust(animal, animal.lastPet && performance.now() - animal.lastPet < 8000 ? 2 : 12);
         animal.lastPet = performance.now();
         events.emit('animal:festas', { animal });
@@ -411,7 +430,7 @@ class Herd {
       else this.addTrust(animal, treat ? 24 : 34);
       this.pleased(animal, 'comer');
       if (state.adopted && treat) life.fill(state, 'carinho', 8);
-      events.emit('animal:comeu', { animal });
+      events.emit('animal:comeu', { animal, kind });
     } });
     body.setMood('feliz');
   }
@@ -443,6 +462,7 @@ class Herd {
     life.fill(animal.state, 'carinho', 6);
     this.game.notify(`${animal.name} encontrou uma prenda para ti: ${FOOD_ICONS[kind] ?? GIFT_ICONS[kind]} +1`);
     events.emit('item:apanhado', { kind, n: 1 });
+    this.remember(animal, 'prenda', kind);
     events.emit('animal:prenda', { animal, kind });
   }
 
@@ -475,6 +495,8 @@ class Herd {
       bond: Math.round(state.bond),
       trust: Math.round(state.trust),
       nature: state.known ? { id: state.nature, name: natureOf(state).name, icon: natureOf(state).icon } : null,
+      level: { index: story.levelOf(state), name: story.LEVELS[story.levelOf(state)].name },
+      request: this.saved.request?.animal === animal.id ? story.describeRequest(this.saved.request) : null,
       friend: this.friendOf(animal)?.name ?? null,
       wish: state.adopted ? null : life.WISHES[state.species] ?? null,
       needs: Object.entries(life.NEEDS).map(([id, n]) => ({ id, label: n.label, icon: n.icon, value: Math.round(state.needs[id]) })),
@@ -491,12 +513,21 @@ class Herd {
   wornColor(animal, slot) { return animal.state.wear?.[slot]?.color ?? null; }
 
   wear(animal, slot, id = null, color = null) {
-    if (id && !findOption(slot, id)) return false;
-    (animal.state.wear ??= {})[slot] = id ? { id, color } : null;
-    animal.body.wear(slot, id, color);
-    if (id) this.pleased(animal, 'vestir');
+    const option = id && findOption(slot, id);
+    if (id && !option) return false;
+    if (option?.bond > animal.state.bond) {
+      this.game.notify(`${option.name}: só para quando forem inseparáveis.`);
+      return false;
+    }
+    this.dressed(animal, slot, id, color);
+    if (id) { this.pleased(animal, 'vestir'); this.remember(animal, 'vestido'); }
     this.game.events.emit('animal:vestiu', { animal, slot, id });
     return true;
+  }
+
+  dressed(animal, slot, id, color) {
+    (animal.state.wear ??= {})[slot] = id ? { id, color } : null;
+    animal.body.wear(slot, id, color);
   }
 
   rename(animal, name) { animal.state.name = String(name).trim().slice(0, 16) || animal.state.name; }
@@ -528,10 +559,103 @@ class Herd {
     animal.go(h.x + (x - h.x) * k, h.z + (z - h.z) * k, { run: true, near: 0.4 });
   }
 
-  welcome(animal, i) {
-    animal.begin('festas');
-    animal.body.play('saltar');
-    setTimeout(() => this.effects.burst('coracao', animal.body.above(), 6, { spread: 0.3 }), 600 + i * 250);
+  // ---- a vossa história --------------------------------------------------------
+
+  remember(animal, kind, what = null) {
+    if (story.remember(animal.state, kind, this.game.clock.day, what)) this.game.events.emit('animal:memoria', { animal, kind });
+  }
+
+  /** O que este bicho já viveu contigo: [{ id, day, icon, text }], do mais antigo para o mais recente. */
+  memories(animal) { return story.memoriesOf(animal.state); }
+
+  /** O que se passou enquanto estiveste fora: [{ animal, icon, text, gift: { kind, n } | null }]. Lê-se uma só vez. */
+  news() {
+    const { latest } = this;
+    this.latest = [];
+    return latest;
+  }
+
+  /** Ao voltares, vêm todos a correr e contam o que fizeram. Nunca há zangas por teres estado fora. */
+  welcome() {
+    const { away } = this;
+    this.away = 0;
+    if (away < 1) return;
+    const { bag, events } = this.game;
+    const { yaw } = this.game.player, p = this.game.player.position;
+    const find = (id) => this.list.find((a) => a.id === id);
+    this.latest = story.newsWhileAway(this.saved.list, away, { name: (state) => find(state.id)?.name ?? '' })
+      .map((line) => ({ ...line, animal: find(line.animal), gift: line.gift && { kind: line.gift, n: 1 } }));
+    if (!this.latest.length) return;
+    for (const { gift } of this.latest) if (gift) bag.add(gift.kind, gift.n);
+    const pets = this.list.filter((a) => a.adopted && a.state.follow);
+    pets.forEach((a, i) => {
+      if (!this.room(p)) {
+        // Chegam da frente, abertos em leque, para os veres correr para ti.
+        const angle = yaw + (i - (pets.length - 1) / 2) * 0.35;
+        this.dropNear(a, { x: p.x + Math.sin(angle) * 7, z: p.z + Math.cos(angle) * 7 }, 0.8);
+      }
+      a.begin('regresso', { delay: i * 0.2 });
+      this.remember(a, 'regresso');
+    });
+    // Se nenhum ecrã as ler agora, as notícias contam-se em avisos.
+    events.emit('animais:regresso', {});
+    const left = this.news();
+    if (!left.length) return;
+    this.game.notify(`${left[0].text} ${left[0].icon}`);
+    this.game.notify(`Guardaram isto para ti: ${left.filter((l) => l.gift).map((l) => FOOD_ICONS[l.gift.kind] ?? GIFT_ICONS[l.gift.kind]).join(' ')}`);
+  }
+
+  /** Uma vez por dia, um dos teus bichos quer uma coisa. Se não lha deres, não faz mal. */
+  daily() {
+    const { clock, world } = this.game;
+    if (this.saved.request?.day === clock.day) return;
+    this.saved.request = story.newRequest(this.saved.list, clock.day, {
+      treatsOf: (state) => [SPECIES[state.species].food, ...SPECIES[state.species].treats],
+      places: world.places,
+    });
+    const animal = this.asking();
+    if (animal) this.game.notify(`${animal.name} tem um pedido. ${story.describeRequest(this.saved.request).text} ${story.describeRequest(this.saved.request).icon}`);
+  }
+
+  /** O bicho com um pedido por cumprir, ou null. */
+  asking() {
+    const { request } = this.saved;
+    return request && !request.done ? this.list.find((a) => a.id === request.animal && a.adopted) ?? null : null;
+  }
+
+  answered(event, { animal, kind = null }) {
+    if (story.fulfils(this.saved.request, event, { animal: animal.id, kind })) this.grant(animal);
+  }
+
+  grant(animal) {
+    const { request } = this.saved, { state, body } = animal;
+    request.done = true;
+    state.bond = Math.min(100, state.bond + 6);
+    body.setMood('apaixonado');
+    this.effects.burst('coracao', body.above(), 8, { spread: 0.35, life: 1.8 });
+    this.game.notify(`${animal.name} adorou! A vossa ligação ficou mais forte 💛`);
+    this.remember(animal, 'pedido');
+    if (request.id === 'mar') this.remember(animal, 'mar');
+    this.game.events.emit('animal:pedido', { animal, id: request.id });
+  }
+
+  /** Repara nos momentos que valem a pena guardar. */
+  notice(animal) {
+    const { state } = animal;
+    if (!state.adopted) return;
+    const up = story.levelUp(state);
+    if (up) {
+      this.effects.burst('estrela', animal.body.above(), 10, { spread: 0.4, life: 1.8 });
+      this.game.notify(up.name === 'Inseparáveis' ? `Tu e ${animal.name} são inseparáveis! ${up.gain} ${up.icon}` : `Tu e ${animal.name}: ${up.name.toLowerCase()}! ${up.gain} ${up.icon}`);
+      this.game.events.emit('animal:nivel', { animal, level: up.index, name: up.name });
+      if (up.index === story.LEVELS.length - 1) this.remember(animal, 'inseparaveis');
+    }
+    if (life.stage(state) === 'adulto') this.remember(animal, 'adulto');
+    if (this.game.world.weather?.snow > 0.5 && state.follow && !animal.room) this.remember(animal, 'neve');
+    if (animal !== this.asking() || !state.follow) return;
+    const place = this.game.world.places[story.describeRequest(this.saved.request).place];
+    const p = this.game.player.position;
+    if (place && Math.hypot(p.x - place.x, p.z - place.z) < place.r + 1 && animal.position.distanceTo(p) < 6) this.grant(animal);
   }
 
   grew(animal) {
@@ -543,6 +667,10 @@ class Herd {
 
   slept() {
     for (const a of this.list) if (a.adopted) { a.state.needs.sono = 100; a.wakeUp(); }
+    // Um grande amigo acorda-te com uma prenda.
+    const friends = this.list.filter((a) => a.adopted && a.state.follow && a.state.bond >= 70);
+    const waker = friends[Math.floor(Math.random() * friends.length)];
+    if (waker) waker.begin('regresso', { delay: 0.6, done: () => this.receive(waker, findGift()) });
     for (const h of this.habitats()) this.populate(h);
   }
 
@@ -597,8 +725,13 @@ class Herd {
     this.last.copy(p);
     this.face.set(p.x, p.y + 1.05, p.z);
 
+    if (this.unborn.length) this.spawn(this.unborn.shift());
     this.crossDoor();
     this.lessons(dt);
+    if (!this.game.waiting) {
+      if (this.away) this.welcome();
+      this.daily();
+    }
 
     const night = clock.hour < 6 || clock.hour >= 21.5;
     const followers = this.list.filter((a) => a.adopted && a.state.follow);
@@ -606,6 +739,7 @@ class Herd {
       const i = followers.indexOf(a), row = Math.floor(i / 3);
       const slot = { r: 1.7 + row * 1.1, angle: ((i % 3) - (Math.min(3, followers.length - row * 3) - 1) / 2) * 0.75 };
       this.discover(a);
+      this.notice(a);
       a.update(dt, { night, player: p, playerSpeed: this.speed, slot });
     }
     for (const a of this.list) {
@@ -615,6 +749,14 @@ class Herd {
       if (d < 45) a.body.update(dt);
     }
     for (const y of this.yarns) y.update(dt, this.game.world);
+    const asking = this.asking();
+    const show = asking && !asking.asleep && asking.position.distanceTo(p) < 14;
+    this.thought.show(show ? story.describeRequest(this.saved.request).icon : null);
+    if (show) {
+      const { sprite } = this.thought;
+      asking.body.above(sprite.position).y += 0.32 + 0.025 * Math.sin(performance.now() / 420);
+      sprite.scale.setScalar(0.46);
+    }
     this.effects.update(dt);
     if (this.day !== clock.day) {
       this.day = clock.day;
