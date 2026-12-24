@@ -24,6 +24,7 @@ const MEMORIES = {
   nasceu: { icon: '🐣', text: (names) => `Nasceu na ilha, da família de ${names}.` },
   cria: { icon: '🍼', text: (name) => `Teve uma cria: ${name}.` },
   escondidas: { icon: '🙈', text: () => 'Jogou às escondidas contigo.' },
+  roda: { icon: '💃', text: () => 'Dançou em roda contigo e com os amigos.' },
   porsol: { icon: '🌇', text: () => 'Viu o pôr do sol contigo.' },
   inseparaveis: { icon: '🏅', text: () => 'Ficaram inseparáveis.' },
 };

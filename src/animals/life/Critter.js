@@ -267,6 +267,7 @@ export class Critter {
   /** Procura um amigo ou um brinquedo por perto. */
   socialise() {
     if (this.onWater() || this.state.needs.sono < 30) return false;
+    if (Math.random() < 0.3 && this.herd.playTogether?.(this)) return true;
     const pal = this.herd.palFor(this);
     if (pal && Math.random() < 0.65) {
       if (Math.random() < 0.5) this.herd.chaseGame(this, pal);
@@ -354,6 +355,7 @@ export class Critter {
       case 'apanhada': this.tag(dt); break;
       case 'ola': this.sayHello(dt); break;
       case 'cama': this.toBed(player, playerSpeed); break;
+      case 'jogo': if (task.game.ended) this.task = null; else task.game.guide(this, dt); break;
       case 'esconder': this.hideOut(dt, player); break;
       case 'companhia': this.keepCompany(player, playerSpeed); break;
       case 'regresso': this.comeBack(player); break;
