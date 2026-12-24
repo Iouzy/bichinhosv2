@@ -4,7 +4,7 @@ export { CHAPTERS };
 
 const FIRST_ENDING = CHAPTERS.findIndex((c) => c.end) + 1;
 
-/** Desejos do dia: três por dia de jogo, sem castigo por não os cumprir. */
+/** O que se pode desejar num dia (ver days.js). */
 export const WISHES = [
   { id: 'festas', text: 'Faz festas aos teus bichos', event: 'animal:festas', n: 3 },
   { id: 'comer', text: 'Dá de comer a um bicho', event: 'animal:comeu', n: 1 },
@@ -16,18 +16,10 @@ export const WISHES = [
   { id: 'truque', text: 'Faz um truque com um bicho', event: 'animal:truque', n: 1 },
   { id: 'conversa', text: 'Conversa com 2 vizinhos', event: 'conversa', n: 2 },
 ];
-export const WISH_REWARD = 6;
-
-/** Os três desejos de um dia: o mesmo dia dá sempre os mesmos. */
-export function wishesFor(day) {
-  const start = (day * 4) % WISHES.length;
-  return [0, 1, 2].map((i) => WISHES[(start + i) % WISHES.length]);
-}
-
 const matches = (step, name, data) => step.event === name && (!step.species || data.animal?.species === step.species) && Object.entries(step.match ?? {}).every(([k, v]) => data[k] === v);
 
 export function createQuests(game) {
-  const state = (game.save.quests ??= { chapter: 0, step: 0, n: 0, day: 0, wishes: {}, told: 0 });
+  const state = (game.save.quests ??= { chapter: 0, step: 0, n: 0, told: 0 });
 
   let pendingEnd = null;
 
@@ -45,7 +37,9 @@ export function createQuests(game) {
     return text.replaceAll('{gatinho}', cat?.name || 'O gatinho');
   }
 
-  const current = () => CHAPTERS[state.chapter]?.steps[state.step] ?? null;
+  /** Quantas cartas ainda faltam para abrir o próximo capítulo. */
+  const missing = () => Math.max(0, (CHAPTERS[state.chapter]?.letters ?? 0) - (game.save.days?.letters ?? 0));
+  const current = () => (missing() ? null : CHAPTERS[state.chapter]?.steps[state.step] ?? null);
 
   function advance() {
     const chapter = CHAPTERS[state.chapter];
@@ -63,23 +57,7 @@ export function createQuests(game) {
     while (current()?.done?.(game)) advance();
   }
 
-  function newDay() {
-    if (state.day === game.clock.day) return;
-    state.day = game.clock.day;
-    state.wishes = {};
-  }
-
   game.events.on('*', (data, name) => {
-    newDay();
-    for (const wish of wishesFor(state.day)) {
-      const had = state.wishes[wish.id] ?? 0;
-      if (wish.event !== name || had >= wish.n) continue;
-      state.wishes[wish.id] = had + 1;
-      if (had + 1 === wish.n) {
-        game.addCoins(WISH_REWARD);
-        game.notify(`Desejo cumprido: ${wish.text.toLowerCase()} (+${WISH_REWARD} 🪙)`);
-      }
-    }
     const step = current();
     if (step && !step.manual && matches(step, name, data)) {
       state.n += 1;
@@ -90,6 +68,7 @@ export function createQuests(game) {
   skipDone();
 
   return {
+    missing,
     /** O passo atual, para mostrar no ecrã e no mapa. */
     now() {
       const step = current();
@@ -105,7 +84,7 @@ export function createQuests(game) {
         return { title, pages: end.map(fill) };
       }
       const chapter = CHAPTERS[state.chapter];
-      if (!chapter || state.told > state.chapter) return null;
+      if (!chapter || missing() || state.told > state.chapter) return null;
       state.told = state.chapter + 1;
       return { title: chapter.title, pages: chapter.pages.map(fill) };
     },
@@ -116,10 +95,6 @@ export function createQuests(game) {
     },
     /** Os pedaços do fio e quais já voltaram; os novos só contam depois do primeiro final. */
     wool: () => Object.entries(state.chapter >= FIRST_ENDING ? { ...WOOL, ...NEW_WOOL } : WOOL).map(([species, color]) => ({ species, color, found: game.animals.list.some((a) => a.adopted && a.species === species) })),
-    wishes() {
-      newDay();
-      return wishesFor(state.day).map((w) => ({ ...w, had: Math.min(w.n, state.wishes[w.id] ?? 0) }));
-    },
-    chapters: () => CHAPTERS.map((c, i) => ({ title: c.title, done: i < state.chapter, current: i === state.chapter })),
+    chapters: () => CHAPTERS.map((c, i) => ({ title: c.title, done: i < state.chapter, current: i === state.chapter && !missing() })),
   };
 }

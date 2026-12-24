@@ -16,6 +16,7 @@ export const ITEMS = {
   maca: { name: 'Maçãs', icon: '🍎', price: 2, buy: 4 },
   milho: { name: 'Milho', icon: '🌽', price: 2, buy: 4 },
   biscoito: { name: 'Biscoitos', icon: '🍪', buy: 6 },
+  cristal: { name: 'Cristal', icon: '💎', price: 16 },
   novelo: { name: 'Novelo de lã', icon: '🧶', buy: 15 },
 };
 

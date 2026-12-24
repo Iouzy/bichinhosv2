@@ -2,6 +2,7 @@ import { STYLES, normalizeLook } from '../player/look.js';
 import { normalizeHome } from '../items/home.js';
 
 const REACH = 1.3;
+const WISH_GIFTS = ['novelo', 'cristal', 'moedas', 'biscoito', 'tarte'];
 const REPAIR = { madeira: 8, flor: 4 };
 const near = (pos, p, r) => Math.hypot(pos.x - p.x, pos.z - p.z) < r;
 
@@ -60,8 +61,34 @@ export function createRooms(game) {
       } }],
       giradiscos: () => [panel('Escolher um disco', '🎶', 'discos')],
     },
+    gruta: {
+      cristais: () => (save.crystalDay === game.clock.day ? [] : [{ id: 'cristal', label: 'Apanhar um cristal', icon: '💎', run: () => {
+        save.crystalDay = game.clock.day;
+        bag.add('cristal', 1);
+        game.player.play('apanhar');
+        game.events.emit('item:apanhado', { kind: 'cristal', n: 1 });
+      } }]),
+      desejo: () => (save.wishDay === game.clock.day ? [] : [{ id: 'desejar', label: 'Pedir um desejo ao lago', icon: '🌠', run: wish }]),
+    },
     toco: { tapete: guesthouse },
   };
+
+  /** Uma concha ou uma flor por uma surpresa, uma vez por dia. */
+  function wish() {
+    const paid = ['concha', 'flor'].find((k) => bag.take(k, 1));
+    if (!paid) return game.notify('O lago gosta de uma concha ou de uma flor. Traz-lhe uma.');
+    save.wishDay = game.clock.day;
+    game.player.play('apanhar');
+    const kind = WISH_GIFTS[Math.floor(Math.random() * WISH_GIFTS.length)];
+    if (kind === 'moedas') {
+      game.addCoins(20);
+      game.notify('O lago brilhou e devolveu 20 🪙.');
+    } else {
+      bag.add(kind, 1);
+      game.events.emit('item:apanhado', { kind, n: 1 });
+    }
+    game.events.emit('lago:desejo', { kind });
+  }
 
   function guesthouse() {
     const house = save.guesthouse;

@@ -281,5 +281,9 @@ export function createWoodlife(terrain, flora, isWater, rng) {
     if (squirrelMesh.visible) updateSquirrels(dt, player, time);
   }
 
-  return { group, update };
+  function setShadows(on) {
+    for (const mesh of [frogMesh, fishMesh, squirrelMesh]) mesh.castShadow = on;
+  }
+
+  return { group, update, setShadows };
 }

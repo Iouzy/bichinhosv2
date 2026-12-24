@@ -32,6 +32,8 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `places`: `{ id, name, x, z, r, yaw? }` por id. Ids usados: `casa`, `caixa`, `taca`, `cama`, `lago`, `bosque`, `praia`, `praca`, `horta`, `cais`, `banca`, `vizinho1`, `vizinho2`, `vizinho3`
 - `places.cinema.seats`: `[{ x, z, yaw, y }]`, com `y` a altura do assento acima do chão; `cinema.playing` diz se o filme está a passar (só de noite)
 - Sala `loja` (`places.loja`): sítios `espelho`, `varao` e `giradiscos`
+- Sala `cafe` (`places.cafe`): sítios `balcao` e `caixamusica`; `places.fogueira.seats` tem os troncos à volta do lume
+- Sala `gruta` (`places.gruta`, porta ao lado da cascata): sítios `desejo` (o lago) e `cristais`
 - `surfaceAt(x, z)`: nível da água nesse ponto (a lagoa e o rio estão 1 m acima do mar)
 - `doors`: `[{ id, room, name, inside, x, z, r, to: { x, z, yaw } }]`, a porta de fora e a de dentro de cada casa
 - `rooms[id]`: `owner` e `spots` (`{ x, z, yaw }`, onde se está para usar cada coisa) e `outside`. As salas ficam fora da ilha; `roomAt(x, z)` diz em qual se está, ou `null`
@@ -51,6 +53,12 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `memories(animal)` devolve `[{ id, day, icon, text }]`
 - `view(animal).request` é `{ id, icon, text, place, done }` ou `null` (um pedido por dia, de um só bicho); `view(animal).level` é `{ index, name }`
 - `tricks(animal)` devolve `[{ id, name, icon, bond, progress, known, ready, talent }]`; `trick(animal, id)` ensina ou pede esse truque. Os botões `truques`, `truque:<id>`, `mais` e `voltar` já fazem isto sem ecrã próprio.
+
+## Cinema em casa (`src/core/homeCinema.js`)
+
+- O móvel `cinemaCasa` mostra a Partilha, o site onde o jogo está alojado (em `/ilha/`). Só funciona no mesmo endereço: o jogo pergunta a `/api/config` e, sem resposta, avisa.
+- `homeCinema.open`: o site está por cima do jogo (jogo em pausa e sem desenhar). `homeCinema.live`: há vídeo a passar no ecrã 3D, e a música da ilha cala-se.
+- O vídeo é o elemento `#video` da página da Partilha.
 
 ## Eventos
 

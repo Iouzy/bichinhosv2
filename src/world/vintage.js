@@ -148,7 +148,7 @@ function car(b, body, trim) {
   for (let i = 0; i < 5; i++) b.box(0.13, 0.14, 0.04, CHROME, { x: -0.36 + i * 0.18, y: 0.72, z: -2.16 });
 }
 
-function lightString(b, from, to, count) {
+export function lightString(b, from, to, count) {
   const at = (t) => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - Math.sin(Math.PI * t) * 0.7, from[2] + (to[2] - from[2]) * t];
   b.tube([0, 0.25, 0.5, 0.75, 1].map(at), 0.014, WOOD_DARK, { sides: 4, steps: 12 });
   for (let i = 1; i < count; i++) {
@@ -317,7 +317,9 @@ export function createVintage(terrain, colliders, lamps) {
     lamps.push([x + Math.sin(yaw) * 2.6, ground(x, lz) + 3.2, lz + Math.cos(yaw) * 2.6]);
   }
 
-  group.add(b.build(solid, glow));
+  const scenery = b.build(solid, glow);
+  const casters = scenery.children.filter((mesh) => mesh.castShadow);
+  group.add(scenery);
   const film = new THREE.Mesh(new THREE.PlaneGeometry(w, h), filmMaterial());
   film.position.set(cinema.x, floor + y, cinema.z + z);
   group.add(film);
@@ -348,7 +350,9 @@ export function createVintage(terrain, colliders, lamps) {
   const state = { seats, playing: false };
   let reach = 90;
   function update(time, night, daylight, position) {
-    group.visible = Math.hypot(position.x - cinema.x, position.z - cinema.z) < reach;
+    const away = Math.hypot(position.x - cinema.x, position.z - cinema.z);
+    group.visible = away < reach;
+    for (const mesh of casters) mesh.castShadow = away < 34;
     const power = THREE.MathUtils.smoothstep(night, 0.35, 0.75);
     state.playing = power > 0.5;
     if (!group.visible) return;

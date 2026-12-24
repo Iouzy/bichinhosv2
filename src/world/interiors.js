@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { yarnBall } from './buildings.js';
 import { heart } from './vintage.js';
+import { crystals, GEMS } from './cave.js';
+import { rockGeometry } from './flora.js';
+import { createRng } from './noise.js';
 import { PLACES } from './layout.js';
 import { solidMaterial } from './materials.js';
 
@@ -153,6 +156,17 @@ function barrel(b, x, z, s = 1) {
 function sack(b, x, z, s = 1, color = '#e6d3ad') {
   b.lathe([[0.27, 0], [0.33, 0.22], [0.22, 0.5], [0.09, 0.58], [0.15, 0.68]], color, { x, z, s, sides: 16 });
   b.add(new THREE.TorusGeometry(0.1 * s, 0.025, 6, 16).rotateX(Math.PI / 2), '#c2574a', { x, y: 0.58 * s, z });
+}
+
+/** Caixa de música luminosa, encostada a uma parede. */
+function jukebox(b, x) {
+  b.box(1.35, 1.5, 0.7, '#a52f48', { x, y: 0.76, z: 0.42, radius: 0.12 });
+  b.add(new THREE.CylinderGeometry(0.67, 0.67, 0.7, 26, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), '#a52f48', { x, y: 1.5, z: 0.42 });
+  for (const [r, color] of [[0.58, '#ff9ec4'], [0.48, '#ffd27d'], [0.38, '#8fe0d6']]) b.add(new THREE.TorusGeometry(r, 0.035, 6, 26, Math.PI), color, { x, y: 1.5, z: 0.79, glow: true });
+  b.box(0.75, 0.42, 0.04, '#ffe9c4', { x, y: 1.34, z: 0.79, glow: true });
+  for (const s of [-1, 1]) for (const [y, color] of [[0.35, '#ff9ec4'], [0.72, '#ffd27d'], [1.09, '#8fe0d6']]) b.box(0.09, 0.32, 0.05, color, { x: x + s * 0.55, y, z: 0.79, glow: true });
+  for (let i = 0; i < 8; i++) b.box(0.08, 0.05, 0.05, i % 2 ? '#fff3dc' : '#8fd3c4', { x: x - 0.35 + i * 0.1, y: 1.03, z: 0.8 });
+  for (let i = 0; i < 5; i++) b.box(0.7, 0.04, 0.03, '#e0b04e', { x, y: 0.25 + i * 0.13, z: 0.79 });
 }
 
 /** Móvel tapado com um lençol. */
@@ -586,14 +600,7 @@ const ROOMS = {
         b.tube([[1.0, 0.85, 0.3], [1.1, 1.2, 0.22], [1.0, 1.42, 0.35]], 0.035, '#e0b04e');
         b.add(new THREE.LatheGeometry([[0.04, 0], [0.08, 0.16], [0.17, 0.32], [0.36, 0.42]].map(([r, y]) => new THREE.Vector2(r, y)), 22), '#c98f35', { x: 1.0, y: 1.4, z: 0.33, rx: 1.0, top: '#ffe08a' });
         for (let i = 0; i < 9; i++) b.box(0.035, 0.4, 0.4, ['#d9485f', '#4d8f9c', '#e8c27a', '#f2a7b5', '#4a3a55'][i % 5], { x: 1.42 + i * 0.055, y: 0.94, z: 0.42, rz: -0.08 });
-        // Caixa de música luminosa.
-        b.box(1.35, 1.5, 0.7, '#a52f48', { x: -1.7, y: 0.76, z: 0.42, radius: 0.12 });
-        b.add(new THREE.CylinderGeometry(0.67, 0.67, 0.7, 26, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), '#a52f48', { x: -1.7, y: 1.5, z: 0.42 });
-        for (const [r, color] of [[0.58, '#ff9ec4'], [0.48, '#ffd27d'], [0.38, '#8fe0d6']]) b.add(new THREE.TorusGeometry(r, 0.035, 6, 26, Math.PI), color, { x: -1.7, y: 1.5, z: 0.79, glow: true });
-        b.box(0.75, 0.42, 0.04, '#ffe9c4', { x: -1.7, y: 1.34, z: 0.79, glow: true });
-        for (const s of [-1, 1]) for (const [y, color] of [[0.35, '#ff9ec4'], [0.72, '#ffd27d'], [1.09, '#8fe0d6']]) b.box(0.09, 0.32, 0.05, color, { x: -1.7 + s * 0.55, y, z: 0.79, glow: true });
-        for (let i = 0; i < 8; i++) b.box(0.08, 0.05, 0.05, i % 2 ? '#fff3dc' : '#8fd3c4', { x: -2.05 + i * 0.1, y: 1.03, z: 0.8 });
-        for (let i = 0; i < 5; i++) b.box(0.7, 0.04, 0.03, '#e0b04e', { x: -1.7, y: 0.25 + i * 0.13, z: 0.79 });
+        jukebox(b, -1.7);
         // Discos na parede.
         for (const [x, y, color] of [[0.3, 2.3, '#d9485f'], [1.0, 2.45, '#ffd27d'], [1.7, 2.3, '#8fd3c4']]) {
           b.add(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 28).rotateX(Math.PI / 2), '#33272f', { x, y, z: 0.03 });
@@ -619,6 +626,127 @@ const ROOMS = {
       block(-2.6, 2.9, 0.6);
     },
   },
+
+  gruta: {
+    name: 'Gruta dos Cristais', cave: true, shape: { r: 4.8 }, wall: ['#4a4468', '#8a80b8'], floor: '#6d6788', door: '#8ff5e0', lamp: '#a8ecff',
+    owner: null,
+    spots: { desejo: { x: 0, z: 1.1, yaw: Math.PI }, cristais: { x: 2.7, z: 0.9, yaw: 1.9 } },
+    against: [[NORTH, 0, 0.5, 1.2, 0.5], [-1.45, 0, 0.75, 0.9, 0.55], [1.5, 0, 0.5, 0.8, 0.45]],
+    furnish({ wall, inside, block, spin }) {
+      wall(NORTH, (b) => {
+        crystals(b, { x: 0, z: 0.6, s: 2.8, colors: [GEMS[0], GEMS[2]], count: 9 });
+        crystals(b, { x: 0, z: 0.25, s: 1.5, colors: [['#8ff5e0', '#ffffff']], count: 5, glow: true });
+      });
+      wall(-1.45, (b) => {
+        crystals(b, { x: -0.3, z: 0.75, s: 2.2, colors: [GEMS[1], GEMS[3]], count: 8 });
+        crystals(b, { x: 0.65, z: 0.65, s: 1.5, colors: GEMS, count: 6 });
+        crystals(b, { x: 0.1, z: 0.4, s: 1.0, colors: [['#ff9ed8', '#ffffff']], count: 4, glow: true });
+      });
+      wall(1.5, (b) => {
+        // Cogumelos de luz numa prateleira de pedra.
+        b.box(1.7, 0.4, 0.8, '#5a5478', { y: 0.18, z: 0.4, radius: 0.14, top: '#8a80b8' });
+        for (const [x, h, r] of [[-0.5, 0.55, 0.26], [0, 0.85, 0.34], [0.5, 0.45, 0.2]]) {
+          b.lathe([[r * 0.35, 0.3], [r * 0.25, 0.3 + h * 0.6], [r * 0.3, 0.3 + h]], '#efe7da', { x, z: 0.4, sides: 12 });
+          b.lathe([[r * 0.3, 0.26 + h], [r, 0.26 + h], [r * 0.75, 0.4 + h], [0.01, 0.5 + h]], '#5fd6cf', { x, z: 0.4, sides: 18, top: '#d5fff6', glow: true });
+        }
+      });
+      for (const [yaw, gem, s] of [[0.75, 3, 0.9], [-0.7, 2, 1], [2.3, 0, 0.8], [-2.3, 1, 0.8]]) wall(yaw, (b) => crystals(b, { x: 0.3, y: 1.3, z: 0.3, s: s * 1.4, colors: [GEMS[gem]], count: 5 }));
+      inside((b, at) => {
+        // Lago dos desejos, com pedras à volta e moedas no fundo.
+        b.cylinder(1.5, 1.5, 0.03, '#2fb5bd', { y: 0.04, z: -0.9, sides: 36, glow: true });
+        b.cylinder(1.05, 1.05, 0.03, '#5fd9d6', { y: 0.05, z: -0.9, sides: 36, glow: true });
+        const rng = createRng(77);
+        for (let i = 0; i < 17; i++) {
+          const a = (i / 17) * Math.PI * 2;
+          b.add(rockGeometry(rng, '#ffffff', '#ffffff'), '#5a5478', { x: Math.cos(a) * 1.62, y: 0.08, z: -0.9 + Math.sin(a) * 1.62, s: 0.23 + (i % 3) * 0.05, ry: i, top: '#a49bcb' });
+        }
+        for (let i = 0; i < 9; i++) b.cylinder(0.06, 0.06, 0.012, '#ffd84a', { x: Math.cos(i * 2.4) * 0.38 * Math.sqrt(i), y: 0.075, z: -0.9 + Math.sin(i * 2.4) * 0.38 * Math.sqrt(i), sides: 12, glow: true });
+        // Uma estrela a rodar devagar por cima da água.
+        const star = new Builder();
+        const shape = new THREE.Shape();
+        for (let i = 0; i < 10; i++) shape[i ? 'lineTo' : 'moveTo'](Math.sin((i / 5) * Math.PI) * (i % 2 ? 0.14 : 0.3), Math.cos((i / 5) * Math.PI) * (i % 2 ? 0.14 : 0.3));
+        star.add(new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }).translate(0, 0, -0.035), '#ffe08a', { top: '#fff8d8', glow: true });
+        spin(at, star, [0, 1.35, -0.9], 0.7, 'y');
+        for (const [x, z, s] of [[-2.9, 2.2, 0.6], [2.9, 2.6, 0.5]]) crystals(b, { x, z, s, colors: GEMS, count: 5 });
+      });
+      block(0, -0.9, 1.75);
+      block(-2.9, 2.2, 0.35);
+      block(2.9, 2.6, 0.3);
+    },
+  },
+
+  cafe: {
+    name: 'Café da Maré', shape: { hw: 4.8, hd: 3.9 }, wall: ['#8fd6cc', '#e2f6ee'], floor: '#f3ddc3', door: '#f2705f', lamp: '#ffd9b0',
+    owner: { x: 0, z: -2.75, yaw: 0 },
+    spots: { balcao: { x: 0, z: -0.35, yaw: Math.PI }, caixamusica: { x: 3.3, z: -1.9, yaw: WEST } },
+    against: [[NORTH, 0, 0.25, 1.9, 0.25], [EAST, -1.9, 0.42, 0.75, 0.42], [WEST, 0.9, 1.1, 1.5, 1.05], [EAST, 1.3, 1.1, 1.4, 1.05]],
+    furnish({ wall, inside, block }) {
+      const booth = (b, x, color) => {
+        for (const side of [-1, 1]) {
+          b.box(0.5, 0.42, 1.7, '#fff6e6', { x: x + side * 1.12, y: 0.22, z: 0.95 });
+          b.box(0.52, 0.16, 1.7, color, { x: x + side * 1.12, y: 0.48, z: 0.95, radius: 0.07 });
+          for (let i = 0; i < 4; i++) b.box(0.18, 0.75, 0.42, color, { x: x + side * 1.36, y: 0.85, z: 0.32 + i * 0.425, radius: 0.08 });
+        }
+        b.box(1.15, 0.07, 1.5, CREAM, { x, y: 0.76, z: 0.9 });
+        b.box(1.19, 0.05, 1.54, '#dfe6ea', { x, y: 0.74, z: 0.9 });
+        b.cylinder(0.06, 0.06, 0.74, '#dfe6ea', { x, y: 0.37, z: 0.9, sides: 10 });
+        // Um batido com duas palhinhas.
+        b.cylinder(0.11, 0.07, 0.3, '#ffb3c7', { x, y: 0.95, z: 1.0, sides: 16 });
+        b.ball(0.11, '#ffffff', { x, y: 1.12, z: 1.0, s: [1, 0.7, 1], sides: 12 });
+        b.ball(0.04, '#d9304f', { x, y: 1.22, z: 1.0, sides: 8 });
+        for (const side of [-1, 1]) b.cylinder(0.012, 0.012, 0.3, '#f2705f', { x: x + side * 0.05, y: 1.2, z: 1.0, rz: -side * 0.3, sides: 6 });
+      };
+      wall(NORTH, (b) => {
+        // Prateleiras com copos, xaropes e uma máquina de batidos.
+        b.box(3.8, 0.85, 0.5, '#f2705f', { y: 0.42, z: 0.26 });
+        b.box(3.9, 0.07, 0.56, CREAM, { y: 0.88, z: 0.28 });
+        for (const y of [1.45, 1.95]) b.box(3.4, 0.05, 0.32, '#dfe6ea', { y, z: 0.18 });
+        for (let i = 0; i < 11; i++) b.cylinder(0.075, 0.05, 0.2, ['#ffb3c7', '#ffe08a', '#a9e6dd', '#d7c2f2'][i % 4], { x: -1.5 + i * 0.3, y: 1.58, z: 0.18, sides: 12 });
+        for (let i = 0; i < 8; i++) {
+          b.cylinder(0.07, 0.08, 0.26, ['#d9304f', '#f08a1f', '#6b45e0', '#3f9a5a'][i % 4], { x: -1.4 + i * 0.4, y: 2.11, z: 0.18, sides: 12 });
+          b.cylinder(0.03, 0.03, 0.09, CREAM, { x: -1.4 + i * 0.4, y: 2.28, z: 0.18, sides: 8 });
+        }
+        for (const x of [-1.1, -0.65]) {
+          b.box(0.3, 0.08, 0.34, '#8fd3c4', { x, y: 0.95, z: 0.3 });
+          b.box(0.12, 0.55, 0.12, '#8fd3c4', { x, y: 1.18, z: 0.2 });
+          b.box(0.22, 0.16, 0.34, '#8fd3c4', { x, y: 1.4, z: 0.32, radius: 0.06 });
+          b.cylinder(0.08, 0.06, 0.26, '#dfe6ea', { x, y: 1.12, z: 0.4, sides: 14 });
+        }
+        // Bolo debaixo de uma campânula.
+        b.cylinder(0.28, 0.2, 0.06, '#dfe6ea', { x: 0.7, y: 0.98, z: 0.3 });
+        b.cylinder(0.21, 0.21, 0.16, '#ffb3c7', { x: 0.7, y: 1.09, z: 0.3, top: CREAM });
+        for (let i = 0; i < 6; i++) b.ball(0.035, '#d9304f', { x: 0.7 + Math.cos(i * 1.047) * 0.15, y: 1.2, z: 0.3 + Math.sin(i * 1.047) * 0.15, sides: 8 });
+        // Néon: uma onda e um coração.
+        b.tube(Array.from({ length: 13 }, (_, i) => [-1.1 + i * 0.185, 2.62 + Math.sin(i * 1.05) * 0.11, 0.08]), 0.03, '#5fe0e8', { glow: true, sides: 6 });
+        b.add(heart(0.17), '#ff7fa8', { x: 1.5, y: 2.62, z: 0.08, glow: true });
+        for (const [x, color] of [[-3.4, '#ffd27d'], [3.4, '#ffb3c7']]) frame(b, { x, y: 1.9, w: 0.95, h: 1.15, color, mark: (px, py, z) => {
+          b.cylinder(0.16, 0.1, 0.44, x < 0 ? '#f2705f' : '#7fd1c7', { x: px, y: py - 0.16, z, s: [1, 1, 0.1], sides: 16 });
+          b.add(new THREE.CircleGeometry(0.17, 16), '#ffffff', { x: px, y: py + 0.12, z: z + 0.01, s: [1, 0.8, 1] });
+          b.add(new THREE.CircleGeometry(0.05, 12), '#d9304f', { x: px, y: py + 0.29, z: z + 0.015 });
+        } });
+      });
+      wall(WEST, (b) => { booth(b, 0.9, '#f2705f'); roundWindow(b, { x: 0.9, y: 1.95, r: 0.55 }); roundWindow(b, { x: -1.9, y: 1.95, r: 0.45 }); });
+      wall(EAST, (b) => { booth(b, 1.3, '#4db8ad'); roundWindow(b, { x: 1.3, y: 1.95, r: 0.55 }); jukebox(b, -1.9); });
+      inside((b) => {
+        for (let i = 0; i < 12; i++) for (let j = 0; j < 9; j++) b.box(0.78, 0.012, 0.78, (i + j) % 2 ? '#fff6e6' : '#5fb8b0', { x: (i - 5.5) * 0.78, y: 0.008, z: (j - 4) * 0.78 });
+        // Balcão com frisos cromados e bancos altos.
+        b.box(4.0, 0.95, 0.6, '#f2705f', { y: 0.48, z: -1.6, radius: 0.12 });
+        for (let i = 0; i < 9; i++) b.box(0.05, 0.75, 0.03, '#dfe6ea', { x: -1.7 + i * 0.425, y: 0.48, z: -1.29 });
+        b.box(4.25, 0.09, 0.85, CREAM, { y: 1.0, z: -1.55 });
+        b.box(4.3, 0.05, 0.9, '#dfe6ea', { y: 0.95, z: -1.55 });
+        for (const x of [-1.5, -0.75, 0.75, 1.5]) {
+          b.cylinder(0.23, 0.21, 0.12, '#4db8ad', { x, y: 0.66, z: -0.85, sides: 20 });
+          b.cylinder(0.045, 0.045, 0.62, '#dfe6ea', { x, y: 0.31, z: -0.85, sides: 10 });
+          b.cylinder(0.2, 0.22, 0.04, '#dfe6ea', { x, y: 0.03, z: -0.85, sides: 18 });
+        }
+        b.cylinder(0.1, 0.07, 0.26, '#c9a27a', { x: 1.2, y: 1.18, z: -1.5, sides: 14 });
+        b.ball(0.1, '#ffffff', { x: 1.2, y: 1.33, z: -1.5, s: [1, 0.7, 1], sides: 10 });
+        b.box(0.34, 0.24, 0.3, '#dfe6ea', { x: -1.3, y: 1.16, z: -1.5 });
+      });
+      for (const x of [-1.7, -0.85, 0, 0.85, 1.7]) block(x, -1.6, 0.46);
+      for (const x of [-1.5, -0.75, 0.75, 1.5]) block(x, -0.85, 0.22);
+    },
+  },
 };
 
 /** Casa, orientação da porta e distância do centro a que se fica diante dela. */
@@ -629,6 +757,8 @@ const OUTSIDE = {
   farol: [PLACES.farol, -2.2, 3.1],
   toco: [PLACES.toco, 0.5, 3.5],
   moinho: [PLACES.moinho, 0.35, 3.3],
+  cafe: [PLACES.cafe, PLACES.cafe.yaw, 2.5],
+  gruta: [PLACES.gruta, PLACES.gruta.yaw, 1],
   loja: [PLACES.loja, PLACES.loja.yaw, 2.5],
 };
 
@@ -696,6 +826,17 @@ export function createInteriors() {
         finish(b, holder);
       };
       const panel = (width) => (b) => {
+        if (def.cave) {
+          // Parede de pedra: blocos redondos encostados uns aos outros.
+          const rng = createRng(Math.round(width * 100));
+          b.box(width, HEIGHT, 0.12, def.wall[0], { y: HEIGHT / 2, z: -0.06, top: def.wall[1] });
+          for (let i = 0; i < 9; i++) {
+            const lift = Math.floor(i / 3);
+            const shade = new THREE.Color(def.wall[0]).lerp(new THREE.Color(def.wall[1]), lift * 0.3 + rng() * 0.15);
+            b.add(rockGeometry(rng, '#ffffff', '#ffffff'), shade, { x: ((i % 3) - 1) * width * 0.34 + (lift % 2) * 0.15, y: 0.45 + lift * 1.02, z: -0.05, s: [0.52 + rng() * 0.15, 0.85, 0.3 + rng() * 0.12], ry: rng() * 0.6, top: def.wall[1] });
+          }
+          return;
+        }
         b.box(width, HEIGHT, 0.12, def.wall[0], { y: HEIGHT / 2, z: -0.06, top: def.wall[1] });
         if (def.style) wallpaper(b, width, def.style);
         b.box(width, 0.2, 0.18, WOOD_DARK, { y: 0.1, z: -0.03 });
@@ -711,7 +852,12 @@ export function createInteriors() {
         wall(WEST, panel(shape.hd * 2));
         wall(EAST, panel(shape.hd * 2));
       }
-      wall(Math.PI, (b) => {
+      if (def.cave) wall(Math.PI, (b) => {
+        // Saída: do outro lado cai a água.
+        b.add(new THREE.CircleGeometry(1.1, 28), '#58c3d6', { y: 1.05, z: 0.42, top: '#e8ffff', glow: true });
+        b.add(new THREE.TorusGeometry(1.15, 0.2, 7, 22), def.wall[0], { y: 1.05, z: 0.42, top: def.wall[1] });
+      });
+      else wall(Math.PI, (b) => {
         b.add(new THREE.CylinderGeometry(1.08, 1.08, 0.08, 30).rotateX(Math.PI / 2), def.door, { y: 1.15, z: 0.05 });
         b.add(new THREE.TorusGeometry(1.08, 0.12, 10, 30), WOOD_DARK, { y: 1.15, z: 0.07 });
         b.ball(0.07, '#f2c14e', { x: -0.7, y: 1.15, z: 0.15 });
@@ -719,7 +865,14 @@ export function createInteriors() {
 
       const floor = new Builder();
       const planks = Math.ceil(((round ? shape.r : shape.hw) * 2) / 0.5);
-      for (let i = 0; i < planks; i++) {
+      if (def.cave) {
+        floor.cylinder(shape.r, shape.r, 0.1, def.floor, { y: -0.05, sides: 32 });
+        for (let i = 0; i < 38; i++) {
+          const r = shape.r * 0.93 * Math.sqrt((i + 0.5) / 38);
+          floor.cylinder(0.42, 0.45, 0.03, new THREE.Color(def.floor).multiplyScalar(1.08 + (i % 4) * 0.05), { x: Math.cos(i * 2.4) * r, y: 0.012, z: Math.sin(i * 2.4) * r, sides: 8, ry: i });
+        }
+      }
+      for (let i = 0; i < (def.cave ? 0 : planks); i++) {
         const width = round ? shape.r : shape.hw;
         const x = -width + (i + 0.5) * ((width * 2) / planks);
         const half = round ? Math.sqrt(Math.max(0.3, (shape.r + 0.1) ** 2 - x * x)) : shape.hd;
@@ -728,7 +881,7 @@ export function createInteriors() {
       }
       if (round) floor.cylinder(shape.r + 0.15, shape.r + 0.15, 0.1, WOOD_DARK, { y: -0.13, sides: 16, ry: Math.PI / 16 });
       else floor.box(shape.hw * 2 + 0.24, 0.1, shape.hd * 2 + 0.24, WOOD_DARK, { y: -0.13 });
-      floor.box(1.5, 0.04, 0.8, '#e4a853', { y: 0.02, z: south - 0.6 });
+      floor.box(1.5, 0.04, 0.8, def.cave ? '#8a80b8' : '#e4a853', { y: 0.02, z: south - 0.6 });
       finish(floor, root);
 
       def.furnish({

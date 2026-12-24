@@ -136,7 +136,8 @@ export function createDecor(game) {
     ghost = null;
   }
 
-  function begin(type, yaw = 0, moving = false) {
+  /** `gift` põe uma peça oferecida, que já não se paga. */
+  function begin(type, yaw = 0, moving = false, gift = false) {
     clearGhost();
     const object = buildDecor(type);
     object.traverse((o) => {
@@ -147,13 +148,16 @@ export function createDecor(game) {
       o.castShadow = false;
     });
     group.add(object);
-    ghost = { type, object, yaw, moving };
+    ghost = { type, object, yaw, moving, gift };
   }
 
   function confirm() {
-    const { type, object, yaw, moving } = ghost;
+    const { type, object, yaw, moving, gift } = ghost;
     if (!ghost.ok) return game.notify('Aqui não cabe. Experimenta um pouco mais ao lado.');
-    if (!moving) for (const [k, n] of Object.entries(DECOR[type].cost)) k === 'moedas' ? game.addCoins(-n) : game.bag.take(k, n);
+    if (gift) {
+      game.save.gifts[type]--;
+      if (!game.save.gifts[type]) delete game.save.gifts[type];
+    } else if (!moving) for (const [k, n] of Object.entries(DECOR[type].cost)) k === 'moedas' ? game.addCoins(-n) : game.bag.take(k, n);
     const item = { type, x: object.position.x, z: object.position.z, yaw };
     clearGhost();
     saved.push(item);

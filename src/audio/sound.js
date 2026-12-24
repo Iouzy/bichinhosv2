@@ -126,6 +126,9 @@ export function createSound(game) {
     'receita:feita': () => chime([4, 7, 11, 16], 0.08),
     'casa:entrou': () => tone(130, { length: 0.16, gain: 0.18, type: 'triangle', to: 70 }),
     'segredo': () => chime([12, 16, 19, 24], 0.07),
+    'dia:no': () => chime([4, 9, 12], 0.08),
+    'dia:completo': () => chime([0, 7, 12, 16, 19, 24], 0.12),
+    'lago:desejo': () => chime([12, 19, 16, 24], 0.1),
     'missao:passo': () => chime([7, 12]),
     'missao:capitulo': () => chime([0, 4, 7, 12, 7, 12, 16], 0.11),
     'horta:semeou': () => tone(160, { length: 0.12, to: 90 }),
@@ -164,6 +167,7 @@ export function createSound(game) {
       const phase = Math.floor(game.player.person.phase / Math.PI);
       if (phase !== stepPhase && game.player.speed > 0.8) tone(110 + Math.random() * 25, { length: 0.06, gain: 0.045, type: 'triangle', to: 60 });
       stepPhase = phase;
+      if (game.homeCinema.live) return void (nextNote = ctx.currentTime + 1); // está a dar um filme
       const disc = TRACKS[track];
       if (disc.chords) {
         // Marca-se um pouco à frente, para o compasso não depender dos fotogramas.

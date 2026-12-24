@@ -19,7 +19,7 @@ const fragmentShader = /* glsl */ `
   varying vec2 vFlow;
   uniform sampler2D uHeights;
   uniform vec3 uShallow, uDeep, uTop, uHorizon, uSunColor, uLight, uFogColor;
-  uniform float uTime, uBrightness, uDeepAt, uFogNear, uFogFar;
+  uniform float uTime, uNight, uBrightness, uDeepAt, uFogNear, uFogFar;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -59,6 +59,11 @@ const fragmentShader = /* glsl */ `
     foam = max(foam, smoothstep(0.74, 0.86, noise(p * vec2(1.7))) * min(length(vFlow), 1.0) * 0.5);
     color = mix(color, vec3(0.97, 1.0, 1.0) * uBrightness, foam);
 
+    // De noite a rebentação brilha, com pontinhos de luz que acendem e apagam.
+    vec2 grain = floor(vWorld.xz * 7.0);
+    float spark = step(0.93, hash(grain)) * (0.5 + 0.5 * sin(uTime * 2.6 + hash(grain + 3.0) * 40.0));
+    color += vec3(0.05, 0.75, 0.85) * uNight * (foam * 0.75 + spark * exp(-depth * 0.55) * 0.9);
+
     float alpha = max(mix(0.5, 0.94, smoothstep(0.0, uDeepAt * 0.5, depth)), max(foam, fresnel));
     float fog = smoothstep(uFogNear, uFogFar, distance(cameraPosition, vWorld));
     gl_FragColor = vec4(mix(color, uFogColor, fog), mix(alpha, 1.0, fog));
@@ -76,6 +81,7 @@ export function createWater(terrain, light) {
     uFogColor: { value: light.horizon },
     uTime: { value: 0 },
     uBrightness: { value: 1 },
+    uNight: { value: 0 },
     uFogNear: { value: 60 },
     uFogFar: { value: 260 },
   };

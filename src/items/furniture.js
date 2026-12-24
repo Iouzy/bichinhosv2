@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SCREEN } from '../core/homeCinema.js';
 
 /**
  * Móveis para a casa, pagos em moedas. `seat` é a altura do assento e `flat`
@@ -18,10 +19,16 @@ export const FURNITURE = {
   tapeteGato: { name: 'Tapete de gato', icon: '🐱', home: true, flat: true, cost: { moedas: 28 }, r: 0.9, text: 'Tem orelhas e tudo' },
   giradiscos: { name: 'Gira-discos', icon: '🎶', home: true, use: 'discos', cost: { moedas: 35 }, r: 0.45, text: 'Muda a música da ilha' },
   televisao: { name: 'Televisão antiga', icon: '📺', home: true, glow: true, cost: { moedas: 40 }, r: 0.5, text: 'Só dá filmes de gatinhos' },
+  cinemaCasa: { name: 'Cinema em casa', icon: '🎬', home: true, cost: { moedas: 60 }, r: 0.95, text: 'Um ecrã grande para verem filmes na Partilha' },
   telefone: { name: 'Telefone de disco', icon: '☎️', home: true, cost: { moedas: 22 }, r: 0.32, text: 'Na mesinha, com fio e tudo' },
   arcade: { name: 'Máquina de jogos', icon: '🕹️', home: true, glow: true, cost: { moedas: 70 }, r: 0.5, text: 'Uma moeda, uma vida' },
   neon: { name: 'Néon da lua', icon: '🌙', home: true, glow: true, cost: { moedas: 30 }, r: 0.4, text: 'Brilha à noite' },
   biombo: { name: 'Biombo de rosas', icon: '🌹', home: true, cost: { moedas: 32 }, r: 0.75, text: 'Para trocar de vestido com mistério' },
+  retrato: { name: 'Retrato do gatinho', icon: '🖼️', gift: true, cost: {}, r: 0.45, text: 'Pintado por quem fez a ilha' },
+  baloico: { name: 'Baloiço do jardim', icon: '🌸', gift: true, cost: {}, r: 0.95, seat: { y: 0.5, z: 0.02 }, text: 'Para balançar os pés' },
+  fonte: { name: 'Fonte dos desejos', icon: '⛲', gift: true, cost: {}, r: 0.9, text: 'Já ouviu muitos segredos' },
+  estatua: { name: 'Gatinho dourado', icon: '🏆', gift: true, cost: {}, r: 0.5, text: 'O primeiro gato, com a cauda por rematar' },
+  luaCristal: { name: 'Candeeiro de cristal', icon: '💎', special: true, glow: true, cost: { cristal: 3, madeira: 2 }, r: 0.35, text: 'Cristais da gruta, luz de lua' },
   pinheiro: { name: 'Pinheirinho de Natal', icon: '🎄', home: true, glow: true, cost: { moedas: 25 }, r: 0.55, text: 'Com luzes que se acendem à noite' },
 };
 
@@ -184,6 +191,28 @@ export const BUILD_FURNITURE = {
     }
     g.userData.glow = screen;
   },
+  cinemaCasa(g) {
+    const { w, h, y } = SCREEN;
+    part(g, box(w + 0.16, h + 0.16, 0.07), DARK, 0, y, -0.05);
+    part(g, box(w + 0.04, h + 0.04, 0.02), '#15161c', 0, y, -0.012);
+    for (const s of [-1, 1]) {
+      part(g, pole(0.045, 0.045, y * 2 - 0.55, 14), '#e0ac3f', s * (w / 2 + 0.12), y - 0.26, -0.05);
+      part(g, new THREE.SphereGeometry(0.085, 16, 12), '#e0ac3f', s * (w / 2 + 0.12), y * 2 - 0.52, -0.05);
+      part(g, pole(0.07, 0.2, 0.06, 22), DARK, s * (w / 2 + 0.12), 0.03, -0.05);
+    }
+    // Móvel baixo, com as colunas de som
+    part(g, box(1.7, 0.4, 0.34), WOOD, 0, 0.3, -0.02);
+    for (const s of [-1, 1]) {
+      part(g, pole(0.03, 0.02, 0.1, 10), DARK, s * 0.7, 0.05, 0.02);
+      part(g, pole(0.13, 0.13, 0.03, 26).rotateX(Math.PI / 2), CREAM, s * 0.6, 0.3, 0.155);
+      part(g, pole(0.06, 0.06, 0.03, 20).rotateX(Math.PI / 2), CORAL, s * 0.6, 0.3, 0.17);
+    }
+    part(g, box(0.6, 0.1, 0.02), CREAM, 0, 0.36, 0.155);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: '#1d2350', toneMapped: false }));
+    screen.position.set(0, y, 0.004);
+    g.add(screen);
+    g.userData.screen = screen;
+  },
   telefone(g) {
     part(g, pole(0.27, 0.26, 0.04, 28), WOOD, 0, 0.6);
     part(g, pole(0.03, 0.04, 0.58, 12), DARK, 0, 0.3);
@@ -243,6 +272,82 @@ export const BUILD_FURNITURE = {
         for (const s of [-1, 1]) part(panel, new THREE.SphereGeometry(1, 8, 6).scale(0.04, 0.018, 0.008), '#5d9a4b', x + s * 0.075, y - 0.04, face * 0.017).rotation.z = s * 0.5;
       }
     }
+  },
+  retrato(g) {
+    for (const s of [-1, 1]) part(g, pole(0.018, 0.024, 1.25, 8), DARK, s * 0.2, 0.6, 0).rotation.set(-0.1, 0, -s * 0.13);
+    part(g, pole(0.018, 0.024, 1.15, 8), DARK, 0, 0.55, -0.2).rotation.x = 0.25;
+    part(g, box(0.62, 0.72, 0.05), '#e0ac3f', 0, 0.98, 0.02).rotation.x = -0.1;
+    const canvas = new THREE.Group();
+    canvas.position.set(0, 0.98, 0.05);
+    canvas.rotation.x = -0.1;
+    g.add(canvas);
+    part(canvas, box(0.52, 0.62, 0.012), '#8fc7c4');
+    part(canvas, new THREE.SphereGeometry(1, 20, 14).scale(0.16, 0.14, 0.012), '#f0a04b', 0, -0.02, 0.008);
+    for (const s of [-1, 1]) {
+      part(canvas, new THREE.ConeGeometry(0.055, 0.1, 4).scale(1, 1, 0.12), '#f0a04b', s * 0.095, 0.11, 0.008).rotation.z = -s * 0.25;
+      part(canvas, new THREE.SphereGeometry(1, 12, 8).scale(0.022, 0.028, 0.008), '#33272a', s * 0.06, 0, 0.02);
+    }
+    part(canvas, new THREE.SphereGeometry(1, 10, 8).scale(0.016, 0.011, 0.008), CORAL, 0, -0.045, 0.021);
+    part(canvas, new THREE.SphereGeometry(1, 18, 12).scale(0.2, 0.09, 0.01), CORAL, 0, -0.22, 0.006);
+  },
+  baloico(g) {
+    for (const s of [-1, 1]) for (const z of [-1, 1]) part(g, pole(0.035, 0.045, 1.75, 12), CREAM, s * 0.85, 0.84, z * 0.3).rotation.x = -z * 0.34;
+    part(g, new THREE.CapsuleGeometry(0.045, 1.75, 5, 12).rotateZ(Math.PI / 2), CREAM, 0, 1.66);
+    part(g, cushion(1.3, 0.1, 0.6, 2.1), '#f28fa5', 0, 0.44);
+    part(g, cushion(1.3, 0.09, 2.1, 0.6), '#f28fa5', 0, 0.68, -0.2).rotation.x = -0.12;
+    for (const s of [-1, 1]) part(g, pole(0.012, 0.012, 1.2, 8), DARK, s * 0.58, 1.06);
+    for (let i = 0; i < 13; i++) {
+      const x = -0.84 + i * 0.14;
+      part(g, new THREE.SphereGeometry(0.055, 10, 8), i % 3 ? '#fff4e2' : CORAL, x, 1.7 + (i % 2) * 0.04, i % 2 ? 0.05 : -0.03);
+      part(g, new THREE.SphereGeometry(1, 8, 6).scale(0.07, 0.03, 0.045), '#5d9a4b', x + 0.06, 1.66, 0.04);
+    }
+  },
+  fonte(g) {
+    const stone = '#cfc5bd';
+    part(g, pole(0.85, 0.9, 0.1, 36), stone, 0, 0.05);
+    part(g, new THREE.TorusGeometry(0.72, 0.11, 12, 40).rotateX(Math.PI / 2), stone, 0, 0.32);
+    part(g, pole(0.76, 0.8, 0.24, 36), stone, 0, 0.18);
+    part(g, pole(0.66, 0.66, 0.02, 36), mat('#6fd0d6', { roughness: 0.1 }), 0, 0.345);
+    part(g, pole(0.09, 0.14, 0.62, 18), stone, 0, 0.62);
+    part(g, new THREE.SphereGeometry(0.36, 26, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.45, 1), mat(stone, { side: THREE.DoubleSide }), 0, 1.03);
+    part(g, pole(0.32, 0.32, 0.02, 28), mat('#6fd0d6', { roughness: 0.1 }), 0, 1.0);
+    for (let i = 0; i < 8; i++) {
+      const a = i * 0.785;
+      const drop = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.33, 1.0, 0), new THREE.Vector3(0.52, 1.02, 0), new THREE.Vector3(0.56, 0.35, 0)), 10, 0.016, 6).rotateY(a);
+      part(g, drop, mat('#c9f1f2', { roughness: 0.1 }));
+    }
+    part(g, new THREE.SphereGeometry(0.1, 16, 12), CORAL, 0, 1.1);
+    for (const [x, z] of [[0.3, 0.2], [-0.2, 0.42], [-0.4, -0.15], [0.1, -0.45]]) part(g, pole(0.035, 0.035, 0.012, 14), '#ffc94d', x, 0.36, z);
+  },
+  estatua(g) {
+    const gold = () => mat('#f2b83d', { roughness: 0.28, metalness: 0.35 });
+    part(g, pole(0.4, 0.45, 0.16, 32), DARK, 0, 0.08);
+    part(g, pole(0.35, 0.37, 0.12, 32), CREAM, 0, 0.21);
+    part(g, new THREE.SphereGeometry(1, 24, 18).scale(0.2, 0.27, 0.22), gold(), 0, 0.5, -0.03);
+    part(g, new THREE.SphereGeometry(1, 24, 18).scale(0.2, 0.175, 0.18), gold(), 0, 0.86, 0.04);
+    for (const s of [-1, 1]) {
+      part(g, new THREE.ConeGeometry(0.072, 0.14, 16).scale(1, 1, 0.6), gold(), s * 0.115, 1.03, 0.03).rotation.z = -s * 0.3;
+      part(g, new THREE.CapsuleGeometry(0.05, 0.2, 5, 12), gold(), s * 0.09, 0.4, 0.14);
+      part(g, new THREE.SphereGeometry(0.06, 14, 10), gold(), s * 0.09, 0.3, 0.18);
+      part(g, new THREE.SphereGeometry(0.024, 12, 8), '#33272a', s * 0.075, 0.88, 0.205);
+    }
+    part(g, new THREE.SphereGeometry(0.018, 10, 8), CORAL, 0, 0.83, 0.225);
+    // A cauda acaba numa ponta de lã solta
+    const tail = new THREE.CatmullRomCurve3([[0.1, 0.32, -0.2], [0.32, 0.34, -0.2], [0.38, 0.55, -0.12], [0.3, 0.7, -0.1]].map((p) => new THREE.Vector3(...p)));
+    part(g, new THREE.TubeGeometry(tail, 20, 0.035, 8), gold());
+    const wool = new THREE.CatmullRomCurve3([[0.3, 0.7, -0.1], [0.27, 0.8, -0.08], [0.36, 0.84, -0.04], [0.42, 0.7, 0.02], [0.42, 0.3, 0.1]].map((p) => new THREE.Vector3(...p)));
+    part(g, new THREE.TubeGeometry(wool, 24, 0.013, 6), CORAL);
+  },
+  luaCristal(g) {
+    part(g, pole(0.2, 0.25, 0.1, 8), DARK, 0, 0.05);
+    const light = mat('#cdb8ff', { emissive: '#8f6bff', emissiveIntensity: 0, roughness: 0.15 });
+    for (const [x, z, h, lean] of [[0, 0, 0.7, 0], [0.13, 0.04, 0.45, -0.3], [-0.12, 0.06, 0.5, 0.28], [0.02, -0.12, 0.4, 0.1], [0.03, 0.14, 0.32, -0.08]]) {
+      const c = part(g, new THREE.CylinderGeometry(0.06, 0.075, h, 6), light, x, 0.08 + h / 2, z);
+      c.rotation.z = lean;
+      const tip = part(g, new THREE.ConeGeometry(0.06, 0.13, 6), light, x - Math.sin(lean) * (h / 2 + 0.065), 0.08 + h / 2 + Math.cos(lean) * (h / 2 + 0.065), z);
+      tip.rotation.z = lean;
+    }
+    g.userData.glow = light;
   },
   pinheiro(g) {
     part(g, pole(0.17, 0.13, 0.24, 20), CORAL, 0, 0.12);

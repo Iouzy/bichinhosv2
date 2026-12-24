@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Person } from '../player/Person.js';
 import { ITEMS } from '../items/items.js';
+import { CHAPTERS } from '../quests/story.js';
+import { TALES } from './tales.js';
 
 /** Quem vive na ilha, onde está e o que diz. */
 export const NEIGHBOURS = [
@@ -57,6 +59,22 @@ export const NEIGHBOURS = [
       'Põe um disco. As costuras ficam mais direitas com música.',
     ],
   },
+  {
+    id: 'aurora', room: 'toco', name: 'Aurora', role: 'tricotadeira', place: 'toco',
+    /** Só chega no fim do terceiro arco. */
+    away: (save) => (save.quests?.chapter ?? 0) < CHAPTERS.length,
+    look: {
+      skin: '#f3c6a2', hair: '#cfcac4', hairStyle: 'carrapito', fringe: 'madeixas', eyes: 'felizes', brows: 'suaves', mouth: 'sorriso', cheeks: true, freckles: true, build: 0.55, hips: 0.6, bust: 0.4, shoulders: 0.25, height: 0.15,
+      dress: { id: 'cha', color: '#7b5ea7', color2: '#fff4e2', pattern: 'flores' }, coat: { id: 'casaco', color: '#fff4e2', color2: '#d8454c', pattern: 'riscas' }, shoes: { id: 'botas', color: '#6b3f2a' }, glasses: { id: 'redondos', color: '#c98a2b' }, neck: { id: 'cachecol', color: '#f2545b' },
+    },
+    wants: ['novelo', 'flor', 'baga'],
+    lines: [
+      'Senta-te um bocadinho. Os bichos não fogem. Agora já não.',
+      'O moinho continua torto. Fico tão contente.',
+      'Todos os dias dás três nós e nem reparas. É assim que se faz uma ilha.',
+      'Trouxe lã de sete ilhas. Cheira cada uma ao seu mar.',
+    ],
+  },
 ];
 
 export const FRIEND_MAX = 10;
@@ -72,6 +90,7 @@ export function requestFor(neighbour, day) {
 export function createNeighbours(game) {
   const group = new THREE.Group();
   const friends = game.save.friends;
+  const tales = (game.save.tales ??= {}); // quantas histórias já contou cada um
   const list = NEIGHBOURS.map((data) => {
     const place = game.world.places[data.place];
     const yaw = place.yaw ?? 0;
@@ -115,11 +134,25 @@ export function createNeighbours(game) {
   return {
     group,
     list,
-    nearest: (pos, r) => list.find((n) => n.position.distanceTo(pos) < r) ?? null,
+    nearest: (pos, r) => list.find((n) => !n.away?.(game.save) && n.position.distanceTo(pos) < r) ?? null,
     friendship: (id) => friends[id].points,
     request(n) {
       return friends[n.id].doneDay === game.clock.day ? null : requestFor(n.data, game.clock.day);
     },
+    /** A história que alguém já tem confiança para contar, uma só vez. */
+    nextTale() {
+      for (const n of list) {
+        const told = tales[n.id] ?? 0;
+        const tale = TALES[n.id]?.[told];
+        if (!tale || friends[n.id].points < tale.at) continue;
+        tales[n.id] = told + 1;
+        if (tale.gift) game.bag.add(tale.gift.kind, tale.gift.n);
+        return { title: tale.title, pages: tale.gift ? [...tale.pages, `${n.name} deu-te ${tale.gift.n} × ${ITEMS[tale.gift.kind].name.toLowerCase()} ${ITEMS[tale.gift.kind].icon}`] : tale.pages };
+      }
+      return null;
+    },
+    /** As histórias já contadas, para reler. */
+    tales: () => list.flatMap((n) => TALES[n.id].slice(0, tales[n.id] ?? 0).map((t) => ({ ...t, who: n.name }))),
     talk(n) {
       const f = friends[n.id];
       const step = game.quests.now();
@@ -142,6 +175,10 @@ export function createNeighbours(game) {
     update(dt) {
       const room = game.rooms.id;
       for (const n of list) {
+        if (n.away?.(game.save)) {
+          n.person.object.visible = false;
+          continue;
+        }
         // Quem é visitado recebe-nos dentro de casa.
         const inside = room === n.room;
         if (inside !== !!n.inside) {

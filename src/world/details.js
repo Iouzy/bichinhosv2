@@ -203,12 +203,11 @@ const HIDDEN = [
 
 export function createSecrets(heightAt) {
   const b = new Builder();
-  yarnBall(b, 0, 0, 0, 0.19, ['#ffc933', '#ffe58a', '#f2a91f'], 9);
+  yarnBall(b, 0, 0, 0, 0.19, ['#ffc933', '#ffe58a', '#f2a91f'], 7);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8a5a00' });
   const { geometry } = b.build(material).children[0];
   const mesh = new THREE.InstancedMesh(geometry, material, HIDDEN.length);
   mesh.name = 'segredos';
-  mesh.castShadow = true;
   mesh.frustumCulled = false;
   const list = HIDDEN.map(([x, z, lift = 0], i) => ({ id: `dourado-${i + 1}`, x, z, y: heightAt(x, z) + lift + 0.28, found: false }));
   const dummy = new THREE.Object3D();
