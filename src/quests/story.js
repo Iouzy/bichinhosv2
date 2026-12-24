@@ -4,6 +4,9 @@ const friend = (species) => ({ species, done: (g) => adopted(g, species) });
 /** Os cinco pedaços do fio, pela ordem da história, com a cor de cada um. */
 export const WOOL = { gatinho: '#f2545b', coelho: '#ffc53d', pato: '#3f8fd6', ourico: '#f08a3c', cachorro: '#46a758' };
 
+/** Os três fios novos, que só aparecem depois de o novelo estar inteiro. */
+export const NEW_WOOL = { ovelha: '#a259d9', lontra: '#25b8b0', coruja: '#f06aa8' };
+
 /**
  * A história. `pages` conta-se ao abrir o capítulo. Cada passo espera por um
  * evento (`event`, com `match` ou `species` opcionais) `n` vezes; `done(game)`
@@ -97,5 +100,41 @@ export const CHAPTERS = [
       '{gatinho} cheirou o fio, seguiu-o com o nariz pela praça, pelo caminho, pela porta… e foi dar a ti.',
       'Afinal o fio nunca se tinha partido. Só andava à procura de casa.',
     ],
+  },
+  {
+    title: 'Um fio que ninguém conhecia',
+    reward: 45,
+    pages: ['Na manhã seguinte, o novelo tinha crescido um bocadinho. E cheirava a flores.', 'O calor chegou tão longe que mais alguém o sentiu. Anda por aí uma ovelhinha a oferecer a sua lã a quem lhe oferecer uma flor.'],
+    steps: [
+      { text: 'Conta a novidade ao Xavier', event: 'conversa', match: { id: 'xavier' }, place: 'vizinho2', says: 'O novelo cresceu? Impossível! Medi-o ontem... Espera. Se a ilha está quente, vem aí mais gente. Vou precisar de uma fita métrica maior.' },
+      { text: 'Encontra a ovelhinha e ganha a confiança dela', event: 'animal:confianca', ...friend('ovelha') },
+      { text: 'Volta à ovelhinha até ela querer vir contigo', event: 'animal:adotado', ...friend('ovelha') },
+    ],
+  },
+  {
+    title: 'Quem ri debaixo de água',
+    reward: 50,
+    pages: ['Há bolhinhas na água, e as bolhinhas riem-se.', 'É uma lontra. Guarda a sua pedra preferida debaixo do braço e ainda não encontrou a quem a mostrar.'],
+    steps: [
+      { text: 'Encontra a lontra e ganha a confiança dela', event: 'animal:confianca', ...friend('lontra') },
+      { text: 'Volta à lontra até ela querer vir contigo', event: 'animal:adotado', ...friend('lontra') },
+    ],
+  },
+  {
+    title: 'A guardiã da noite',
+    reward: 55,
+    pages: ['Na noite da tempestade, alguém ficou acordado a contar os bichos que fugiam, para que nenhum fosse esquecido.', 'A corujinha dorme de dia. Mas se lhe levares uma baga, abre um olho.'],
+    steps: [
+      { text: 'Pergunta ao Tomé quem fica acordado de noite', event: 'conversa', match: { id: 'tome' }, place: 'vizinho3', says: 'Quando acendo o farol, há sempre dois olhos redondos que me respondem do meio das árvores. Nunca lhe agradeci a companhia. Dizes-lhe por mim?' },
+      { text: 'Encontra a corujinha e ganha a confiança dela', event: 'animal:confianca', ...friend('coruja') },
+      { text: 'Volta à corujinha até ela querer vir contigo', event: 'animal:adotado', ...friend('coruja') },
+    ],
+  },
+  {
+    title: 'Oito cores',
+    reward: 80,
+    pages: ['Roxo, turquesa e cor-de-rosa. O novelo nunca tinha tido estas cores.', 'Leva toda a gente à praça. Há uma festa à espera.'],
+    steps: [{ text: 'Volta ao Novelo Gigante com todos os teus amigos', event: 'lugar', match: { id: 'praca' }, place: 'praca' }],
+    end: ['A corujinha contou os bichos, um a um. Desta vez não faltava ninguém.', 'E o novelo, que era do tamanho de uma casa, ficou do tamanho de uma família.'],
   },
 ];

@@ -121,8 +121,9 @@ export class Hud {
   updateWool() {
     const wool = this.game.quests.wool();
     const n = wool.filter((w) => w.found).length;
-    if (n === this.woolCount) return;
-    this.woolCount = n;
+    const count = `${n}/${wool.length}`;
+    if (count === this.woolCount) return;
+    this.woolCount = count;
     this.wool.setAttribute('aria-label', `Pedaços do fio: ${n} de ${wool.length}`);
     this.wool.replaceChildren(...wool.map((w) => el('i', { style: w.found ? `background-color:${w.color}` : '' })));
   }

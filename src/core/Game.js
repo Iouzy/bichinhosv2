@@ -126,10 +126,10 @@ export class Game {
     if (this.sinceSave > SAVE_EVERY) this.persist();
   }
 
-  /** A ilha ganha cor à medida que os pedaços do fio voltam. */
+  /** A ilha ganha cor à medida que os cinco primeiros pedaços do fio voltam, e já não a perde. */
   warmWorld() {
-    const wool = this.quests.wool();
-    this.world.setWarmth(0.35 + 0.65 * (wool.filter((w) => w.found).length / wool.length));
+    const first = this.quests.wool().slice(0, 5);
+    this.world.setWarmth(0.35 + 0.65 * (first.filter((w) => w.found).length / first.length));
   }
 
   visitPlaces() {
