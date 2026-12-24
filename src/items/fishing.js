@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FISH, pickFish, recordFish } from './fish.js';
 
 const BITE_SECONDS = 1.3; // tempo para puxar
 
@@ -56,8 +57,15 @@ export function createFishing(game) {
     const caught = state.phase === 'morde';
     end();
     if (!caught) return game.notify('Cedo demais. Espera que a boia afunde.');
-    game.bag.add('peixe', 1);
-    game.events.emit('peixe:apanhado', {});
+    const { lago } = game.world.places;
+    const { x, z } = bob.position;
+    const fish = pickFish(Math.hypot(x - lago.x, z - lago.z) < lago.r + 4 ? 'lago' : 'mar', game.clock.hour);
+    const { name, worth } = FISH[fish.id];
+    const { fresh, record } = recordFish(game.save.fish, fish);
+    game.bag.add('peixe', worth);
+    const note = fresh ? ' Espécie nova no diário!' : record ? ' É o teu maior!' : '';
+    game.notify(`🐟 ${name}, ${fish.cm} cm.${note}`);
+    game.events.emit('peixe:apanhado', { ...fish, fresh });
   }
 
   return {

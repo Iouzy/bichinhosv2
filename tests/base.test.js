@@ -5,6 +5,7 @@ import { createClock } from '../src/core/clock.js';
 import { newest, openCloud } from '../src/core/cloud.js';
 import { newSave, parseSave } from '../src/core/save.js';
 import { createBag } from '../src/items/items.js';
+import { FISH, bites, pickFish, recordFish } from '../src/items/fish.js';
 import { GROW_SECONDS, plotStage } from '../src/items/garden.js';
 import { CHAPTERS, createQuests, wishesFor } from '../src/quests/quests.js';
 
@@ -42,6 +43,25 @@ test('a gravação na conta lê o que lá está e guarda o que muda', async () =
   assert.equal(cloud.text, '{"version":1}');
   await cloud.store({ coins: 3 });
   assert.equal(stored, '{"coins":3}');
+});
+
+test('há sempre um peixe para morder, em todo o lado e a qualquer hora', () => {
+  for (const where of ['mar', 'lago']) {
+    for (let hour = 0; hour < 24; hour++) {
+      for (const r of [0, 0.5, 0.9999]) {
+        const { id, cm } = pickFish(where, hour, () => r);
+        assert.ok(bites(FISH[id], where, hour));
+        assert.ok(cm >= FISH[id].size[0] && cm <= FISH[id].size[1]);
+      }
+    }
+  }
+});
+
+test('o diário guarda a primeira vez e o maior peixe', () => {
+  const log = {};
+  assert.deepEqual(recordFish(log, { id: 'avo', cm: 70 }), { fresh: true, record: false });
+  assert.deepEqual(recordFish(log, { id: 'avo', cm: 80 }), { fresh: false, record: true });
+  assert.deepEqual(log.avo, { n: 2, best: 80 });
 });
 
 test('o relógio passa da meia-noite para o dia seguinte', () => {
