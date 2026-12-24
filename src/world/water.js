@@ -60,9 +60,10 @@ const fragmentShader = /* glsl */ `
     color = mix(color, vec3(0.97, 1.0, 1.0) * uBrightness, foam);
 
     // De noite a rebentação brilha, com pontinhos de luz que acendem e apagam.
-    vec2 grain = floor(vWorld.xz * 7.0);
-    float spark = step(0.93, hash(grain)) * (0.5 + 0.5 * sin(uTime * 2.6 + hash(grain + 3.0) * 40.0));
-    color += vec3(0.05, 0.75, 0.85) * uNight * (foam * 0.75 + spark * exp(-depth * 0.55) * 0.9);
+    vec2 grain = floor(vWorld.xz * 5.0);
+    float round = smoothstep(0.24, 0.04, length(fract(vWorld.xz * 5.0) - 0.3 - 0.4 * vec2(hash(grain + 7.0), hash(grain + 11.0))));
+    float spark = step(0.9, hash(grain)) * round * (0.5 + 0.5 * sin(uTime * 2.6 + hash(grain + 3.0) * 40.0));
+    color += vec3(0.05, 0.75, 0.85) * uNight * (foam * 0.75 + spark * exp(-depth * 0.55) * 1.5);
 
     float alpha = max(mix(0.5, 0.94, smoothstep(0.0, uDeepAt * 0.5, depth)), max(foam, fresnel));
     float fog = smoothstep(uFogNear, uFogFar, distance(cameraPosition, vWorld));

@@ -15,7 +15,7 @@ export const HUES = [
   { name: 'violeta', tones: ['#a566d8', '#d9b3f5', '#7d42b0'] },
 ];
 const PLAIN = new THREE.Color('#efe3d0');
-const ENDS = [[-26, 6], [15, -19], [-34, 26], [30, 24], [4, 50], [-20, -14], [48, 32], [-12, 46], [26, 60]];
+const ENDS = [[-23, 11], [15, -19], [-34, 26], [30, 24], [4, 50], [-20, -14], [48, 32], [-12, 46], [26, 60]];
 const LINE = { x: PLACES.praca.x + 6.2, z: PLACES.praca.z - 3.2, yaw: -1.1, half: 2.5, high: 2.75 };
 
 /** A ponta do arco-íris, com o cesto que lá está, e o fio de bandeirinhas da praça que ganha uma cor por cada um. */
