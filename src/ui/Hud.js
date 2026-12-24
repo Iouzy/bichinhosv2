@@ -101,6 +101,7 @@ export class Hud {
   }
 
   update(dt) {
+    this.root.classList.toggle('sessao', this.game.cinema.watching);
     const { game } = this;
     this.updateSpeech(dt);
     for (const t of this.toasts) if ((t.left -= dt) <= 0) t.node.remove();

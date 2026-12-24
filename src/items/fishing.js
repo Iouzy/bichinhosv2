@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FISH, pickFish, recordFish } from './fish.js';
 
-const BITE_SECONDS = 1.3; // tempo para puxar
+const BITE_SECONDS = 1.7; // tempo para puxar
 
 /** Pesca: lançar, esperar pela boia e puxar a tempo. */
 export function createFishing(game) {
@@ -70,6 +70,7 @@ export function createFishing(game) {
 
   return {
     group,
+    stop: () => state && end(),
     get active() {
       return !!state;
     },
@@ -84,6 +85,7 @@ export function createFishing(game) {
       if (state.t <= 0) {
         if (state.phase === 'espera') {
           state = { phase: 'morde', t: BITE_SECONDS };
+          navigator.vibrate?.(120); // no telemóvel sente-se o puxão
           game.events.emit('pesca:mordeu');
         } else {
           state = { phase: 'espera', t: 2.5 + Math.random() * 5 };

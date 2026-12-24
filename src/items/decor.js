@@ -140,6 +140,7 @@ export function createDecor(game) {
   function begin(type, yaw = 0, moving = false, gift = false) {
     clearGhost();
     if (game.visit) return game.notify(`Esta ilha é de ${game.visit.owner}. Guarda as ideias para a tua!`);
+    game.fishing?.stop(); // com a cana na mão não se constrói
     const object = buildDecor(type);
     object.traverse((o) => {
       if (!o.material) return;
