@@ -26,19 +26,23 @@ Uma grelha de 1 m. Cada quadrado tem chão, telhado, canteiro ou caminho; cada a
 
 Quando se entra, o telhado some e as paredes do lado da câmara baixam.
 
-## Melhorar a casa
+## Melhorar as coisas
 
-Começa-se com o básico de cada divisão. Cada nível fica mais bonito e faz mais alguma coisa.
+A casa não tem níveis. O que melhora são os objetos, e cada um é outro objeto: maior, mais bonito e que faz mais. O seguinte desbloqueia-se a usar o que se tem. Os números vivem só em `src/items/ladders.js`.
 
-| Peça | Básico | Melhor | O melhor |
+| Objeto | Básico | Depois | O melhor |
 | --- | --- | --- | --- |
-| Fogão | 2 receitas | 4 receitas | Todas, e em dobro |
-| Frigorífico | Guarda 4 petiscos por dia | 8 | 12, e os bichos servem-se |
-| Micro-ondas | Aquece um prato por dia | 2 | 3, na hora |
-| Cama | Dormir | Acordas com um miminho | E os bichos sobem |
-| Banheira | Lavar um bicho | Dois | Todos, com espuma |
+| Fogão | Fogareiro de campismo | Fogão com forno: 6 receitas, 4 diferentes | Fogão grande com chaminé: 15 receitas, 8 diferentes |
+| Frigorífico | Geleira | Frigorífico redondinho: 8 alimentos guardados, 4 diferentes | Frigorífico de duas portas: 20 alimentos guardados, 7 diferentes |
+| Micro-ondas | Micro-ondas de botão | Micro-ondas com relógio: 4 pratos aquecidos, 3 diferentes | Coluna de micro-ondas e grelha: 10 pratos aquecidos, 6 diferentes |
+| Lava-loiça | Banca com alguidar | Lava-loiça: 6 peças lavadas, 3 diferentes | Bancada com duas cubas: 15 peças lavadas, 5 diferentes |
+| Banho | Selha de madeira | Banheira de pés: 4 banhos, 2 diferentes | Banheira redonda com espuma: 10 banhos, 4 diferentes |
+| Cama | Colchão no chão | Cama de madeira: 3 soninhos, 2 diferentes | Cama de dossel: 8 soninhos, 4 diferentes |
+| Sofá | Pufe | Sofá: 4 descansos, 2 diferentes | Sofá de canto: 10 descansos, 4 diferentes |
+| Televisão | Televisãozinha portátil | Televisão antiga: 4 programas vistos, 3 diferentes | Televisão com móvel e colunas: 10 programas vistos, 5 diferentes |
+| Mesa | Caixote de fruta | Mesa redonda: 4 refeições, 3 diferentes | Mesa de jantar: 12 refeições, 6 diferentes |
 
-As melhorias vêm da oficina, das lojas da ilha comum e dos nós do dia.
+Para pôr o objeto novo gastam-se moedas.
 
 ## História
 

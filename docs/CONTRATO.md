@@ -45,8 +45,8 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - Sala `cafe` (`places.cafe`): sítios `balcao` e `caixamusica`; `places.fogueira.seats` tem os troncos à volta do lume
 - Sala `gruta` (`places.gruta`, porta ao lado da cascata): sítios `desejo` (o lago) e `cristais`
 - `surfaceAt(x, z)`: nível da água nesse ponto (a lagoa e o rio estão 1 m acima do mar)
-- `doors`: `[{ id, room, name, inside, x, z, r, to: { x, z, yaw } }]`, a porta de fora e a de dentro de cada casa
-- `rooms[id]`: `owner` e `spots` (`{ x, z, yaw }`, onde se está para usar cada coisa) e `outside`. As salas ficam fora da ilha; `roomAt(x, z)` diz em qual se está, ou `null`
+- `rooms[id]`: as casas da ilha comum, cada uma no próprio sítio e à escala real. Tem `owner` e `spots` (`{ x, z, yaw }`, onde se está para usar cada coisa), `doorway` (a soleira), `outside` (diante da porta) e `toWorld(x, z)`, com a porta a +z. Entra-se a andar; `roomAt(x, z)` diz em qual se está, ou `null`, e ao entrar sai o evento `casa:entrou`
+- `cutaway`: a casa que se está a ver aberta por cima, ou `null`. Os exteriores estão em `shells.js`, as salas em `interiors.js` e o sítio de cada uma em `sites.js`
 - `setRoomReady('toco', true)`: arranja a casa abandonada
 - `secrets`: `[{ id, x, y, z, found }]`, novelinhos dourados escondidos; `findSecret(id)` marca-o como encontrado
 - `habitats`: `[{ species, x, z, r }]`

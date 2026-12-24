@@ -94,6 +94,15 @@ export function createSound(game) {
     'decor:pos': () => play(['martelo1', 'martelo2'], { gain: 0.35 }),
     'receita:feita': () => chime([4, 7, 11, 16], 0.08),
     'casa:entrou': () => (play('porta', { gain: 0.45 }), play('fecho', { at: 0.75, gain: 0.35 })),
+    'barco:partiu': () => (play('passo-madeira2', { gain: 0.4 }), play('salpico2', { at: 0.4, gain: 0.35, rate: 0.8 }), [0.9, 1.6, 2.3].forEach((at) => play('nadar', { at, gain: 0.3, rate: 0.75 }))),
+    'barco:chegou': () => (play('salpico1', { gain: 0.3, rate: 0.8 }), play('passo-madeira1', { at: 0.35, gain: 0.45, rate: 0.8 })),
+    obra: ({ tool }) => (tool === 'horta' ? play('cavar', { gain: 0.4 }) : play(['martelo1', 'martelo2'], { gain: 0.3 })),
+    'obra:abriu': () => play(['folha1', 'folha2'], { gain: 0.35 }),
+    'obra:fechou': () => play(['folha1', 'folha2'], { gain: 0.25, rate: 0.85 }),
+    'casa:lavou': () => (play('regar', { gain: 0.3, length: 1.6 }), play('salpico2', { at: 0.5, gain: 0.2 })),
+    'casa:banho': () => (play('regar', { gain: 0.3, length: 1.2 }), play('bolhas', { at: 0.4, gain: 0.4 }), play('salpico1', { at: 1, gain: 0.3 })),
+    'casa:mesa': () => [0, 0.5, 1.1].forEach((at, i) => play(`comer${i + 1}`, { at, gain: 0.3 })),
+    'casa:desbloqueou': () => chime([0, 7, 12, 16, 19], 0.1),
     segredo: () => chime([12, 16, 19, 24], 0.07),
     'dia:no': () => chime([4, 9, 12], 0.08),
     'dia:completo': () => (play(['folha1', 'folha2'], { gain: 0.4 }), chime([0, 7, 12, 16, 19, 24], 0.12)),
@@ -140,7 +149,7 @@ export function createSound(game) {
 
   function ambience() {
     const { rain, snow } = game.world.weather;
-    const inside = !!game.rooms.id;
+    const inside = !!game.rooms.id || game.cam.roofed;
     if (ctx.currentTime > nextLook) {
       nextLook = ctx.currentTime + 0.5;
       if (!inside) near = listen();
@@ -162,13 +171,21 @@ export function createSound(game) {
     loops.fogo(inside ? 0 : Math.max(near.fogo * 0.5 * film, burner));
   }
 
+  /** Ao entrar e sair da casa construída ouve-se a porta. */
+  let roofed = false;
+  function door() {
+    if (game.cam.roofed === roofed) return;
+    roofed = game.cam.roofed;
+    if (!game.builder.active) play('porta', { gain: 0.3 });
+  }
+
   function footsteps() {
     const { player, world } = game;
     const phase = Math.floor(player.person.phase / Math.PI);
     if (phase !== stepPhase && player.speed > 0.8) {
       const { x, y, z } = player.position;
       const wet = !game.rooms.id && world.isWater(x, z);
-      const ground = game.rooms.id ? 'madeira' : world.weather.snow > 0.4 ? 'neve' : y < 0.9 && near.mar >= 0.6 ? 'areia' : 'relva';
+      const ground = game.rooms.id || game.cam.roofed ? 'madeira' : world.weather.snow > 0.4 ? 'neve' : y < 0.9 && near.mar >= 0.6 ? 'areia' : 'relva';
       if (wet) play(['salpico1', 'salpico2'], { gain: 0.12 });
       else play([1, 2, 3].map((i) => `passo-${ground}${i}`), { gain: 0.16 });
     }
@@ -200,6 +217,7 @@ export function createSound(game) {
     update() {
       if (quiet()) return;
       ambience();
+      door();
       footsteps();
       if (game.homeCinema.live) return void (nextNote = ctx.currentTime + 1); // está a dar um filme
       const disc = TRACKS[track];
