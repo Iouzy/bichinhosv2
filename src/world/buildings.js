@@ -173,7 +173,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     b.tube([[1.75, 0.34, 5.1], [2.0, 0.35, 5.25], [2.3, 0.36, 5.1], [2.42, 0.6, 4.95], [2.44, 0.9, 4.82], [2.5, 0.6, 4.6]], 0.025, '#5bb0c4');
     yarnBall(b, 2.95, 0.5, 5.05, 0.19, ['#f06a7a', '#ff8d95'], 7);
     yarnBall(b, 1.75, 0.46, 5.1, 0.15, ['#5bb0c4', '#86d0de'], 7);
-    decks.push({ x, z: z + 4.2, yaw: 0, hw: 3.6, hl: 1.25, height: () => y + 0.31 });
+    decks.push({ x, z: z + 4.2, yaw: 0, hw: 3.6, hl: 1.25, height: () => y + 0.335 });
     blockBox(x, z, 3.65, 3.15, 0, 7.2);
     lamps.push([x - 1.35, y + 2.45, z + 3.2], [x + 1.35, y + 2.45, z + 3.2]);
   }

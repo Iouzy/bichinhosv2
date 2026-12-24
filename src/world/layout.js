@@ -52,6 +52,12 @@ export const PATHS = [
   [[40, 4], [44, -8], [42, -20], [40, -26]],
 ];
 
+/** Onde não nasce erva, para não furar o soalho nem as paredes: [x, z, meia largura, meia profundidade]. */
+export const BARE = [
+  [PLACES.casa.x, PLACES.casa.z + 1.1, 3.9, 4.6],
+  ...['vizinho1', 'vizinho2', 'toco', 'farol', 'moinho'].map((id) => [PLACES[id].x, PLACES[id].z, 2, 2]),
+];
+
 /** Sítios onde o chão é alisado para lá caber alguma coisa: [sítio, altura]. */
 export const FLAT = [
   [PLACES.casa, 2.6],

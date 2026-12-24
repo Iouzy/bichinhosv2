@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIOMES, FLAT, FRESH_LEVEL, PATHS, PLACES, RIVER, SEA_LEVEL, WORLD_SIZE } from './layout.js';
+import { BARE, BIOMES, FLAT, FRESH_LEVEL, PATHS, PLACES, RIVER, SEA_LEVEL, WORLD_SIZE } from './layout.js';
 import { fadeWithIsland } from './materials.js';
 import { clamp01, createNoise, lerp, smoothstep } from './noise.js';
 
@@ -168,6 +168,7 @@ export function createTerrain(seed) {
       const path = smoothstep(1.7, 0.9, trodden + patch * 0.4) * (h > 0.4 ? 1 : 0);
       mixed.lerp(GROUND.terra, path * 0.9);
       grass *= 1 - path;
+      if (BARE.some(([bx, bz, hw, hd]) => Math.abs(x - bx) < hw + 0.6 && Math.abs(z - bz) < hd + 0.6)) grass = 0;
 
       const rock = smoothstep(0.75, 1.15, slope + patch * 0.12) * (h > 1.2 ? 1 : 0);
       mixed.lerp(patch > 0 ? GROUND.rocha : GROUND.rochaClara, rock);

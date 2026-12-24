@@ -69,3 +69,10 @@ test('há dias de chuva e arco-íris, mas o primeiro dia começa com sol', async
   assert.ok(wet > 0.05 && wet < 0.3, `chove ${wet}`);
   assert.ok(all.some((w) => w.rainbow > 0.5));
 });
+
+test('no alpendre, nas pontes e no cais anda-se em cima das tábuas', () => {
+  const { casa, cais, cama } = world.places;
+  const floor = world.heightAt(casa.x, casa.z + 9);
+  assert.ok(world.heightAt(cama.x, cama.z) > floor + 0.3);
+  assert.ok(world.heightAt(cais.x, cais.z) > world.waterLevel + 0.9);
+});
