@@ -42,6 +42,17 @@ export class FollowCamera {
     this.dist = 4;
   }
 
+  /** Volta lenta à ilha, para o ecrã de título. */
+  showcase(dt, world) {
+    this.yaw += dt * 0.05;
+    const { casa } = world.places;
+    const x = casa.x + Math.sin(this.yaw) * 34;
+    const z = casa.z + Math.cos(this.yaw) * 34;
+    const y = world.heightAt(casa.x, casa.z);
+    this.camera.position.set(x, Math.max(y + 13, world.heightAt(x, z) + 5), z);
+    this.camera.lookAt(casa.x, y + 3, casa.z);
+  }
+
   update(dt, pos, world) {
     this.target.lerp(pos, 1 - Math.exp(-dt * 9));
     this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.dist, 8, dt);
