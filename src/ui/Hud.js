@@ -425,6 +425,36 @@ export class Hud {
     ]];
   }
 
+  /** Fotografia com moldura branca e legenda à mão. */
+  polaroid({ name, image, day, names }) {
+    return el('figure.polaroide', {},
+      image ? el('img', { src: image, alt: `Fotografia em ${name}` }) : el('div.vazia', {}, '📷'),
+      el('figcaption', {}, el('b', {}, name), day ? el('small', {}, `Dia ${day}${names.length ? `, com ${names.join(', ')}` : ''}`) : null));
+  }
+
+  panel_foto(id) {
+    const { photos } = this.game;
+    const page = photos.pages().find((p) => p.id === id);
+    return [page.name, el('div.revelar', {}, this.polaroid(page), el('footer', {},
+      button('Repetir', () => {
+        photos.again(id);
+        this.closePanel();
+        this.toast('📷 Escolhe o teu lado, roda a câmara e tira outra.');
+      }),
+      button('Ver o álbum', () => this.openPanel('album'), 'principal', { 'data-foco': '' })))];
+  }
+
+  panel_album() {
+    const pages = this.game.photos.pages();
+    return [`Álbum (${pages.filter((p) => p.taken).length}/${pages.length})`, [
+      el('p', {}, 'Uma fotografia por cada sítio bonito, tu e os teus bichos. Estão guardadas só neste aparelho.'),
+      el('div.album', {}, pages.map((p) => (p.taken ? button('', () => this.openPanel('foto', p.id), 'pagina-foto', { 'aria-label': `Ver a fotografia: ${p.name}` }) : el('div.pagina-foto', {}))).map((node, i) => {
+        node.replaceChildren(this.polaroid(pages[i]));
+        return node;
+      })),
+    ]];
+  }
+
   panel_telescopio() {
     const canvas = el('canvas.mapa', { width: 720, height: 720, role: 'img', 'aria-label': 'A ilha vista do farol, com os bichos por conhecer' });
     drawMap(canvas, this.game, { wild: true });
@@ -519,6 +549,7 @@ export class Hud {
         el('h3', {}, 'O que me contaram'),
         el('ul.historia', {}, neighbours.tales().map((t) => el('li', {}, button(`${t.who}: ${t.title}`, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao')))),
       ],
+      button('📔 Abrir o álbum de fotografias', () => this.openPanel('album')),
       el('h3', {}, `Histórias da fogueira (${spots.tales().length}/${FIRESIDE.length})`),
       spots.tales().length
         ? el('ul.historia', {}, spots.tales().map((t) => el('li', {}, button(t.title, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao'))))

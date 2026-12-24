@@ -59,7 +59,7 @@ export function findActions(game) {
   if (near(pos, places.cais, places.cais.r + 1) || near(pos, places.lago, places.lago.r + 2.5)) out.push(...game.fishing.actions());
   out.push(...game.cinema.actions(pos), ...game.spots.actions(pos));
   out.push(...game.homeCinema.actions(pos));
-  out.push(...game.decor.actions(pos));
+  out.push(...game.decor.actions(pos), ...game.photos.actions(pos));
   out.push(...game.rooms.decorate());
   if (animal?.adopted) out.push(...care);
   return out;

@@ -20,6 +20,7 @@ import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { createCinema } from './cinema.js';
 import { createSpots } from './spots.js';
+import { createPhotos } from './photos.js';
 import { createHomeCinema } from './homeCinema.js';
 import { setDetail } from '../player/shapes.js';
 import { Hud } from '../ui/Hud.js';
@@ -62,6 +63,7 @@ export class Game {
     this.fishing = createFishing(this);
     this.cinema = createCinema(this);
     this.spots = createSpots(this);
+    this.photos = createPhotos(this);
     this.homeCinema = createHomeCinema(this);
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
@@ -125,6 +127,7 @@ export class Game {
       this.fishing.update(dt);
       this.cinema.update(dt);
       this.spots.update(dt);
+      this.photos.update(dt);
       this.visitPlaces();
       this.trail.update(dt);
     } else if (this.hud.wardrobe) this.player.person.animate(dt);
