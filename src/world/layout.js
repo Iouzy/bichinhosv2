@@ -1,0 +1,64 @@
+// O mapa da ilha, em metros. X cresce para este, Z cresce para sul, Y é a altura.
+
+export const WORLD_SIZE = 256;
+export const SEA_LEVEL = 0;
+export const FRESH_LEVEL = 1;
+
+export const PLACES = {
+  casa: { x: -4, z: 0, r: 13 },
+  praca: { x: 0, z: 19, r: 7 },
+  horta: { x: 9, z: -10, r: 5 },
+  vizinho1: { x: -15, z: 23, r: 5 },
+  vizinho2: { x: 43, z: 15, r: 5 },
+  toco: { x: -42, z: 13, r: 5 },
+  montanha: { x: 50, z: -50, r: 38 },
+  cascata: { x: 37, z: -32, r: 5 },
+  moinho: { x: -10, z: -60, r: 22 },
+  farol: { x: 68, z: 42, r: 17 },
+  lagoa: { x: -30, z: 44, r: 16 },
+  praia: { x: 10, z: 78, r: 18 },
+  clareira: { x: -54, z: -30, r: 7 },
+};
+
+export const BIOMES = {
+  pinhal: { x: -54, z: -32, r: 38 },
+  cerejeiras: { x: 58, z: 4, r: 28 },
+  outono: { x: -66, z: 20, r: 28 },
+  alfazema: { x: -10, z: -60, r: 28 },
+};
+
+export const RIVER = [
+  [37, -32],
+  [29, -18],
+  [24, -3],
+  [20, 13],
+  [7, 29],
+  [-12, 39],
+  [-30, 44],
+];
+
+export const PATHS = [
+  // Casa, ponte, cerejeiras e farol.
+  [[-4, 8], [8, 6], [24, 2], [40, 4], [54, 12], [62, 26], [67, 37]],
+  // Casa, ponte e praia.
+  [[-4, 8], [0, 18], [4, 32], [7, 50], [10, 72], [10, 82]],
+  // Casa e pinhal.
+  [[-4, 8], [-18, 2], [-32, -12], [-44, -24], [-54, -30]],
+  // Casa e moinho.
+  [[-18, 2], [-20, -16], [-16, -34], [-10, -52]],
+  // Casa, lagoa e bosque de outono.
+  [[-18, 2], [-28, 14], [-32, 25], [-46, 26], [-64, 22]],
+  // Desvio para a cascata.
+  [[40, 4], [44, -8], [42, -20], [40, -26]],
+];
+
+/** Sítios onde o chão é alisado para lá caber alguma coisa: [sítio, altura]. */
+export const FLAT = [
+  [PLACES.casa, 2.6],
+  [PLACES.praca, 2.5],
+  [PLACES.horta, 2.6],
+  [PLACES.vizinho1, 2.5],
+  [PLACES.vizinho2, 2.7],
+  [PLACES.toco, 2.7],
+  [PLACES.clareira, 2.8],
+];
