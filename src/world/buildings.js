@@ -4,6 +4,7 @@ import { Builder } from './builder.js';
 import { solidMaterial } from './materials.js';
 
 const WINDOW = '#ffdf9a';
+const DOOR_Y = 1.15;
 const WOOD = '#8a5f42';
 const WOOD_DARK = '#5e4031';
 
@@ -59,14 +60,15 @@ function roundWindow(b, r, options) {
   b.box(0.05, r * 2, 0.05, WOOD_DARK, out(0.07));
 }
 
-function roundDoor(b, { x, y, z, color, ry = 0, r = 0.95 }) {
+function roundDoor(b, { x, y, z, color, ry = 0, r = 1.05 }) {
   const out = (d, dx = 0, dy = 0) => ({
     x: x + Math.sin(ry) * d + Math.cos(ry) * dx,
     y: y + dy,
     z: z + Math.cos(ry) * d - Math.sin(ry) * dx,
     ry,
   });
-  b.add(new THREE.CylinderGeometry(r, r, 0.12, 30).rotateX(Math.PI / 2), color, out(0.04));
+  // Funda, para chegar à parede mesmo quando ela é curva.
+  b.add(new THREE.CylinderGeometry(r, r, 0.7, 30).rotateX(Math.PI / 2), color, out(-0.25));
   b.add(new THREE.TorusGeometry(r, 0.12, 10, 30), WOOD_DARK, out(0.07));
   for (const dx of [-0.5, 0, 0.5]) b.box(0.035, r * 1.68, 0.02, WOOD_DARK, out(0.105, dx * r));
   b.ball(0.07, '#f2c14e', out(0.16, r * 0.62));
@@ -95,7 +97,7 @@ function cardboardBox(b, x, y, z, w) {
   b.add(new THREE.TorusGeometry(w * 0.3, 0.09, 8, 20).rotateX(Math.PI / 2), '#f3e2c4', { x, y: y + 0.1, z });
 }
 
-function yarnBall(b, x, y, z, r, colors, strands) {
+export function yarnBall(b, x, y, z, r, colors, strands) {
   b.ball(r * 0.96, colors[0], { x, y, z, sides: 24 });
   for (let i = 0; i < strands; i++) {
     const tilt = i * 2.4;
@@ -149,7 +151,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
       b.add(new THREE.ConeGeometry(0.85, 1.5, 24), '#e27a4c', { x: side * 1.6, y: 6.3, z: 2.2, rz: -side * 0.32, s: [1, 1, 0.55], top: '#f39a63' });
       b.add(new THREE.ConeGeometry(0.5, 0.95, 20), '#ffb7ad', { x: side * 1.58, y: 6.22, z: 2.5, rz: -side * 0.32, s: [1, 1, 0.45] });
     }
-    roundDoor(b, { x: 0, y: 1.42, z: 2.9, color: '#3f8f8a' });
+    roundDoor(b, { x: 0, y: 1.5, z: 2.9, color: '#3f8f8a' });
     roundWindow(b, 0.58, { x: -2.15, y: 1.95, z: 2.9 });
     roundWindow(b, 0.58, { x: 2.15, y: 1.95, z: 2.9 });
     roundWindow(b, 0.5, { x: 0, y: 4.35, z: 2.86 });
@@ -191,7 +193,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
       const y = 3.15 + 2.6 * Math.sqrt(1 - Math.min(0.99, (r / 3.8) ** 2));
       b.ball(0.36 + (i % 3) * 0.1, '#fff6e8', { x: Math.cos(a) * r, y: y - 0.1, z: Math.sin(a) * r, s: [1, 0.6, 1] });
     }
-    roundDoor(b, { x: 0, y: 1.0, z: 1.85, color: '#d98a3d', r: 0.85 });
+    roundDoor(b, { x: 0, y: DOOR_Y, z: 1.85, color: '#d98a3d' });
     roundWindow(b, 0.38, { x: 1.62, y: 1.9, z: 0.62, ry: 1.2 });
     roundWindow(b, 0.38, { x: -1.62, y: 1.9, z: 0.62, ry: -1.2 });
     block(x, z, 2.25, 6);
@@ -208,7 +210,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     b.add(new THREE.TorusGeometry(2.92, 0.09, 8, 40).rotateX(Math.PI / 2), '#f4f0e2', { y: 1.5 });
     b.tube([[2.6, 1.5, 0], [3.6, 1.9, 0], [4.0, 3.0, 0], [4.6, 3.7, 0]], 0.38, '#5fadbf', { sides: 14, steps: 24 });
     b.add(new THREE.TorusGeometry(1.05, 0.2, 10, 24, Math.PI * 1.2).rotateZ(Math.PI * 0.4), '#f4f0e2', { x: -2.8, y: 2.2 });
-    roundDoor(b, { x: 0, y: 1.05, z: 2.62, color: '#e5735c', r: 0.9 });
+    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.62, color: '#e5735c' });
     roundWindow(b, 0.45, { x: 1.75, y: 2.2, z: 2.28, ry: 0.65 });
     roundWindow(b, 0.45, { x: -1.75, y: 2.2, z: 2.28, ry: -0.65 });
     block(x, z, 2.95, 5.2);
@@ -228,7 +230,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     b.add(new THREE.ConeGeometry(2.3, 1.7, 28, 4), '#579a49', { y: 5.4, rz: 0.06, top: '#b1d765' });
     b.tube([[0, 6, 0], [0.1, 6.6, 0], [0.5, 7, 0.1]], 0.09, '#6b4833');
     b.ball(0.35, '#a7d35a', { x: 0.8, y: 7.05, z: 0.1, s: [1.3, 0.35, 0.8] });
-    roundDoor(b, { x: 0, y: 1.1, z: 2.32, color: '#7d5aa6', r: 0.85 });
+    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.32, color: '#7d5aa6' });
     roundWindow(b, 0.42, { x: 1.5, y: 2.3, z: 1.5, ry: 0.78 });
     roundWindow(b, 0.42, { x: -1.5, y: 2.3, z: 1.5, ry: -0.78 });
     block(x, z, 2.9, 6.5);
@@ -368,7 +370,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     b.cylinder(0.85, 0.85, 1.5, '#fff0b8', { y: 10, glow: true });
     b.lathe([[1.2, 10.7], [0.9, 11.4], [0.01, 12]], '#e4604e');
     b.ball(0.16, '#f2c14e', { y: 12.1 });
-    roundDoor(b, { x: 0, y: 1.0, z: 2.08, color: '#3f6f9a', r: 0.8 });
+    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.08, color: '#3f6f9a' });
     block(x, z, 2.35, 12.3);
 
     const beam = new THREE.Mesh(
@@ -398,7 +400,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
     b.at(x, y, z, yaw);
     b.lathe([[2.6, -0.4], [2.35, 0.8], [1.9, 3.6], [1.7, 5.2]], '#f3e3c6', { top: '#fff8e8' });
     b.lathe([[2.15, 5.1], [1.8, 6], [0.8, 7], [0.01, 7.3]], '#6d5aa8', { top: '#9d86d9' });
-    roundDoor(b, { x: 0, y: 1.0, z: 2.3, color: '#6d5aa8', r: 0.85 });
+    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.3, color: '#6d5aa8' });
     roundWindow(b, 0.38, { x: 0, y: 3.3, z: 1.95 });
     b.cylinder(0.16, 0.16, 1.3, WOOD_DARK, { y: 5.5, z: 2.1, rx: Math.PI / 2 });
     block(x, z, 2.55, 7.5);

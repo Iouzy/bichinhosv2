@@ -13,6 +13,7 @@ import { createPickups } from './pickups.js';
 import { createAmbience } from './ambience.js';
 import { createFauna } from './fauna.js';
 import { createRain, weatherAt } from './weather.js';
+import { createInteriors } from './interiors.js';
 import { createPhysics } from './physics.js';
 import { vivid, wind } from './materials.js';
 
@@ -20,10 +21,11 @@ const SHADOW_SIZE = 2048;
 
 const SEED = 2412;
 const GRAY = new THREE.Color('#93a5b5');
+const INDOORS = new THREE.Color('#2c2335');
 const WHITE = new THREE.Color('#ffffff');
 
 /** A Ilha do Novelo. Ver docs/CONTRATO.md. */
-export function createWorld({ scene, quality, events, clock }) {
+export function createWorld({ scene, camera, quality, events, clock }) {
   const rng = createRng(SEED);
   const colliders = [];
   const decks = [];
@@ -40,9 +42,12 @@ export function createWorld({ scene, quality, events, clock }) {
   const grass = createGrass(terrain, rng);
   const cascade = createCascade(terrain, rng, colliders);
   const ambience = createAmbience(rng, buildings.smoke);
+  const interiors = createInteriors();
+  const island = new THREE.Group();
   const fauna = createFauna(terrain, rng);
   const rain = createRain(rng);
-  group.add(
+  group.add(island, interiors.group);
+  island.add(
     fauna.group, rain.mesh,
     sky.mesh, terrain.createMesh(), ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
@@ -75,7 +80,7 @@ export function createWorld({ scene, quality, events, clock }) {
 
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
-  const physics = createPhysics(terrain, colliders, decks);
+  const physics = createPhysics(terrain, colliders, decks, interiors);
   const spot = (id, name, x, z, r, yaw = 0) => ({ id, name, x, z, r, y: physics.heightAt(x, z), yaw });
   const from = (id, name, place, r = place.r, yaw = 0) => spot(id, name, place.x, place.z, r, yaw);
   const { casa } = PLACES;
@@ -158,6 +163,19 @@ export function createWorld({ scene, quality, events, clock }) {
     up.copy(light.lightDirection).cross(right);
     const a = playerPos.x * right.x + playerPos.z * right.z;
     const b = playerPos.x * up.x + playerPos.y * up.y + playerPos.z * up.z;
+    const room = interiors.roomAt(playerPos.x);
+    island.visible = room === null;
+    scene.background = room ? INDOORS : null;
+    interiors.update(elapsed, room, camera, light);
+    if (room) {
+      // Dentro de casa a luz é sempre quente e vem do mesmo lado.
+      light.lightDirection.set(-0.35, 1, 0.5).normalize();
+      sun.color.set('#ffe2b8');
+      sun.intensity = 1.5 - light.night * 0.7;
+      ambient.color.set('#fff1de');
+      ambient.groundColor.set('#c9a58a');
+      ambient.intensity = 1.5 - light.night * 0.55;
+    }
     anchor.set(playerPos.x, playerPos.y ?? 0, playerPos.z);
     anchor.addScaledVector(right, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);
     sun.target.position.copy(anchor);
@@ -183,6 +201,12 @@ export function createWorld({ scene, quality, events, clock }) {
     biomeAt: terrain.biomeAt,
     spawn: { x: casa.x, z: casa.z + 8, y: physics.heightAt(casa.x, casa.z + 8), yaw: 0 },
     places,
+    /** Portas de fora e de dentro; `to` é onde se aparece do outro lado. */
+    doors: interiors.doors,
+    rooms: interiors.rooms,
+    roomAt: interiors.roomAt,
+    /** A casa-toco começa abandonada (false) e fica arranjada (true). */
+    setRoomReady: (id, ready) => (interiors.rooms[id].ready = ready),
     habitats,
     pickups: pickups.list,
     take: pickups.take,

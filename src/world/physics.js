@@ -2,7 +2,7 @@ const MAX_WADE = 0.55;
 const MAX_SLOPE = 1.25;
 
 /** Altura onde se anda, e como não atravessar paredes nem entrar no mar. */
-export function createPhysics(terrain, colliders, decks) {
+export function createPhysics(terrain, colliders, decks, interiors) {
   const { groundHeightAt, slopeAt, waterLevelAt } = terrain;
 
   // Grelha para só testar os obstáculos que estão perto.
@@ -33,11 +33,12 @@ export function createPhysics(terrain, colliders, decks) {
   }
 
   function heightAt(x, z) {
+    if (interiors.roomAt(x)) return 0;
     const deck = deckAt(x, z);
     return deck === null ? groundHeightAt(x, z) : Math.max(deck, groundHeightAt(x, z));
   }
 
-  const isWater = (x, z) => deckAt(x, z) === null && waterLevelAt(x, z) !== null;
+  const isWater = (x, z) => !interiors.roomAt(x) && deckAt(x, z) === null && waterLevelAt(x, z) !== null;
 
   function pushOut(pos, radius, c) {
     if (c.r !== undefined) {
@@ -65,6 +66,7 @@ export function createPhysics(terrain, colliders, decks) {
 
   /** Empurra `pos` para fora de obstáculos, de água funda e de encostas a pique. */
   function resolve(pos, radius = 0.3) {
+    if (interiors.roomAt(pos.x)) return interiors.resolve(pos, radius, pushOut);
     const nearby = cells.get(key(Math.floor(pos.x / CELL), Math.floor(pos.z / CELL))) ?? [];
     for (let pass = 0; pass < 2; pass++) for (const c of nearby) pushOut(pos, radius, c);
 

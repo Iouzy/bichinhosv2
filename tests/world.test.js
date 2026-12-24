@@ -39,6 +39,7 @@ test('todos os caminhos se fazem a pé, pontes incluídas', () => {
   });
   for (const place of Object.values(world.places)) assert.ok(reachable(place.x, place.z, place.r + 1), place.id);
   for (const h of world.habitats) assert.ok(reachable(h.x, h.z, 2), h.species);
+  for (const d of world.doors) if (!d.inside) assert.ok(reachable(d.x, d.z, 0.7), d.id);
   for (const p of world.pickups) assert.ok(reachable(p.x, p.z, 1.6), p.id);
 });
 
@@ -75,4 +76,33 @@ test('no alpendre, nas pontes e no cais anda-se em cima das tábuas', () => {
   const floor = world.heightAt(casa.x, casa.z + 9);
   assert.ok(world.heightAt(cama.x, cama.z) > floor + 0.3);
   assert.ok(world.heightAt(cais.x, cais.z) > world.waterLevel + 0.9);
+});
+
+test('em cada casa chega-se da porta a todos os sítios de uso e volta-se a sair', () => {
+  for (const room of Object.values(world.rooms)) {
+    const [enter, leave] = ['entrar', 'sair'].map((side) => world.doors.find((d) => d.id === `${room.id}-${side}`));
+    assert.equal(world.roomAt(enter.to.x, enter.to.z), room.id);
+    assert.equal(world.roomAt(leave.to.x, leave.to.z), null);
+    assert.equal(world.isWater(leave.to.x, leave.to.z), false);
+    const step = 0.2;
+    const seen = new Set(['0,0']);
+    const queue = [[0, 0]];
+    while (queue.length) {
+      const [i, j] = queue.pop();
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        const [x, z] = [enter.to.x + a * step, enter.to.z + b * step];
+        const pos = world.resolve({ x, z }, 0.3);
+        if (seen.has(`${a},${b}`) || Math.hypot(pos.x - x, pos.z - z) > 0.12) continue;
+        seen.add(`${a},${b}`);
+        queue.push([a, b]);
+      }
+    }
+    for (const [name, spot] of Object.entries({ ...room.spots, saida: leave, dono: room.owner ?? leave })) {
+      const near = [...seen].some((k) => {
+        const [i, j] = k.split(',').map(Number);
+        return Math.hypot(enter.to.x + i * step - spot.x, enter.to.z + j * step - spot.z) < 0.45;
+      });
+      assert.ok(near, `${room.id}: ${name}`);
+    }
+  }
 });
