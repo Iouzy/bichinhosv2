@@ -5,6 +5,7 @@ import { createClock } from '../src/core/clock.js';
 import { newSave } from '../src/core/save.js';
 import { FAVOURITES, SHAKES, createSpots } from '../src/core/spots.js';
 import { ITEMS, createBag } from '../src/items/items.js';
+import { STARS } from '../src/world/lanterns.js';
 import { FIRESIDE } from '../src/quests/fireside.js';
 import { SPECIES } from '../src/animals/species/index.js';
 
@@ -12,9 +13,9 @@ function visit(species = 'gatinho') {
   const save = { ...newSave(), clock: { hour: 21, day: 3 } };
   const events = createEvents();
   const pet = { species, name: 'Mimi', adopted: true, body: { above: () => null }, state: { follow: true, bond: 10, needs: { fome: 20, carinho: 20, diversao: 20 } } };
-  const player = { position: { x: 0, z: 0 }, yaw: 0, seat: null, sit({ x, z, seat }) { this.seat = seat; this.position = { x, z }; } };
+  const player = { position: { x: 0, z: 0 }, yaw: 0, seat: null, play() {}, sit({ x, z, seat }) { this.seat = seat; this.position = { x, z }; } };
   const seen = [];
-  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), world: { places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] } } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
+  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
   return { game, pet, seen, spots: createSpots(game) };
 }
 
@@ -54,4 +55,37 @@ test('cada espécie tem um batido preferido que se pode fazer', () => {
   assert.deepEqual(Object.keys(FAVOURITES).sort(), Object.keys(SPECIES).sort());
   for (const id of Object.values(FAVOURITES)) assert.ok(SHAKES.some((s) => s.id === id), id);
   for (const s of SHAKES) for (const k of Object.keys(s.cost)) assert.ok(ITEMS[k], k);
+});
+
+test('a roseira cresce um bocado por dia e, em flor, dá flores', () => {
+  const { game, pet, spots } = visit();
+  const at = { x: 50, z: 1 };
+  for (let day = 0; day < 5; day++) {
+    spots.actions(at)[0].run();
+    assert.deepEqual(spots.actions(at), []);
+    game.clock.skip(24);
+  }
+  assert.equal(pet.state.bond, 10 + 4 * 2 + 8);
+  const before = game.bag.count('flor');
+  spots.actions(at)[0].run();
+  assert.equal(game.bag.count('flor'), before + 2);
+});
+
+test('lança-se uma lanterna por noite e nove desenham o gato', () => {
+  const { game, spots } = visit();
+  const drawn = [];
+  game.events.on('constelacao', ({ id }) => drawn.push(id));
+  const at = { x: 90, z: 0 };
+  spots.actions(at)[0].run(); // sem madeira nem flores não sai do chão
+  assert.equal(game.save.spots.lanterns, 0);
+  game.bag.add('madeira', 40);
+  game.bag.add('flor', 40);
+  for (let n = 1; n <= STARS + 1; n++) {
+    spots.actions(at)[0].run();
+    spots.update();
+    assert.deepEqual(spots.actions(at), []);
+    assert.deepEqual(drawn.length, n < 9 ? 0 : n < 19 ? 1 : n < STARS ? 2 : 3);
+    game.clock.skip(24);
+  }
+  assert.deepEqual(drawn, ['gato', 'coelho', 'novelo']);
 });
