@@ -46,7 +46,7 @@ export function createBeach(terrain, rng, colliders, lamps, smoke) {
   }
 
   // Rádio de cassetes, com os altifalantes acesos.
-  at(fogueira.x + 2.9, fogueira.z - 0.7, -1.5);
+  at(fogueira.x + 1.6, fogueira.z - 2.5, -0.57);
   b.box(1.0, 0.52, 0.26, '#e85d8a', { y: 0.34, radius: 0.07, top: '#ff93b4' });
   for (const side of [-1, 1]) {
     b.add(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 20).rotateX(Math.PI / 2), '#3a3040', { x: side * 0.3, y: 0.32, z: 0.14 });
@@ -57,7 +57,7 @@ export function createBeach(terrain, rng, colliders, lamps, smoke) {
   for (let i = 0; i < 4; i++) b.box(0.045, 0.03, 0.03, ['#ffd84a', '#8fd3c4', '#ffffff', '#6b45e0'][i], { x: -0.09 + i * 0.06, y: 0.54, z: 0.14 });
   b.tube([[-0.4, 0.58, 0], [-0.36, 0.8, 0], [0.36, 0.8, 0], [0.4, 0.58, 0]], 0.025, CHROME, { sides: 6 });
   b.cylinder(0.009, 0.009, 0.5, CHROME, { x: 0.38, y: 0.8, rz: -0.4, sides: 5 });
-  colliders.push({ x: fogueira.x + 2.9, z: fogueira.z - 0.7, r: 0.4 });
+  colliders.push({ x: fogueira.x + 1.6, z: fogueira.z - 2.5, r: 0.4 });
 
   // Pranchas espetadas na areia.
   [['#ff9f6b', CREAM], ['#5fc4c0', '#ffd84a'], ['#f2a7b5', '#a52f48']].forEach(([color, stripe], i) => {
