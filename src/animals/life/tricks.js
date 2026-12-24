@@ -15,7 +15,7 @@ export const TRICKS = [
 /** O truque para que cada espécie tem mais jeito: aprende-o em metade das lições. */
 export const TALENT = {
   gatinho: 'pirueta', coelho: 'danca', pato: 'venia', ourico: 'rebola',
-  cachorro: 'patinha', ovelha: 'deita', lontra: 'rebola', coruja: 'fingir',
+  cachorro: 'patinha', ovelha: 'deita', lontra: 'rebola', coruja: 'fingir', raposa: 'venia', tartaruga: 'deita',
 };
 
 const LESSON = 25;

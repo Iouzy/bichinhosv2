@@ -265,7 +265,8 @@ export class Animal {
     body.scale.set(1 - squash * 0.5, 1 + squash, 1 - squash * 0.5);
     set(bones.hips, P.hipsPitch, P.hipsYaw, P.hipsRoll);
     set(bones.chest, P.chestPitch + 0.01 * breath, P.chestYaw, P.chestRoll);
-    set(bones.neck, P.neckPitch + this.headPitch * 0.35 + mood.head, P.neckYaw + this.headYaw * 0.4, 0);
+    // Quem tem a cabeça perto do chão (`bow`) não precisa de dobrar tanto o pescoço.
+    set(bones.neck, P.neckPitch * (P.neckPitch > 0 ? A.bow ?? 1 : 1) + this.headPitch * 0.35 + mood.head, P.neckYaw + this.headYaw * 0.4, 0);
     set(bones.head, P.headPitch + this.headPitch * 0.65 - this.bounce * 0.12, P.headYaw + this.headYaw * 0.6, P.headRoll + mood.roll * sin(t * 0.7));
     bones.head.scale.setScalar(this.headScale);
 

@@ -135,3 +135,13 @@ test('as prendas existem na mochila e o curioso traz mais', () => {
   for (let r = 0; r < 1; r += 0.05) assert.ok(ITEMS[findGift(() => r)]);
   assert.ok(giftWait({ nature: 'curioso' }, () => 0.5) < giftWait({ nature: 'meigo' }, () => 0.5));
 });
+
+test('brincar juntos faz grandes amigos, uma só vez', () => {
+  const a = life.newAnimal('gatinho', 'a', 'x'), b = life.newAnimal('raposa', 'b', 'x');
+  assert.equal(life.bestFriend(a, [a, b]), null);
+  const news = Array.from({ length: 8 }, () => life.befriend(a, b)).filter(Boolean);
+  assert.equal(news.length, 1);
+  assert.equal(life.bestFriend(a, [a, b]), 'b');
+  assert.equal(life.bestFriend(b, [a, b]), 'a');
+  assert.equal(life.bestFriend(a, [a]), null, 'só conta quem ainda cá está');
+});
