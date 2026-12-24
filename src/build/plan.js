@@ -4,7 +4,8 @@ export const THICK = 0.14;
 export const SLOPE = 0.62; // subida do telhado por metro
 export const EAVE = 0.3;
 export const DOORWAY = 0.84; // largura do vão
-const MAX_RISE = 4;
+const MAX_RISE = 8; // em meios metros
+export const STEP = 0.14; // altura do chão de casa acima da relva
 const MAX_STEP = 1.3; // desnível que os alicerces ainda tapam
 const LIMIT = 2500; // quadrados e arestas que se aceitam de uma gravação
 
@@ -43,7 +44,7 @@ const each = (v, shape, fn) => Object.fromEntries(Object.entries(v && typeof v =
 export function cleanPlan(v) {
   return {
     floors: each(v?.floors, CELL, (f) => ({ ...paint(f, FLOORS, '#c98a4b'), y: Number.isFinite(f?.y) ? Math.min(40, Math.max(-2, f.y)) : 0 })),
-    walls: each(v?.walls, EDGE, (w) => (Object.hasOwn(EDGES, w?.k ?? '') ? { k: w.k, a: paint(w.a, WALLS, EDGES[w.k].color ?? '#fff4e2'), b: paint(w.b, WALLS, EDGES[w.k].color ?? '#fff4e2') } : null)),
+    walls: each(v?.walls, EDGE, (w) => (Object.hasOwn(EDGES, w?.k ?? '') ? { k: w.k, a: paint(w.a, WALLS, EDGES[w.k].color ?? '#fff4e2'), b: paint(w.b, WALLS, EDGES[w.k].color ?? '#fff4e2'), ...(w.k === 'porta' ? { c: color(w.c, '#c8553d') } : {}) } : null)),
     roofs: each(v?.roofs, CELL, (r) => ({ c: color(r?.c, '#d8654c') })),
     hearths: each(v?.hearths, CELL, (h) => ({ yaw: [0, 1, 2, 3].includes(h?.yaw) ? h.yaw : 0 })),
   };
@@ -55,7 +56,7 @@ export const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export function floorLevel(plan, x, z, groundAt) {
   const corners = [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]].map(([dx, dz]) => groundAt(x + dx, z + dz));
   const next = AROUND.map(([dx, dz]) => plan.floors[cell(x + dx, z + dz)]?.y).find((y) => y !== undefined);
-  const y = next ?? Math.round((Math.max(...corners) + 0.12) * 50) / 50;
+  const y = next ?? Math.round((Math.max(...corners) + STEP) * 50) / 50;
   return Math.max(...corners) > y + 0.02 || Math.min(...corners) < y - MAX_STEP ? null : y;
 }
 

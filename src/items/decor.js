@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { bake } from '../player/bake.js';
+import { APPLIANCES, REFIT, BUILD_APPLIANCES } from './appliances.js';
 import { BUILD_FURNITURE, FURNITURE } from './furniture.js';
+import { missing } from './ladders.js';
+import { THICK } from '../build/plan.js';
 import { makeYarnBall } from '../quests/YarnTrail.js';
 
-/** Coisas que se constroem e se põem onde se quiser. `r` é o raio que ocupam e `special` o que só se faz na bancada do Xavier. */
+/** Coisas que se constroem e se põem onde se quiser. `r` é o raio que ocupam, ou `w` × `d` se forem retangulares, `wall` o que se encosta à parede e `special` o que só se faz na bancada do Xavier. */
 export const DECOR = {
   caminha: { name: 'Caminha fofa', icon: '🛏️', cost: { madeira: 3, flor: 3 }, r: 0.6, text: 'Para uma sesta ao sol' },
   arranhador: { name: 'Arranhador', icon: '🐾', cost: { madeira: 4 }, r: 0.45, text: 'As unhas agradecem' },
@@ -14,6 +17,8 @@ export const DECOR = {
   novelao: { name: 'Novelo gigante', icon: '🧶', special: true, cost: { novelo: 2, madeira: 2 }, r: 0.8, text: 'O orgulho da ilha' },
   ...FURNITURE,
 };
+for (const [type, d] of Object.entries(APPLIANCES)) DECOR[type] = { home: true, r: Math.hypot(d.w, d.d) / 2, ...d };
+for (const [type, d] of Object.entries(REFIT)) DECOR[type] = { ...DECOR[type], ...d };
 
 const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
 
@@ -27,6 +32,7 @@ function part(parent, geo, material, x = 0, y = 0, z = 0) {
 
 const BUILD = {
   ...BUILD_FURNITURE,
+  ...BUILD_APPLIANCES,
   caminha(g) {
     part(g, new THREE.TorusGeometry(0.42, 0.15, 14, 32).rotateX(Math.PI / 2), mat('#2aa1a8'), 0, 0.15);
     part(g, new THREE.SphereGeometry(0.42, 24, 12).scale(1, 0.3, 1), mat('#fff1d6'), 0, 0.12);
@@ -85,7 +91,29 @@ export function buildDecor(type) {
   const g = new THREE.Group();
   BUILD[type](g);
   // Um móvel são dezenas de peças: junta-se tudo, menos o que se acende.
-  return FURNITURE[type] ? bake(g) : g;
+  return FURNITURE[type] || APPLIANCES[type] ? bake(g) : g;
+}
+
+/** Distância de um ponto à borda de um móvel retangular; negativa lá dentro. */
+function boxDistance(pos, item, { w, d }) {
+  const [sin, cos] = [Math.sin(item.yaw), Math.cos(item.yaw)];
+  const [dx, dz] = [pos.x - item.x, pos.z - item.z];
+  const a = Math.abs(dx * cos - dz * sin) - w / 2;
+  const b = Math.abs(dx * sin + dz * cos) - d / 2;
+  return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b);
+}
+
+function pushFromBox(pos, radius, item, { w, d }) {
+  const [sin, cos] = [Math.sin(item.yaw), Math.cos(item.yaw)];
+  const [dx, dz] = [pos.x - item.x, pos.z - item.z];
+  let a = dx * cos - dz * sin;
+  let b = dx * sin + dz * cos;
+  const over = [w / 2 + radius - Math.abs(a), d / 2 + radius - Math.abs(b)];
+  if (over[0] <= 0 || over[1] <= 0) return;
+  if (over[0] < over[1]) a += (Math.sign(a) || 1) * over[0];
+  else b += (Math.sign(b) || 1) * over[1];
+  pos.x = item.x + a * cos + b * sin;
+  pos.z = item.z - a * sin + b * cos;
 }
 
 export function createDecor(game) {
@@ -105,11 +133,15 @@ export function createDecor(game) {
   for (const item of saved.filter((d) => DECOR[d.type])) spawn(item);
 
   // O que se constrói também é obstáculo para toda a gente.
-  const resolveWorld = world.resolve.bind(world);
+  const resolveWorld = world.resolve;
   world.resolve = (pos, radius) => {
     resolveWorld(pos, radius);
     for (const { item, r } of list) {
       if (DECOR[item.type].flat) continue;
+      if (DECOR[item.type].w) {
+        pushFromBox(pos, radius, item, DECOR[item.type]);
+        continue;
+      }
       const dx = pos.x - item.x;
       const dz = pos.z - item.z;
       const d = Math.hypot(dx, dz);
@@ -122,6 +154,45 @@ export function createDecor(game) {
   };
 
   const probe = new THREE.Vector3();
+  /** Um móvel retangular cabe se nenhum ponto dele tocar em nada. */
+  function boxFits({ x, z }, yaw, { w, d, flat }) {
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    const [nx, nz] = [Math.ceil(w / 0.25), Math.ceil(d / 0.25)];
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+      const a = (i / nx - 0.5) * (w - 0.03);
+      const b = (j / nz - 0.5) * (d - 0.03);
+      const px = x + a * cos + b * sin;
+      const pz = z - a * sin + b * cos;
+      if (world.isWater(px, pz)) return false;
+      if (flat) continue;
+      world.resolve(probe.set(px, 0, pz), 0.005);
+      if (Math.hypot(probe.x - px, probe.z - pz) > 0.004) return false;
+    }
+    return true;
+  }
+
+  /** Encosta à parede mais próxima, de costas para ela. */
+  function hug(ghost) {
+    const { wall, d } = DECOR[ghost.type];
+    if (!wall) return;
+    let best = null;
+    for (const it of game.build.house.walls) {
+      if (!it.spec.high || it.spec.gap) continue;
+      const along = it.dir === 'h' ? ghost.x - it.x : ghost.z - it.z;
+      const away = it.dir === 'h' ? ghost.z - it.z : ghost.x - it.x;
+      if (along < -0.01 || along > 1.01 || Math.abs(away) > d / 2 + 0.55) continue;
+      if (!best || Math.abs(away) < Math.abs(best.away)) best = { it, away };
+    }
+    if (!best) return;
+    const { it, away } = best;
+    const s = Math.sign(away) || 1;
+    const at = s * (d / 2 + THICK / 2 + 0.006);
+    if (it.dir === 'h') Object.assign(ghost, { z: it.z + at, yaw: s > 0 ? 0 : Math.PI });
+    else Object.assign(ghost, { x: it.x + at, yaw: (s * Math.PI) / 2 });
+  }
+
+  const snap = (v) => Math.round(v * 8) / 8;
+
   function fits(x, z, r, flat) {
     if (flat) return !world.isWater(x, z);
     if (world.isWater(x, z)) return false;
@@ -129,7 +200,7 @@ export function createDecor(game) {
     return Math.hypot(probe.x - x, probe.z - z) < 0.02;
   }
 
-  const canPay = (type) => Object.entries(DECOR[type].cost).every(([k, n]) => (k === 'moedas' ? game.save.coins : game.bag.count(k)) >= n);
+  const canPay = (type) => !missing(game.save, type) && Object.entries(DECOR[type].cost).every(([k, n]) => (k === 'moedas' ? game.save.coins : game.bag.count(k)) >= n);
 
   function clearGhost() {
     if (ghost) group.remove(ghost.object);
@@ -150,11 +221,15 @@ export function createDecor(game) {
       o.castShadow = false;
     });
     group.add(object);
-    ghost = { type, object, yaw, moving, gift };
+    // A construir, começa no meio do que se vê; a pé, anda à frente de quem o leva.
+    const aim = game.builder.active ? { x: snap(game.builder.focus.x), z: snap(game.builder.focus.z) } : null;
+    ghost = { type, object, yaw, moving, gift, aim, ...aim };
+    if (aim) hug(ghost);
   }
 
   function confirm() {
-    const { type, object, yaw, moving, gift } = ghost;
+    const { type, object, moving, gift } = ghost;
+    const yaw = object.rotation.y;
     if (!ghost.ok) return game.notify('Aqui não cabe. Experimenta um pouco mais ao lado.');
     if (gift) {
       game.save.gifts[type]--;
@@ -177,11 +252,12 @@ export function createDecor(game) {
     game.notify(`${DECOR[type].name} voltou para o sítio.`);
   }
 
-  function move(entry) {
+  function move(entry, aim = null) {
     list.splice(list.indexOf(entry), 1);
     saved.splice(saved.indexOf(entry.item), 1);
     group.remove(entry.object);
     begin(entry.item.type, entry.item.yaw, true);
+    if (aim) Object.assign(ghost, { aim: { x: entry.item.x, z: entry.item.z }, x: entry.item.x, z: entry.item.z });
     ghost.back = entry.item;
   }
 
@@ -196,6 +272,48 @@ export function createDecor(game) {
     /** Esconde o que tapava a personagem quando se escolhe a roupa. `null` volta a mostrar. */
     clearAround(pos) {
       for (const { item, object } of list) object.visible = !pos || Math.hypot(item.x - pos.x, item.z - pos.z) > 3;
+    },
+    /** O que está na mão, para os botões de quem constrói. */
+    get held() {
+      return ghost && { type: ghost.type, name: DECOR[ghost.type].name, ok: ghost.ok, moving: ghost.moving };
+    },
+    confirm,
+    cancel,
+    /** Guarda de volta o que se estava a mudar de sítio. Não se perde: pode voltar a pôr-se de graça. */
+    store() {
+      const { type } = ghost;
+      if (!ghost.moving) return cancel();
+      clearGhost();
+      game.save.gifts[type] = (game.save.gifts[type] ?? 0) + 1;
+      game.notify(`${DECOR[type].name} ficou guardado. Está em Mobília.`);
+    },
+    turn() {
+      ghost.yaw += DECOR[ghost.type].w ? Math.PI / 2 : Math.PI / 4;
+      ghost.turned = true;
+    },
+    /** Dedo no chão: agarra a peça que lá está, ou traz a que se tem na mão. */
+    grab(p) {
+      if (!ghost) {
+        const hit = list.filter(({ item, r }) => Math.hypot(item.x - p.x, item.z - p.z) < r).sort((a, b) => !!DECOR[a.item.type].flat - !!DECOR[b.item.type].flat || Math.hypot(a.item.x - p.x, a.item.z - p.z) - Math.hypot(b.item.x - p.x, b.item.z - p.z))[0];
+        if (!hit) return;
+        move(hit, p);
+      }
+      const held = Math.hypot(ghost.x - p.x, ghost.z - p.z) < 1.2;
+      ghost.off = held ? { x: ghost.x - p.x, z: ghost.z - p.z } : { x: 0, z: 0 };
+      this.drag(p);
+    },
+    drag(p) {
+      if (!ghost?.off) return;
+      Object.assign(ghost, { x: snap(p.x + ghost.off.x), z: snap(p.z + ghost.off.z) });
+      hug(ghost);
+    },
+    /** Larga o que estiver na mão: o que era novo volta à lista. */
+    drop() {
+      if (ghost) cancel();
+    },
+    /** O chão mudou: as peças assentam na altura nova. */
+    settle() {
+      for (const { item, object } of list) object.position.y = world.heightAt(item.x, item.z);
     },
     /** Numa visita, troca tudo pelo que a outra pessoa tem agora. */
     sync(items) {
@@ -212,17 +330,21 @@ export function createDecor(game) {
       if (ghost) {
         return [
           { id: 'por', label: 'Pôr aqui', icon: '📍', run: confirm },
-          { id: 'rodar', label: 'Rodar', icon: '🔄', run: () => (ghost.yaw += Math.PI / 4) },
+          { id: 'rodar', label: 'Rodar', icon: '🔄', run: () => this.turn() },
           { id: 'cancelar', label: 'Cancelar', icon: '✖️', run: cancel },
         ];
       }
-      const far = (d) => Math.hypot(d.item.x - pos.x, d.item.z - pos.z) - d.r;
+      const far = (d) => (DECOR[d.item.type].w ? boxDistance(pos, d.item, DECOR[d.item.type]) : Math.hypot(d.item.x - pos.x, d.item.z - pos.z) - d.r);
       const entry = list.filter((d) => far(d) < (DECOR[d.item.type].flat ? 0 : 0.8)).sort((a, b) => !!DECOR[a.item.type].flat - !!DECOR[b.item.type].flat || far(a) - far(b))[0];
       if (!entry) return [];
       const out = [];
       const { seat, name, use } = DECOR[entry.item.type];
       if (use) out.push({ id: `usar-${use}`, label: `Usar ${name.toLowerCase()}`, icon: DECOR[entry.item.type].icon, run: () => game.hud.openPanel(use) });
-      if (seat) out.push({ id: 'sentar', label: 'Sentar', icon: '🪑', run: () => game.player.sit({ ...entry.item, seat }) });
+      out.push(...game.household.actions(entry.item));
+      if (seat) out.push({ id: 'sentar', label: 'Sentar', icon: '🪑', run: () => {
+        game.player.sit({ ...entry.item, seat });
+        if (DECOR[entry.item.type].does === 'descansar') game.household.rest(entry.item.type);
+      } });
       if (!game.visit) out.push({ id: 'mudar', label: `Mudar ${name.toLowerCase()}`, icon: '✋', run: () => move(entry) });
       return out;
     },
@@ -231,13 +353,23 @@ export function createDecor(game) {
       for (const { object } of list) if (object.userData.glow) object.userData.glow.emissiveIntensity = dark ? 1.4 : 0.15;
       if (!ghost) return;
       const { r } = DECOR[ghost.type];
+      const spec = DECOR[ghost.type];
+      const paint = () => ghost.object.traverse((o) => o.material?.emissive?.set(ghost.ok ? '#000000' : '#b00020'));
+      if (ghost.aim) {
+        ghost.object.position.set(ghost.x, world.heightAt(ghost.x, ghost.z), ghost.z);
+        ghost.object.rotation.y = ghost.yaw;
+        ghost.ok = spec.w ? boxFits(ghost, ghost.yaw, spec) : fits(ghost.x, ghost.z, r * 0.8, spec.flat);
+        return paint();
+      }
       const p = game.player.position;
-      const x = p.x + Math.sin(game.player.yaw) * (r + 1.1);
-      const z = p.z + Math.cos(game.player.yaw) * (r + 1.1);
+      ghost.x = p.x + Math.sin(game.player.yaw) * (r + 0.9);
+      ghost.z = p.z + Math.cos(game.player.yaw) * (r + 0.9);
+      if (!ghost.turned) hug(ghost);
+      const { x, z } = ghost;
       ghost.object.position.set(x, world.heightAt(x, z), z);
       ghost.object.rotation.y = ghost.yaw;
-      ghost.ok = fits(x, z, DECOR[ghost.type].home ? r * 0.8 : r, DECOR[ghost.type].flat);
-      ghost.object.traverse((o) => o.material?.emissive?.set(ghost.ok ? '#000000' : '#b00020'));
+      ghost.ok = spec.w ? boxFits(ghost, ghost.yaw, spec) : fits(x, z, DECOR[ghost.type].home ? r * 0.8 : r, DECOR[ghost.type].flat);
+      paint();
     },
   };
 }

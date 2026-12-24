@@ -3,6 +3,8 @@ import * as THREE from 'three';
 const MIN_DIST = 3;
 const MAX_DIST = 18;
 const MAX_INDOORS = 7.5;
+const MAX_ROOFED = 8.5;
+const MAX_BUILDING = 38; // a construir, vê-se de mais longe
 const HEAD = 1.25; // altura para onde a câmara olha
 
 const CROWDED = 2.6; // mais perto do que isto, a câmara sobe em vez de tapar tudo com a cabeça
@@ -71,6 +73,7 @@ export class FollowCamera {
     this.dist = 9;
     this.smoothDist = 9;
     this.indoors = false;
+    this.roofed = false; // dentro de uma casa construída, em que se vê por cima das paredes
     this.target = new THREE.Vector3();
     this.head = new THREE.Vector3();
     this.open = 1; // fração da distância que está livre
@@ -92,8 +95,8 @@ export class FollowCamera {
     this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, 0.08, 1.25);
   }
 
-  zoom(factor) {
-    this.dist = THREE.MathUtils.clamp(this.dist * factor, MIN_DIST, MAX_DIST);
+  zoom(factor, far = false) {
+    this.dist = THREE.MathUtils.clamp(this.dist * factor, MIN_DIST, far ? MAX_BUILDING : MAX_DIST);
   }
 
   /** Retrato para o guarda-roupa: de frente, perto, e com a pessoa na parte livre do ecrã. */
@@ -183,7 +186,7 @@ export class FollowCamera {
 
   update(dt, pos, world) {
     this.target.lerp(pos, 1 - Math.exp(-dt * 9));
-    this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.indoors ? Math.min(this.dist, MAX_INDOORS) : this.dist, 8, dt);
+    this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.indoors ? Math.min(this.dist, MAX_INDOORS) : this.roofed ? Math.min(this.dist, MAX_ROOFED) : this.dist, 8, dt);
     const flat = Math.cos(this.pitch) * this.smoothDist;
     const c = this.camera.position;
     c.set(

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { FRESH_LEVEL, PLACES } from './layout.js';
+import { FRESH_LEVEL, HOME, PLACES } from './layout.js';
 import { createRng } from './noise.js';
 import { createTerrain } from './terrain.js';
+import { createHomeland, createHomeRelief, joinTerrains } from './homeland.js';
 import { createDaylight, sampleDaylight } from './daylight.js';
 import { createSky } from './sky.js';
 import { createWater } from './water.js';
@@ -44,7 +45,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rng = createRng(SEED);
   const colliders = [];
   const decks = [];
-  const terrain = createTerrain(SEED);
+  const common = createTerrain(SEED);
+  const terrain = joinTerrains(common, createHomeRelief(SEED + 20));
   const light = createDaylight();
   const group = new THREE.Group();
   group.name = 'mundo';
@@ -62,7 +64,9 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const roses = createRoses(terrain, createRng(SEED + 10), colliders, buildings.lamps);
   const village = createVillage(terrain, colliders, buildings.lamps);
   const lanterns = createLanterns(terrain, createRng(SEED + 11), colliders, buildings.lamps);
-  const ground = terrain.createMesh();
+  const ground = common.createMesh();
+  const homeGround = terrain.mine.createMesh();
+  const homeland = createHomeland(terrain, colliders, decks);
   const flora = createFlora(terrain, rng, colliders);
   const pickups = createPickups(terrain, flora, rng);
   const grass = createGrass(terrain, rng);
@@ -70,15 +74,20 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const ambience = createAmbience(rng, buildings.smoke);
   const interiors = createInteriors();
   const island = new THREE.Group();
+  const homeIsland = new THREE.Group(); // só se desenha a ilha onde se está
+  const shared = new THREE.Group();
+  let atHome = null;
   const fauna = createFauna(terrain, rng);
   const rain = createRain(rng);
-  group.add(island, interiors.group);
+  group.add(shared, island, homeIsland, interiors.group);
+  shared.add(sky.mesh, water.sea, grass.mesh, rain.mesh);
+  homeIsland.add(homeGround.group, homeland.group, flora.homeGroup);
   island.add(
     details.group, festive.group, party.group, village.group, dancefloor.group, vintage.group, cave.group, beach.group,
     roses.group, lanterns.group, lanterns.heavens,
-    fauna.group, rain.mesh,
-    sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
-    pickups.group, grass.mesh, cascade.group, ambience.group,
+    fauna.group,
+    ground.group, water.fresh, buildings.group, flora.group,
+    pickups.group, cascade.group, ambience.group,
   );
 
   const sun = new THREE.DirectionalLight('#ffffff', 1);
@@ -104,6 +113,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     woodlife.setShadows(level !== 'baixa');
     flora.setDetail(level === 'baixa' ? 0.5 : 1);
     ground.setDetail(level !== 'baixa');
+    homeGround.setDetail(true); // plano: não pesa
     shadowReach = level === 'baixa' ? 20 : 34;
     Object.assign(sun.shadow.camera, { left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach });
     sun.shadow.camera.updateProjectionMatrix();
@@ -245,7 +255,16 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     const a = playerPos.x * right.x + playerPos.z * right.z;
     const b = playerPos.x * up.x + playerPos.y * up.y + playerPos.z * up.z;
     const room = interiors.roomAt(playerPos.x);
-    island.visible = room === null;
+    const home = terrain.isHome(playerPos.x);
+    shared.visible = room === null;
+    island.visible = room === null && !home;
+    homeIsland.visible = room === null && home;
+    if (home !== atHome && room === null) {
+      atHome = home;
+      const relief = terrain.reliefAt(playerPos.x);
+      water.setGround(relief);
+      grass.setGround(relief);
+    }
     seasonTint.uSnow.value = room ? 0 : season.winter;
     seasonTint.uAutumn.value = room ? 0 : season.autumn;
     scene.background = room ? INDOORS : null;
@@ -273,6 +292,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     sun.position.copy(anchor).addScaledVector(light.lightDirection, 80);
 
     grass.update(playerPos);
+    homeland.update(elapsed, light.night);
     flora.update(anchor, season);
     woodlife.update(dt, elapsed, season, playerPos, light.night, wet);
     festive.update(elapsed, season.winter, light.night);
@@ -300,8 +320,26 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   }
   update(0);
 
+  const islands = {
+    comum: { id: 'comum', x: 0, z: 0 },
+    /** `build` é meio lado do quadrado plano, à altura `level`, com cantos em metros inteiros. */
+    minha: { id: 'minha', ...HOME, dock: homeland.dock, spawn: { x: HOME.x, z: HOME.z + HOME.build - 2, yaw: Math.PI } },
+  };
+
   return {
     party,
+    islands,
+    /** A ilha onde fica `x`: `comum` ou `minha`. */
+    islandAt: (x) => (terrain.isHome(x) && !interiors.roomAt(x) ? islands.minha : islands.comum),
+    /** Onde se constrói não nasce relva nem flores: recebe os quadrados cobertos, por canto. */
+    setCovered(cells) {
+      const covered = new Set(cells.map(({ x, z }) => `${x},${z}`));
+      terrain.mine.setBare(cells.flatMap(({ x, z }) => [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]]));
+      flora.clearFlowers((x, z) => {
+        for (let dx = -0.3; dx <= 0.3; dx += 0.3) for (let dz = -0.3; dz <= 0.3; dz += 0.3) if (covered.has(`${Math.floor(x + dx)},${Math.floor(z + dz)}`)) return true;
+        return false;
+      });
+    },
     group,
     ...physics,
     waterLevel: 0,

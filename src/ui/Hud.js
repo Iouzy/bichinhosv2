@@ -13,6 +13,8 @@ import { FISH } from '../items/fish.js';
 import { SHAKES } from '../core/spots.js';
 import { FIRESIDE } from '../quests/fireside.js';
 import { SPECIES } from '../animals/species/index.js';
+import { BuildBar } from './BuildBar.js';
+import { HOME_PANELS } from './homePanels.js';
 import { button, el } from './dom.js';
 import { drawMap } from './map.js';
 import { clothesOf } from '../player/look.js';
@@ -45,10 +47,11 @@ export class Hud {
     this.overlay = el('div.janela', { hidden: true, onclick: (e) => e.target === this.overlay && !this.wardrobe && this.closePanel() });
     this.night = el('div.noite', { hidden: true }, 'Boa noite');
     const open = (id, icon, label, key) => button(icon, () => this.openPanel(id), 'redondo', { title: `${label} (${key})`, 'aria-label': label });
+    this.build = new BuildBar(game);
     root.append(
       el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest, this.pet),
-      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('visitas', '👥', 'Visitas', 'V'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
-      this.actionsBox, this.toastBox, this.bubble, this.stick, this.overlay, this.night,
+      el('nav.menu', {}, button('🏗️', () => game.builder.open(), 'redondo', { title: 'Construir (X)', 'aria-label': 'Construir' }), open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('visitas', '👥', 'Visitas', 'V'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
+      this.actionsBox, this.toastBox, this.bubble, this.stick, this.build.node, this.overlay, this.night,
     );
 
     game.events.on('animal:falou', ({ animal, text }) => this.say(animal, text));
@@ -105,6 +108,7 @@ export class Hud {
   update(dt) {
     this.root.classList.toggle('sessao', this.game.cinema.watching);
     const { game } = this;
+    this.build.update();
     this.updateSpeech(dt);
     for (const t of this.toasts) if ((t.left -= dt) <= 0) t.node.remove();
     this.toasts = this.toasts.filter((t) => t.left > 0);
@@ -225,7 +229,7 @@ export class Hud {
 
   openPanel(id, data) {
     const { game } = this;
-    const [title, body] = this[`panel_${id}`](data);
+    const [title, body] = HOME_PANELS[id]?.(this, data) ?? this[`panel_${id}`](data);
     this.panel = { id, data };
     game.paused = true;
     game.input.clear();

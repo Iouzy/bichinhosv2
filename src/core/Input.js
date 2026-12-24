@@ -24,7 +24,7 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      game.cam.zoom(Math.exp(e.deltaY * 0.0012));
+      game.cam.zoom(Math.exp(e.deltaY * 0.0012), game.builder.active);
     }, { passive: false });
   }
 
@@ -36,11 +36,13 @@ export class Input {
 
   key(e) {
     if (e.target.closest?.('input, textarea')) return;
-    if (e.code === 'Escape') return this.game.hud.closePanel();
+    if (e.code === 'Escape') return this.game.builder.active ? this.game.builder.close() : this.game.hud.closePanel();
     if (this.game.paused || e.ctrlKey || e.metaKey || e.altKey) return;
     if (KEYS[e.code]) e.preventDefault();
     this.down.add(e.code);
     if (e.repeat) return;
+    if (this.game.builder.active) return void (e.code === 'KeyR' && (this.game.decor.held ? this.game.decor.turn() : this.game.builder.turn(1)));
+    if (e.code === 'KeyX') return this.game.builder.open();
     if (e.code === 'KeyE' || e.code === 'Space') {
       e.preventDefault();
       this.game.doAction(0);
@@ -56,12 +58,14 @@ export class Input {
   pointerDown(e, canvas) {
     canvas.setPointerCapture(e.pointerId);
     canvas.focus();
+    if (this.game.builder.active) return this.game.builder.pointerDown(e);
     if (!this.game.paused && e.pointerType === 'touch' && !this.stick && e.clientX < innerWidth * 0.45) {
       this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
     } else this.looking.set(e.pointerId, { x: e.clientX, y: e.clientY });
   }
 
   pointerMove(e) {
+    if (this.game.builder.active) return this.game.builder.pointerMove(e);
     if (this.stick?.id === e.pointerId) {
       const dx = e.clientX - this.stick.x;
       const dy = e.clientY - this.stick.y;
@@ -83,6 +87,7 @@ export class Input {
   }
 
   pointerUp(e) {
+    if (this.game.builder.active) return this.game.builder.pointerUp(e);
     if (this.stick?.id === e.pointerId) this.stick = null;
     this.looking.delete(e.pointerId);
   }

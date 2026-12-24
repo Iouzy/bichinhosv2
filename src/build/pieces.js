@@ -74,9 +74,9 @@ export const glass = once((kind) => {
 
 /** Folha da porta, com a dobradiça na origem. */
 export const leaf = once(() => {
-  const w = DOORWAY - 0.1;
+  const w = DOORWAY - 0.095;
   const h = DOOR_H - 0.055;
-  const parts = [slab(0, w, 0.01, h, -0.025, 0.025)];
+  const parts = [slab(0, w, -0.02, h, -0.025, 0.025)];
   for (const [y0, y1] of [[0.2, 0.95], [1.1, h - 0.15]]) parts.push(slab(0.1, w - 0.1, y0, y1, -0.037, 0.037));
   for (const z of [-0.055, 0.055]) parts.push(new THREE.SphereGeometry(0.035, 12, 8).translate(w - 0.08, 1.02, z));
   return merge(parts.map((g) => (g.deleteAttribute('uv'), g)));
@@ -84,7 +84,7 @@ export const leaf = once(() => {
 export const HINGE = side + 0.05;
 
 /** Tapa a junção nos cantos, nas pontas e nos encontros de paredes. */
-export const post = once((height) => slab(-HALF - 0.018, HALF + 0.018, 0, height + 0.012, -HALF - 0.018, HALF + 0.018));
+export const post = once(() => slab(-HALF - 0.018, HALF + 0.018, 0, 1, -HALF - 0.018, HALF + 0.018));
 
 /** Peças de rua: vedação, muro, sebe e a folha do portão. */
 export const outdoor = once((kind) => {
@@ -117,10 +117,19 @@ export const outdoor = once((kind) => {
 });
 export const gatePost = once(() => merge([slab(0, side + 0.02, -0.3, 1.05, -0.07, 0.07), slab(1 - side - 0.02, 1, -0.3, 1.05, -0.07, 0.07)]));
 
-export const tile = once(() => slab(0, 1, -0.1, 0, 0, 1));
+/** Remate dos muros, vedações e sebes em cada ponta. */
+export const pillar = once((kind) => {
+  if (kind === 'muro') return merge([slab(-0.2, 0.2, -0.5, 0.92, -0.2, 0.2), slab(-0.24, 0.24, 0.92, 1, -0.24, 0.24)]);
+  if (kind === 'sebe') return merge([slab(-0.23, 0.23, -0.4, 0.9, -0.23, 0.23), new THREE.IcosahedronGeometry(0.27, 1).translate(0, 0.86, 0)].map((g) => (g.index ? g.toNonIndexed() : g)));
+  return merge([slab(-0.06, 0.06, -0.4, 1, -0.06, 0.06), new THREE.SphereGeometry(0.075, 12, 8).translate(0, 1.04, 0)]);
+});
+
+// Um milímetro a mais para cada lado: entre dois quadrados não passa luz.
+export const tile = once(() => slab(-0.001, 1.001, -0.1, 0, -0.001, 1.001));
 /** Um metro de alicerce, que se estica para baixo até ao terreno. */
 export const base = once(() => slab(0, 1, -1, 0, 0, 1));
-export const ceiling = once(() => slab(0, 1, -0.05, 0, 0, 1));
+/** Teto: por cima já entra na espessura do telhado. */
+export const ceiling = once(() => slab(-0.001, 1.001, -0.05, 0.05, -0.001, 1.001));
 
 /** Lareira encostada ao lado de trás (-z) do seu quadrado, centrada na origem. */
 export const hearth = once(() => merge([
@@ -133,3 +142,4 @@ export const hearth = once(() => merge([
 ]));
 export const flue = once(() => slab(-0.3, 0.3, 0, 1, -0.43, 0.02));
 export const potTop = once(() => merge([slab(-0.36, 0.36, 0, 0.1, -0.49, 0.08), slab(-0.13, 0.13, 0.1, 0.36, -0.33, -0.08)]));
+export const flame = once(() => merge([[0, 0.3, 0.12], [-0.13, 0.2, 0.09], [0.13, 0.22, 0.09]].map(([x, h, r]) => new THREE.ConeGeometry(r, h, 7).translate(x, 0.1 + h / 2, -0.1))));

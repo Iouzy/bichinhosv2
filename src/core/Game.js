@@ -9,6 +9,9 @@ import { createWorld } from '../world/index.js';
 import { createAnimals } from '../animals/index.js';
 import { createBag } from '../items/items.js';
 import { createGarden } from '../items/garden.js';
+import { createBuilder } from '../build/builder.js';
+import { createHousehold } from '../items/household.js';
+import { createBuild } from '../build/index.js';
 import { createDecor } from '../items/decor.js';
 import { createFishing } from '../items/fishing.js';
 import { Player } from '../player/Player.js';
@@ -70,7 +73,10 @@ export class Game {
   start() {
     setDetail(DETAIL[this.quality] ?? 1);
     this.world = createWorld(this);
+    this.build = createBuild(this);
+    this.builder = createBuilder(this);
     this.decor = createDecor(this);
+    this.household = createHousehold(this);
     this.player = new Player(this);
     this.animals = createAnimals(this);
     this.neighbours = createNeighbours(this);
@@ -80,7 +86,7 @@ export class Game {
     this.spots = createSpots(this);
     this.photos = createPhotos(this);
     this.homeCinema = createHomeCinema(this);
-    this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
+    this.scene.add(this.world.group, this.build.group, this.builder.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
     this.quests = createQuests(this);
     this.days = createDays(this);
@@ -163,7 +169,10 @@ export class Game {
     }
     if (!this.paused) {
       this.clock.advance(dt);
-      this.player.update(dt, this.input.move(), this.cam.yaw);
+      const move = this.input.move();
+      this.builder.update(dt, move);
+      this.player.update(dt, this.builder.active ? { x: 0, z: 0, run: false } : move, this.cam.yaw);
+      this.household.update();
       if (!this.spots.flying) this.animals.update(dt);
       this.neighbours.update(dt);
       this.garden.update(dt);
@@ -188,12 +197,13 @@ export class Game {
       this.animals.effects.update(dt);
     } else this.cam.part();
     if (!friend && this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
-    else if (!friend) this.cam.update(dt, this.player.position, this.world);
+    else if (!friend) this.cam.update(dt, this.builder.active ? this.builder.focus : this.player.position, this.world);
+    this.build.update(dt);
     this.homeCinema.update(dt);
     this.homeCinema.aim(this.camera);
     this.sound.update(dt);
     this.visits.update(dt);
-    this.actions = this.paused ? [] : findActions(this);
+    this.actions = this.paused || this.builder.active ? [] : findActions(this);
     this.hud.update(dt);
     this.sinceSave += dt;
     this.warmWorld();
