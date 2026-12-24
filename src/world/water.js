@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FRESH_LEVEL, SEA_LEVEL, WORLD_SIZE } from './layout.js';
+import { FRESH_LEVEL, SEA_LEVEL } from './layout.js';
 
 const vertexShader = /* glsl */ `
   attribute vec2 flow;
@@ -18,6 +18,7 @@ const fragmentShader = /* glsl */ `
   varying vec3 vWorld;
   varying vec2 vFlow;
   uniform sampler2D uHeights;
+  uniform vec3 uArea; // centro e lado do relevo
   uniform vec3 uShallow, uDeep, uTop, uHorizon, uSunColor, uLight, uFogColor;
   uniform float uTime, uNight, uBrightness, uDeepAt, uFogNear, uFogFar;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -30,7 +31,7 @@ const fragmentShader = /* glsl */ `
     return noise(p * 0.9 + vec2(uTime * 0.35, uTime * 0.2)) * 0.6 + noise(p * 2.3 - vec2(uTime * 0.5, -uTime * 0.3)) * 0.4;
   }
   void main() {
-    vec2 uv = vWorld.xz / ${WORLD_SIZE.toFixed(1)} + 0.5;
+    vec2 uv = (vWorld.xz - uArea.xy) / uArea.z + 0.5;
     vec2 border = smoothstep(0.0, 0.03, uv) * smoothstep(1.0, 0.97, uv);
     float ground = mix(-7.0, texture2D(uHeights, uv).r, border.x * border.y);
     float depth = max(vWorld.y - ground, 0.0);
@@ -75,6 +76,7 @@ const fragmentShader = /* glsl */ `
 export function createWater(terrain, light) {
   const shared = {
     uHeights: { value: terrain.heightTexture },
+    uArea: { value: new THREE.Vector3(terrain.cx, terrain.cz, terrain.size) },
     uTop: { value: light.top },
     uHorizon: { value: light.horizon },
     uSunColor: { value: light.sun },
@@ -110,7 +112,13 @@ export function createWater(terrain, light) {
   const fresh = new THREE.Mesh(createFreshGeometry(terrain), makeMaterial('#7ddcc4', '#2b8f9c', 0, 1.1));
   fresh.position.y = FRESH_LEVEL;
   fresh.name = 'rio';
-  return { meshes: [sea, fresh], uniforms: shared };
+  /** O mar muda-se para a ilha onde se está. */
+  function setGround(relief) {
+    shared.uHeights.value = relief.heightTexture;
+    shared.uArea.value.set(relief.cx, relief.cz, relief.size);
+    sea.position.set(relief.cx, SEA_LEVEL, relief.cz);
+  }
+  return { sea, fresh, uniforms: shared, setGround };
 }
 
 /** Uma só malha para o rio e a lagoa, para a transparência não se somar onde se tocam. */

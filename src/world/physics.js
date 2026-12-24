@@ -5,6 +5,12 @@ const MAX_SLOPE = 1.25;
 export function createPhysics(terrain, colliders, decks, interiors) {
   const { groundHeightAt, slopeAt, waterLevelAt } = terrain;
 
+  const toCentre = (pos) => {
+    const { cx, cz } = terrain.reliefAt(pos.x);
+    const d = Math.hypot(cx - pos.x, cz - pos.z) || 1;
+    return [(cx - pos.x) / d, (cz - pos.z) / d];
+  };
+
   // Grelha para só testar os obstáculos que estão perto.
   const CELL = 8;
   const cells = new Map();
@@ -80,7 +86,7 @@ export function createPhysics(terrain, colliders, decks, interiors) {
       const gz = groundHeightAt(pos.x, pos.z + 0.6) - groundHeightAt(pos.x, pos.z - 0.6);
       let d = Math.hypot(gx, gz);
       // No fundo plano do mar não há encosta que ajude: volta-se para o centro da ilha.
-      const [ux, uz] = d > 0.02 ? [gx / d, gz / d] : [-pos.x, -pos.z].map((v) => v / Math.hypot(pos.x, pos.z));
+      const [ux, uz] = d > 0.02 ? [gx / d, gz / d] : toCentre(pos);
       const step = deep ? 0.12 : -0.12;
       pos.x += ux * step;
       pos.z += uz * step;
