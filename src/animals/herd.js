@@ -6,6 +6,7 @@ import { createEffects } from './life/effects.js';
 import { createBowl, createYarn } from './life/props.js';
 import { WARDROBE, findOption, wool } from './wardrobe.js';
 import * as life from './life/needs.js';
+import { KNOWN_AT, natureOf } from './life/nature.js';
 import * as school from './life/tricks.js';
 
 const MAX_PER_SPECIES = 3;
@@ -14,7 +15,8 @@ const PET_BEDS = [{ x: 1004.25, z: 1.9 }, { x: 1002.7, z: 3.6 }, { x: 1004.3, z:
 const YARN_COLORS = ['#e4572e', '#3d8bd4', '#8a5cc7', '#e0a526'];
 const STAGES = { cria: 'Cria', jovem: 'Jovem', adulto: 'Adulto' };
 const FOOD_ICONS = { racao: '🥣', cenoura: '🥕', milho: '🌽', maca: '🍎', peixe: '🐟', biscoito: '🍪', concha: '🐚', baga: '🫐', flor: '🌼', cogumelo: '🍄' };
-const FOOD_NAMES = { racao: 'ração', cenoura: 'cenouras', milho: 'milho', maca: 'maçãs', flor: 'flores', peixe: 'peixe', baga: 'bagas' };
+const GIFT_ICONS = { madeira: '🪵', novelo: '🧶' };
+const FOOD_NAMES = { racao: 'ração', cenoura: 'cenouras', milho: 'milho', maca: 'maçãs', flor: 'flores', peixe: 'peixe', baga: 'bagas', cogumelo: 'cogumelos' };
 
 /** Todos os bichos da ilha: os que vivem contigo e os que ainda andam à solta. */
 export function createAnimals(game) {
@@ -150,7 +152,8 @@ class Herd {
       if (!a.state.follow && now !== null && now !== 'casa') continue;
       a.task?.bowl?.hide();
       a.task?.yarn?.hide();
-      a.task = null; a.asleep = false; a.bed = null;
+      a.dropGift();
+      a.task = null; a.asleep = false; a.bed = a.booked = null;
       a.body.play('parado');
       if (a.state.follow) { this.fetch(a, 1.6); continue; }
       const at = now === 'casa' ? rooms.casa.spots.bichos : places.casa;
@@ -162,7 +165,33 @@ class Herd {
 
   /** Um amigo livre por perto, para brincar. */
   palFor(animal) {
-    return this.list.find((o) => o !== animal && o.adopted && !o.task && !o.asleep && !o.goal && !o.onWater() && o.body.action === o.body.resting && o.position.distanceTo(animal.position) < 5) ?? null;
+    const free = this.list.filter((o) => o !== animal && o.adopted && !o.task && !o.asleep && !o.goal && !o.onWater() && o.body.action === o.body.resting && o.position.distanceTo(animal.position) < 5);
+    // Quase sempre escolhe o melhor amigo.
+    const best = free.find((o) => o.id === this.friendOf(animal)?.id);
+    return best && Math.random() < 0.7 ? best : free[Math.floor(Math.random() * free.length)] ?? null;
+  }
+
+  friendOf(animal) {
+    const id = life.bestFriend(animal.state, this.saved.list);
+    return id ? this.list.find((o) => o.id === id) ?? null : null;
+  }
+
+  befriend(a, b) {
+    if (!life.befriend(a.state, b.state)) return;
+    this.effects.burst('coracao', a.body.above(), 6, { spread: 0.3 });
+    this.effects.burst('coracao', b.body.above(), 6, { spread: 0.3 });
+    this.game.notify(`${a.name} e ${b.name} são grandes amigos! 💕`);
+    this.game.events.emit('animal:amigos', { animal: a, other: b });
+  }
+
+  /** Um lugar encostado ao melhor amigo, se ele já estiver a dormir por perto. */
+  besideFriend(animal) {
+    const friend = this.friendOf(animal);
+    if (!friend?.asleep || friend.position.distanceTo(animal.position) > 9) return null;
+    const { x, z } = friend.position, r = (animal.body.radius + friend.body.radius) * 0.95;
+    const a = Math.atan2(animal.position.x - x, animal.position.z - z);
+    const at = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, near: 0.3 };
+    return this.game.world.isWater(at.x, at.z) || friend.bed?.item ? null : at;
   }
 
   toyFor(animal) {
@@ -185,8 +214,19 @@ class Herd {
   bedFor(animal) {
     const mine = this.list.filter((a) => a.adopted && (this.where === 'casa' || !a.state.follow)).indexOf(animal);
     if (this.where === 'casa') return PET_BEDS[mine] ? { ...PET_BEDS[mine], lift: 0.1 } : null;
-    const spots = (this.game.decor?.list ?? []).map((d) => d.item).filter((i) => i.type === 'caminha').map((i) => ({ x: i.x, z: i.z, lift: 0.18 }));
-    if (spots[mine]) return spots[mine];
+    // Caminhas e casotas que construíste: fica com a mais perto que ainda esteja livre.
+    const reach = animal.state.follow ? 9 : 40;
+    const free = (this.game.decor?.list ?? []).map((d) => d.item).filter((i) => (i.type === 'caminha' || i.type === 'casota')
+      && Math.hypot(i.x - animal.position.x, i.z - animal.position.z) < reach
+      && !this.list.some((o) => o !== animal && o.booked?.item === i));
+    free.sort((a, b) => Math.hypot(a.x - animal.position.x, a.z - animal.position.z) - Math.hypot(b.x - animal.position.x, b.z - animal.position.z));
+    const [item] = free;
+    if (item?.type === 'caminha') return { item, x: item.x, z: item.z, near: 0.65 + animal.body.radius, lift: 0.18 };
+    // Na casota dorme com o focinho à porta.
+    if (item) return { item, x: item.x + Math.sin(item.yaw) * 0.66, z: item.z + Math.cos(item.yaw) * 0.66, door: { x: item.x + Math.sin(item.yaw) * 1.5, z: item.z + Math.cos(item.yaw) * 1.5 }, yaw: item.yaw, near: 0.35, lift: 0.02 };
+    const beside = this.besideFriend(animal);
+    if (beside) return beside;
+    if (animal.state.follow) return null;
     const bed = this.game.world.places.cama;
     return bed && { x: bed.x + Math.sin(mine * 1.3 + 0.6) * 1.1, z: bed.z + Math.cos(mine * 1.3 + 0.6) * 1.1 };
   }
@@ -265,6 +305,7 @@ class Herd {
       if (!ok) { this.emote(animal, 'espanto'); return; }
       this.effects.burst(learned ? 'estrela' : 'coracao', body.above(), learned ? 10 : 3, { spread: 0.35, life: 1.6 });
       if (learned) this.game.notify(`${animal.name} aprendeu ${trick.lesson}!`);
+      this.pleased(animal, 'truque');
       this.game.events.emit('animal:truque', { animal, trick: id, learned });
     } });
     body.setMood('feliz');
@@ -304,7 +345,7 @@ class Herd {
       case 'festas': {
         if (!animal.asleep) { animal.begin('festas'); body.setMood('apaixonado'); body.play('festas'); }
         this.effects.burst('coracao', body.above(), 4);
-        if (state.adopted) life.fill(state, 'carinho', 24);
+        if (state.adopted) { life.fill(state, 'carinho', 24); this.pleased(animal, 'festas'); }
         else this.addTrust(animal, animal.lastPet && performance.now() - animal.lastPet < 8000 ? 2 : 12);
         animal.lastPet = performance.now();
         events.emit('animal:festas', { animal });
@@ -319,7 +360,7 @@ class Herd {
         yarn.throw(from, dir, 2.6);
         animal.begin('novelo', { yarn, count: 0 });
         body.setMood('feliz');
-        if (state.adopted) life.fill(state, 'diversao', this.game.bag.count('novelo') ? 45 : 32);
+        if (state.adopted) { life.fill(state, 'diversao', this.game.bag.count('novelo') ? 45 : 32); this.pleased(animal, 'brincar'); }
         else this.addTrust(animal, animal.lastPlay && performance.now() - animal.lastPlay < 20000 ? 4 : 26);
         animal.lastPlay = performance.now();
         events.emit('animal:brincou', { animal });
@@ -368,6 +409,7 @@ class Herd {
       this.effects.burst('coracao', body.above(), treat ? 6 : 3);
       if (state.adopted) life.fill(state, 'fome', treat ? 32 : 48);
       else this.addTrust(animal, treat ? 24 : 34);
+      this.pleased(animal, 'comer');
       if (state.adopted && treat) life.fill(state, 'carinho', 8);
       events.emit('animal:comeu', { animal });
     } });
@@ -378,6 +420,40 @@ class Herd {
   company() {
     const p = this.game.player.position;
     return this.list.some((a) => a.adopted && Math.hypot(a.position.x - p.x, a.position.z - p.z) < 5);
+  }
+
+  /** O cuidado de que mais gosta vale mais, mas só de vez em quando. */
+  pleased(animal, care) {
+    const { state, body } = animal;
+    if (!state.adopted || natureOf(state).likes !== care) return;
+    const now = performance.now();
+    if (now - (animal.lastTreat ?? -1e9) < 20000) return;
+    animal.lastTreat = now;
+    state.bond = Math.min(100, state.bond + 2);
+    this.effects.burst('coracao', body.above(), 5, { spread: 0.3 });
+  }
+
+  /** Recebes a prenda que o bicho te trouxe. */
+  receive(animal, kind) {
+    const { bag, events } = this.game;
+    bag.add(kind, 1);
+    animal.body.play('festas');
+    animal.body.setMood('apaixonado');
+    this.effects.burst('coracao', animal.body.above(), 5, { spread: 0.3 });
+    life.fill(animal.state, 'carinho', 6);
+    this.game.notify(`${animal.name} encontrou uma prenda para ti: ${FOOD_ICONS[kind] ?? GIFT_ICONS[kind]} +1`);
+    events.emit('item:apanhado', { kind, n: 1 });
+    events.emit('animal:prenda', { animal, kind });
+  }
+
+  /** Ao fim de algum tempo juntos, descobres como ele é. */
+  discover(animal) {
+    const { state } = animal;
+    if (!state.adopted || state.known || state.bond < KNOWN_AT) return;
+    state.known = true;
+    const nature = natureOf(state);
+    this.game.notify(`Já conheces bem ${animal.name}: ${nature.name.toLowerCase()} ${nature.icon}`);
+    this.game.events.emit('animal:feitio', { animal, nature: state.nature });
   }
 
   addTrust(animal, amount) {
@@ -398,6 +474,8 @@ class Herd {
       stage: STAGES[life.stage(state)],
       bond: Math.round(state.bond),
       trust: Math.round(state.trust),
+      nature: state.known ? { id: state.nature, name: natureOf(state).name, icon: natureOf(state).icon } : null,
+      friend: this.friendOf(animal)?.name ?? null,
       wish: state.adopted ? null : life.WISHES[state.species] ?? null,
       needs: Object.entries(life.NEEDS).map(([id, n]) => ({ id, label: n.label, icon: n.icon, value: Math.round(state.needs[id]) })),
     };
@@ -416,6 +494,7 @@ class Herd {
     if (id && !findOption(slot, id)) return false;
     (animal.state.wear ??= {})[slot] = id ? { id, color } : null;
     animal.body.wear(slot, id, color);
+    if (id) this.pleased(animal, 'vestir');
     this.game.events.emit('animal:vestiu', { animal, slot, id });
     return true;
   }
@@ -526,6 +605,7 @@ class Herd {
     for (const a of this.list) {
       const i = followers.indexOf(a), row = Math.floor(i / 3);
       const slot = { r: 1.7 + row * 1.1, angle: ((i % 3) - (Math.min(3, followers.length - row * 3) - 1) / 2) * 0.75 };
+      this.discover(a);
       a.update(dt, { night, player: p, playerSpeed: this.speed, slot });
     }
     for (const a of this.list) {

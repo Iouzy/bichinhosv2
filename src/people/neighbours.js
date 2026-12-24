@@ -43,6 +43,20 @@ export const NEIGHBOURS = [
       'Do farol vê-se a ilha toda. Parece mesmo um novelo, com os caminhos enrolados.',
     ],
   },
+  {
+    id: 'iris', room: 'loja', name: 'Íris', role: 'costureira', place: 'loja',
+    look: {
+      skin: '#fbdcc4', hair: '#3b231b', hairStyle: 'colmeia', fringe: 'reta', eyes: 'amendoa', eyeColor: '#3b78b0', brows: 'atrevidas', mouth: 'sorriso', lashes: true, lipstick: true, lips: '#a8324f', build: 0.45, hips: 0.75, bust: 0.6, shoulders: 0.3, height: 0.55,
+      dress: { id: 'cha', color: '#2aa1a8', color2: '#fff4e2', pattern: 'cerejas' }, shoes: { id: 'boneca', color: '#d8454c', color2: '#24262e' }, glasses: { id: 'gato', color: '#24262e' }, neck: { id: 'perolas', color: '#fff4e2' }, ears: { id: 'perolas', color: '#fff4e2' }, hat: { id: 'nenhum', color2: '#d8454c' },
+    },
+    wants: ['flor', 'novelo', 'concha'],
+    lines: [
+      'Cada vestido daqui já dançou nalgum lado. Vê-se pela bainha.',
+      'À noite há cinema aqui ao lado. Eu vou sempre com os óculos bons.',
+      'Roupa velha não existe. Existe roupa à espera da pessoa certa.',
+      'Põe um disco. As costuras ficam mais direitas com música.',
+    ],
+  },
 ];
 
 export const FRIEND_MAX = 10;

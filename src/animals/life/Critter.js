@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import * as life from './needs.js';
+import { findGift, giftWait, natureOf } from './nature.js';
+import { createParcel } from './props.js';
 
 const { min, max, hypot, atan2, sin, cos, exp, PI } = Math;
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -27,6 +29,7 @@ export class Critter {
     this.pace = 0;
     this.asleep = false;
     this.boxed = false;
+    this.gift = giftWait(state) * (0.4 + Math.random() * 0.6);
     body.setGrowth(state.growth);
     body.onEvent = null;
   }
@@ -71,12 +74,12 @@ export class Critter {
   wakeUp() {
     if (!this.asleep) return;
     this.asleep = false;
-    this.bed = null;
+    this.bed = this.booked = null;
     this.body.play('parado');
     this.body.play('espreguicar');
   }
 
-  begin(kind, data = {}) { this.task = { kind, t: 0, ...data }; this.wakeUp(); }
+  begin(kind, data = {}) { this.dropGift(); this.task = { kind, t: 0, ...data }; this.wakeUp(); }
 
   // ---- decidir -------------------------------------------------------------
 
@@ -85,12 +88,13 @@ export class Critter {
     const d = flat(player, this.position);
     if (state.adopted) {
       life.drain(state, dt, { asleep: this.asleep });
+      if (!this.asleep) this.gift -= dt;
       if (life.grow(state, dt)) this.herd.grew(this);
       body.setGrowth(state.growth);
     }
 
     if (this.boxed) this.stayInBox(dt, d, player);
-    else if (this.task) this.doTask(dt, player);
+    else if (this.task) this.doTask(dt, player, playerSpeed);
     else if (this.herd.menu?.animal !== this) {
       this.wait -= dt;
       this.think -= dt;
@@ -134,12 +138,12 @@ export class Critter {
     }
     if (state.follow) {
       // O lugar de cada um é atrás de ti, em meia-lua, para não se atropelarem.
-      const a = this.herd.heading + PI + slot.angle;
-      let x = player.x + sin(a) * slot.r, z = player.z + cos(a) * slot.r;
+      const a = this.herd.heading + PI + slot.angle, r = slot.r * (natureOf(state).near ?? 1);
+      let x = player.x + sin(a) * r, z = player.z + cos(a) * r;
       if (!body.species.swims && this.water(x, z)) ({ x, z } = this.herd.shore(x, z, body.radius) ?? player);
       const off = hypot(x - this.position.x, z - this.position.z);
       if (d > 28) return this.herd.fetch(this);
-      if (playerSpeed > 0.8 ? off > 0.5 && d > 1.3 : d > slot.r + 1.8) {
+      if (playerSpeed > 0.8 ? off > 0.5 && d > 1.3 : d > r + 1.8) {
         this.go(x, z, { run: d > 3.6 || playerSpeed > 4.5 });
         this.wait = 0.8 + Math.random() * 1.5;
         return;
@@ -150,7 +154,8 @@ export class Critter {
     // A coruja troca o dia pela noite.
     const bedtime = body.species.nocturnal ? !night && state.needs.sono < 45 : night && state.needs.sono < 85;
     if (state.needs.sono < 14 || bedtime) return this.goToBed();
-    if (playerSpeed < 0.8 && Math.random() < 0.4 && this.socialise()) return;
+    if (state.follow && this.gift <= 0 && state.bond >= 20 && !this.room && !night) return this.begin('prenda');
+    if (playerSpeed < 0.8 && Math.random() < (natureOf(state).social ?? 0.4) && this.socialise()) return;
     this.idle(state.follow ? player : this.home, state.follow ? 2.6 : 5);
   }
 
@@ -174,7 +179,11 @@ export class Critter {
     if (d < 5 && playerSpeed < 3.6) {
       // O pato ganha coragem quando vens acompanhado.
       const company = this.species === 'pato' ? (this.herd.company() ? 2.4 : 0.5) : 1;
-      life.trust(state, GRID_STEP * 1.6 * company, life.PRESENCE_TRUST);
+      const away = this.species === 'raposa' && this.behind();
+      const pace = this.species === 'raposa' ? (away ? 2.8 : 0.4) : this.species === 'tartaruga' ? 1.8 : company;
+      life.trust(state, GRID_STEP * 1.6 * pace, this.species === 'tartaruga' ? life.PATIENCE_TRUST : life.PRESENCE_TRUST);
+      // A raposa só se chega quando pensa que ninguém a está a ver.
+      if (away && d > 1.9 && !this.goal) return this.go(player.x + ((this.position.x - player.x) / d) * 1.5, player.z + ((this.position.z - player.z) / d) * 1.5);
       if (state.trust > 45 && d > 2 && !this.goal) {
         // Já com alguma confiança, vem espreitar mais de perto.
         const k = 1.6 / d;
@@ -187,6 +196,13 @@ export class Critter {
     }
     if (this.goal || this.wait > 0 || body.action !== body.resting) return;
     this.idle(this.home, this.home.r * 0.7);
+  }
+
+  /** Estás de costas para este bicho? */
+  behind() {
+    const { yaw, position } = this.game.player;
+    const dx = this.position.x - position.x, dz = this.position.z - position.z;
+    return sin(yaw) * dx + cos(yaw) * dz < -0.25 * hypot(dx, dz);
   }
 
   /** O ouriço fecha-se numa bola até estares quieto um bocadinho. Devolve se está fechado. */
@@ -214,7 +230,7 @@ export class Critter {
   idle(center, radius) {
     const { state, body } = this;
     this.wait = 3 + Math.random() * 5;
-    if (Math.random() < 0.45) {
+    if (Math.random() < (state.adopted ? natureOf(state).wander ?? 0.45 : 0.45)) {
       const a = Math.random() * PI * 2, r = radius * (0.35 + 0.65 * Math.random());
       const x = center.x + sin(a) * r, z = center.z + cos(a) * r;
       if (body.species.swims || !this.water(x, z)) this.go(x, z);
@@ -228,6 +244,7 @@ export class Critter {
     }
     const options = ['sentar', 'sentar', 'lavar', 'cheirar', 'cocar', 'espreguicar', 'deitar', 'parado'];
     if (state.adopted && state.needs.diversao > 60) options.push('brincar', 'rebolar', 'saltar');
+    if (state.adopted) options.push(...natureOf(state).habits, ...natureOf(state).habits);
     if (this.onWater()) return;
     body.play(pickOne(options));
   }
@@ -254,14 +271,41 @@ export class Critter {
   }
 
   goToBed() {
-    const bed = this.state.follow && this.herd.where !== 'casa' ? null : this.herd.bedFor(this);
-    if (bed && flat(bed, this.position) > 0.4) this.go(bed.x, bed.z, { near: 0.45, done: () => this.sleep(flat(bed, this.position) < 1.5 ? bed : null) });
-    else this.sleep(bed);
+    const bed = this.herd.bedFor(this);
+    this.booked = bed;
+    if (!bed || flat(bed, this.position) < 0.4) return this.sleep(bed);
+    const path = [bed.door ?? bed];
+    if (bed.door) {
+      // Quem vem de trás da casota dá a volta por um dos lados.
+      const fx = sin(bed.yaw), fz = cos(bed.yaw), dx = this.position.x - bed.item.x, dz = this.position.z - bed.item.z;
+      if (dx * fx + dz * fz < 0.9) {
+        const s = dx * fz - dz * fx < 0 ? -1.6 : 1.6;
+        path.unshift({ x: bed.item.x + fz * s, z: bed.item.z - fx * s }, { x: bed.item.x + fz * s * 0.8 + fx * 1.2, z: bed.item.z - fx * s * 0.8 + fz * 1.2 });
+      }
+    }
+    this.begin('cama', { bed, path });
+  }
+
+  /** A caminho da cama; se te fores embora, vai atrás de ti. */
+  toBed(player, playerSpeed) {
+    const { task } = this;
+    if (this.state.follow && playerSpeed > 0.8 && flat(player, this.position) > 3.5) {
+      this.task = this.booked = null;
+      this.stop();
+    } else if (!this.goal && task.path.length && task.t < 16) {
+      const at = task.path.shift();
+      this.go(at.x, at.z, { near: task.path.length ? 0.3 : task.bed.near ?? 0.45 });
+    } else if (!this.goal || task.t > 16) {
+      this.task = null;
+      const there = flat(task.bed, this.position) < 1.5;
+      if (!there) this.booked = null;
+      this.sleep(there ? task.bed : null);
+    }
   }
 
   // ---- fazer ---------------------------------------------------------------
 
-  doTask(dt, player) {
+  doTask(dt, player, playerSpeed = 0) {
     const { task, body } = this;
     task.t += dt;
     switch (task.kind) {
@@ -293,6 +337,8 @@ export class Critter {
       case 'novelo': this.chase(dt); break;
       case 'apanhada': this.tag(dt); break;
       case 'ola': this.sayHello(dt); break;
+      case 'cama': this.toBed(player, playerSpeed); break;
+      case 'prenda': this.bringGift(player); break;
       case 'truque': this.showTrick(dt, player); break;
       case 'fugir':
         if (!this.goal || task.t > 4) {
@@ -303,6 +349,44 @@ export class Critter {
         break;
       default: this.task = null;
     }
+  }
+
+  /** Vai farejar ali ao lado, encontra qualquer coisa e volta com ela na boca. */
+  bringGift(player) {
+    const { task, body } = this;
+    const near = body.radius + 0.75;
+    if (!task.spot) {
+      const a = Math.random() * PI * 2, r = 3 + Math.random() * 2.5;
+      task.spot = this.herd.shore(player.x + sin(a) * r, player.z + cos(a) * r, body.radius) ?? { x: player.x, z: player.z };
+      this.go(task.spot.x, task.spot.z, { run: true, near: 0.3, done: () => { task.there = true; } });
+    } else if (!task.parcel) {
+      if (!task.there && task.t < 8) return;
+      if (!task.sniffing) { task.sniffing = true; task.t = 0; this.stop(); body.play('cheirar'); return; }
+      if (task.t < 2.6) return;
+      task.parcel = createParcel('#e2574c');
+      const mouth = body.species.face.mouth?.at ?? [0, body.species.height * 0.6, body.species.height * 0.5];
+      task.parcel.position.set(mouth[0], mouth[1] - 0.012, mouth[2] + 0.03).sub(body.bones.head.userData.at);
+      body.bones.head.add(task.parcel);
+      task.t = 0;
+    } else if (flat(player, this.position) > near && task.t < 12) {
+      this.go(player.x, player.z, { run: true, near: near - 0.1 });
+    } else {
+      this.dropGift();
+      this.task = null;
+      this.stop();
+      this.wait = 3;
+      this.gift = giftWait(this.state);
+      this.turnTo(player);
+      // Se te afastaste demais, fica para a próxima.
+      if (flat(player, this.position) < 5) this.herd.receive(this, findGift());
+    }
+  }
+
+  dropGift() {
+    const { parcel } = this.task ?? {};
+    if (!parcel) return;
+    parcel.removeFromParent();
+    parcel.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
 
   /** Faz o truque virado para ti; quando ainda está a aprender, às vezes baralha-se. */
@@ -333,6 +417,7 @@ export class Critter {
       this.stop();
       body.play(Math.random() < 0.5 ? 'saltar' : 'rebolar');
       this.state.needs.diversao = min(100, this.state.needs.diversao + 15);
+      if (task.lead && task.t > 8) this.herd.befriend(this, pal);
       this.wait = 3;
       return;
     }
@@ -360,7 +445,7 @@ export class Critter {
       if (task.lead) this.herd.effects.burst('coracao', body.above(), 3);
     }
     this.turnTo(pal.position, dt);
-    if (task.t > 3) { this.task = null; this.wait = 2; this.state.needs.carinho = min(100, this.state.needs.carinho + 6); }
+    if (task.t > 3) { if (task.lead) this.herd.befriend(this, pal); this.task = null; this.wait = 2; this.state.needs.carinho = min(100, this.state.needs.carinho + 6); }
   }
 
   chase(dt) {
@@ -443,6 +528,7 @@ export class Critter {
     if (this.asleep && this.bed) {
       const k = 1 - exp(-3 * dt);
       p.x += (this.bed.x - p.x) * k; p.z += (this.bed.z - p.z) * k;
+      if (this.bed.yaw !== undefined) this.yaw += angle(this.bed.yaw - this.yaw) * k;
     }
     const moved = dt && !this.asleep ? hypot(p.x - x0, p.z - z0) / dt : 0;
 

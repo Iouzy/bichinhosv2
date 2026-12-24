@@ -205,6 +205,46 @@ export function buildHair(head, look, covered) {
       lock(Math.sin(a) * r, y - (front && row === 1 ? -0.035 : 0), Math.cos(a) * r - 0.022, 0.05, 0.05, 0.05);
     }
   }
+  if (style === 'estrela') {
+    // Ondas largas e volumosas, com o risco ao lado
+    const g = curtain(-0.2, 1.06, 2.1);
+    for (let i = 0; i < 12; i++) {
+      const a = 0.98 + (i / 11) * (Math.PI * 2 - 1.96);
+      const long = 0.3 + 0.06 * Math.sin((i / 11) * Math.PI);
+      const points = [];
+      for (let k = 0; k <= 7; k++) {
+        const t = k / 7;
+        const sway = Math.sin(t * 8.5 + (i % 2) * 0.5) * 0.13 * (0.3 + t);
+        const r = R * (0.9 + 0.29 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62)); // nasce rente à cabeça e só depois ganha volume
+        points.push(new THREE.Vector3(Math.sin(a + sway) * r, 0.12 - t * (long + 0.04), Math.cos(a + sway) * r - 0.018));
+      }
+      put(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 18, 0.047, 9), hair);
+      const tip = points.at(-1);
+      lock(tip.x, tip.y, tip.z, 0.047, 0.04, 0.047, 0, g);
+    }
+    if (!covered) {
+      lock(0.06, 0.18, 0.02, 0.125, 0.055, 0.135, -0.3);
+      lock(-0.1, 0.155, 0.01, 0.085, 0.05, 0.13, 0.5);
+    }
+  }
+  if (style === 'colmeia') {
+    curtain(-0.12, 1.02, 2.3);
+    if (!covered) {
+      for (const [y, r, h] of [[0.17, 0.165, 0.08], [0.235, 0.15, 0.075], [0.3, 0.118, 0.065], [0.35, 0.075, 0.045]]) lock(0, y, -0.055, r, h, r);
+      put(head, ring(0.176, 0.012, 32), plain(look.hat.color2), 0, 0.155, -0.035).rotation.x = -0.25;
+    }
+  }
+  if (style === 'permanente') {
+    for (let i = 0; i < 60; i++) {
+      const row = i % 5;
+      const a = (i / 60) * Math.PI * 2;
+      if (Math.cos(a) > 0.35 && row > 1) continue;
+      if (row === 0 && covered) continue;
+      const y = [0.19, 0.115, 0.01, -0.09, -0.18][row];
+      const r = [0.1, 0.19, 0.245, 0.26, 0.225][row];
+      lock(Math.sin(a) * r, y, Math.cos(a) * r - 0.035, 0.062, 0.062, 0.062);
+    }
+  }
   if (style === 'bob') curtain(-0.15, 1.06);
   if (style === 'comprido') curtain(-0.34, 1.02, 2.2);
   if (style === 'rabo') {

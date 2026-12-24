@@ -16,6 +16,12 @@ export const FURNITURE = {
   planta: { name: 'Planta grande', icon: '🌿', home: true, cost: { moedas: 12 }, r: 0.35, text: 'Pede pouco e dá muito verde' },
   tapete: { name: 'Tapete redondo', icon: '🧶', home: true, flat: true, cost: { moedas: 18 }, r: 0.95, text: 'Pisa-se à vontade' },
   tapeteGato: { name: 'Tapete de gato', icon: '🐱', home: true, flat: true, cost: { moedas: 28 }, r: 0.9, text: 'Tem orelhas e tudo' },
+  giradiscos: { name: 'Gira-discos', icon: '🎶', home: true, use: 'discos', cost: { moedas: 35 }, r: 0.45, text: 'Muda a música da ilha' },
+  televisao: { name: 'Televisão antiga', icon: '📺', home: true, glow: true, cost: { moedas: 40 }, r: 0.5, text: 'Só dá filmes de gatinhos' },
+  telefone: { name: 'Telefone de disco', icon: '☎️', home: true, cost: { moedas: 22 }, r: 0.32, text: 'Na mesinha, com fio e tudo' },
+  arcade: { name: 'Máquina de jogos', icon: '🕹️', home: true, glow: true, cost: { moedas: 70 }, r: 0.5, text: 'Uma moeda, uma vida' },
+  neon: { name: 'Néon da lua', icon: '🌙', home: true, glow: true, cost: { moedas: 30 }, r: 0.4, text: 'Brilha à noite' },
+  biombo: { name: 'Biombo de rosas', icon: '🌹', home: true, cost: { moedas: 32 }, r: 0.75, text: 'Para trocar de vestido com mistério' },
   pinheiro: { name: 'Pinheirinho de Natal', icon: '🎄', home: true, glow: true, cost: { moedas: 25 }, r: 0.55, text: 'Com luzes que se acendem à noite' },
 };
 
@@ -149,6 +155,94 @@ export const BUILD_FURNITURE = {
     }
     part(g, pole(0.27, 0.27, 0.01, 28).scale(1.25, 1, 0.8), CREAM, 0, 0.043, 0.36);
     part(g, pole(0.075, 0.075, 0.01, 18).scale(1.3, 1, 0.9), CORAL, 0, 0.05, 0.27);
+  },
+  giradiscos(g) {
+    for (const [x, z] of [[-0.28, 0.17], [0.28, 0.17], [-0.28, -0.17], [0.28, -0.17]]) part(g, pole(0.022, 0.016, 0.42, 10), DARK, x, 0.21, z);
+    part(g, box(0.74, 0.22, 0.5), CORAL, 0, 0.52);
+    part(g, box(0.75, 0.03, 0.51), CREAM, 0, 0.635);
+    part(g, pole(0.19, 0.19, 0.014, 34), '#24262e', -0.1, 0.665);
+    part(g, pole(0.065, 0.065, 0.018, 22), '#ffb627', -0.1, 0.667);
+    part(g, pole(0.03, 0.03, 0.05, 12), '#c9ced3', 0.25, 0.67, -0.13);
+    part(g, pole(0.009, 0.009, 0.24, 8), '#c9ced3', 0.17, 0.695, -0.04).rotation.set(Math.PI / 2, 0, 0.65);
+    part(g, box(0.74, 0.44, 0.035), CORAL, 0, 0.85, -0.27).rotation.x = -0.18;
+    for (const x of [-0.2, 0.2]) part(g, new THREE.CircleGeometry(0.085, 22), CREAM, x, 0.52, 0.252);
+    // Discos encostados por baixo
+    ['#7b5ea7', '#2aa1a8', '#ffb627', '#f28fa5', '#27476e'].forEach((c, i) => (part(g, box(0.02, 0.3, 0.3), c, -0.15 + i * 0.045, 0.17).rotation.z = -0.12));
+  },
+  televisao(g) {
+    for (const s of [-1, 1]) for (const z of [-0.12, 0.14]) part(g, pole(0.024, 0.014, 0.34, 10), DARK, s * 0.3, 0.16, z).rotation.z = s * 0.14;
+    part(g, box(0.84, 0.62, 0.46), WOOD, 0, 0.63);
+    part(g, box(0.76, 0.54, 0.02), CREAM, 0, 0.63, 0.232);
+    const screen = mat('#9fd6d2', { emissive: '#7fd0e8', emissiveIntensity: 0, roughness: 0.25 });
+    part(g, new THREE.SphereGeometry(1, 26, 16).scale(0.25, 0.2, 0.05), screen, -0.09, 0.63, 0.235);
+    part(g, new THREE.TorusGeometry(0.235, 0.022, 8, 4).rotateZ(Math.PI / 4).scale(1.55, 1.25, 1), DARK, -0.09, 0.63, 0.245);
+    for (const y of [0.76, 0.66]) part(g, pole(0.034, 0.034, 0.03, 16).rotateX(Math.PI / 2), CORAL, 0.29, y, 0.25);
+    for (let i = 0; i < 4; i++) part(g, box(0.09, 0.01, 0.01), DARK, 0.29, 0.56 - i * 0.03, 0.245);
+    for (const s of [-1, 1]) {
+      part(g, pole(0.006, 0.008, 0.36, 8), '#c9ced3', s * 0.09, 1.1, -0.05).rotation.z = -s * 0.5;
+      part(g, new THREE.SphereGeometry(0.018, 10, 8), CORAL, s * 0.175, 1.26, -0.05);
+    }
+    g.userData.glow = screen;
+  },
+  telefone(g) {
+    part(g, pole(0.27, 0.26, 0.04, 28), WOOD, 0, 0.6);
+    part(g, pole(0.03, 0.04, 0.58, 12), DARK, 0, 0.3);
+    part(g, pole(0.05, 0.19, 0.05, 22), DARK, 0, 0.025);
+    part(g, pole(0.19, 0.19, 0.008, 26), CREAM, 0, 0.625);
+    part(g, new THREE.CylinderGeometry(0.075, 0.135, 0.11, 4).rotateY(Math.PI / 4).scale(1, 1, 0.9), CORAL, 0, 0.685);
+    const dial = part(g, pole(0.052, 0.052, 0.014, 22), CREAM, 0, 0.69, 0.07);
+    dial.rotation.x = 1.0;
+    for (let i = 0; i < 8; i++) part(g, new THREE.SphereGeometry(0.008, 8, 6), DARK, Math.sin(i * 0.7) * 0.036, 0.694 + Math.cos(i * 0.7) * 0.031, 0.082 - Math.cos(i * 0.7) * 0.02);
+    part(g, new THREE.CapsuleGeometry(0.02, 0.19, 5, 12).rotateZ(Math.PI / 2), CORAL, 0, 0.775);
+    for (const s of [-1, 1]) part(g, pole(0.03, 0.036, 0.045, 16), CORAL, s * 0.105, 0.755);
+    for (let i = 0; i < 12; i++) part(g, new THREE.TorusGeometry(0.013, 0.004, 5, 10).rotateY(Math.PI / 2), CORAL, -0.12 - i * 0.008, 0.7 - Math.sin((i / 11) * Math.PI) * 0.05, 0.05 + i * 0.006);
+  },
+  arcade(g) {
+    const side = new THREE.Shape([[0, 0], [0.62, 0], [0.62, 0.72], [0.74, 0.82], [0.5, 0.92], [0.4, 1.32], [0.56, 1.42], [0.56, 1.64], [0, 1.64]].map(([x, y]) => new THREE.Vector2(x, y)));
+    for (const s of [-1, 1]) part(g, new THREE.ExtrudeGeometry(side, { depth: 0.04, bevelEnabled: false }).translate(-0.34, 0, -0.02).rotateY(-Math.PI / 2), '#7b5ea7', s * 0.33, 0);
+    part(g, box(0.62, 1.6, 0.34), '#24262e', 0, 0.8, -0.16);
+    part(g, box(0.62, 0.72, 0.6), '#27476e', 0, 0.36, -0.03);
+    part(g, box(0.62, 0.05, 0.28), CORAL, 0, 0.86, 0.26).rotation.x = 0.4;
+    const light = mat('#ff9ccf', { emissive: '#ff5fae', emissiveIntensity: 0.35, roughness: 0.3 });
+    part(g, box(0.5, 0.36, 0.02), light, 0, 1.12, 0.075).rotation.x = -0.24;
+    part(g, box(0.6, 0.18, 0.02), light, 0, 1.53, 0.225);
+    part(g, box(0.62, 0.22, 0.38), '#7b5ea7', 0, 1.53, 0.03);
+    // Um gatinho de quadradinhos no ecrã
+    for (const [x, y] of [[-2, 2], [2, 2], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-2, 0], [0, 0], [2, 0], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1]]) part(g, box(0.034, 0.034, 0.012), CREAM, x * 0.038, 1.12 + y * 0.038, 0.09 - y * 0.0093).rotation.x = -0.24;
+    part(g, pole(0.01, 0.01, 0.09, 8), '#c9ced3', -0.16, 0.92, 0.25);
+    part(g, new THREE.SphereGeometry(0.028, 14, 10), '#ffb627', -0.16, 0.97, 0.25);
+    ['#2aa1a8', '#ffb627', CREAM].forEach((c, i) => part(g, pole(0.022, 0.022, 0.025, 14), c, 0.03 + i * 0.075, 0.9, 0.25));
+    g.userData.glow = light;
+  },
+  neon(g) {
+    part(g, pole(0.24, 0.27, 0.06, 26), DARK, 0, 0.03);
+    part(g, pole(0.02, 0.02, 0.5, 10), '#c9ced3', 0, 0.3);
+    const pink = mat('#ffb3d6', { emissive: '#ff4fa0', emissiveIntensity: 0.4 });
+    const curve = [];
+    for (let i = 0; i <= 14; i++) curve.push(new THREE.Vector3(Math.cos(0.75 + (i / 14) * 4.8) * 0.34, Math.sin(0.75 + (i / 14) * 4.8) * 0.34, 0));
+    for (let i = 13; i > 0; i--) curve.push(new THREE.Vector3(0.12 + Math.cos(1.1 + (i / 14) * 4.08) * 0.25, Math.sin(1.1 + (i / 14) * 4.08) * 0.25, 0));
+    part(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curve, true), 90, 0.022, 8, true), pink, 0, 0.88);
+    const star = [];
+    for (let i = 0; i < 10; i++) star.push(new THREE.Vector3(Math.sin(i * 0.6283) * (i % 2 ? 0.045 : 0.1), Math.cos(i * 0.6283) * (i % 2 ? 0.045 : 0.1), 0));
+    part(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(star, true, 'catmullrom', 0.05), 60, 0.012, 6, true), pink, 0.24, 0.92);
+    g.userData.glow = pink;
+  },
+  biombo(g) {
+    for (let i = -1; i <= 1; i++) {
+      const panel = new THREE.Group();
+      panel.position.set(i * 0.47, 0, i ? 0.1 : 0);
+      g.add(panel);
+      panel.rotation.y = -i * 0.42;
+      part(panel, box(0.46, 1.4, 0.03), CREAM, 0, 0.78);
+      for (const s of [-1, 1]) part(panel, box(0.035, 1.55, 0.05), DARK, s * 0.23, 0.775);
+      for (const y of [0.09, 1.49]) part(panel, box(0.46, 0.05, 0.05), DARK, 0, y);
+      for (const face of [-1, 1]) for (let k = 0; k < 6; k++) {
+        const [x, y] = [(k % 2 ? 0.1 : -0.1), 0.24 + k * 0.215];
+        part(panel, new THREE.SphereGeometry(1, 12, 8).scale(0.062, 0.062, 0.012), k % 3 ? CORAL : '#f28fa5', x, y, face * 0.018);
+        part(panel, new THREE.TorusGeometry(0.03, 0.008, 6, 14), '#b8323c', x, y, face * 0.028);
+        for (const s of [-1, 1]) part(panel, new THREE.SphereGeometry(1, 8, 6).scale(0.04, 0.018, 0.008), '#5d9a4b', x + s * 0.075, y - 0.04, face * 0.017).rotation.z = s * 0.5;
+      }
+    }
   },
   pinheiro(g) {
     part(g, pole(0.17, 0.13, 0.24, 20), CORAL, 0, 0.12);

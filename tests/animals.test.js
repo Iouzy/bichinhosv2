@@ -6,6 +6,7 @@ import { WARDROBE, wool } from '../src/animals/wardrobe.js';
 import { Critter } from '../src/animals/life/Critter.js';
 import { Body } from '../src/animals/sdf.js';
 import { expandBones } from '../src/animals/rig.js';
+import { NATURES, findGift, giftWait } from '../src/animals/life/nature.js';
 import * as school from '../src/animals/life/tricks.js';
 import { ACTIONS } from '../src/animals/poses.js';
 import { ITEMS } from '../src/items/items.js';
@@ -69,8 +70,8 @@ for (const [id, s] of Object.entries(SPECIES)) {
   });
 }
 
-test('o guarda-roupa tem três sítios, sem ids repetidos, e a lã uma cor por espécie', () => {
-  assert.deepEqual(WARDROBE.map((s) => s.slot), ['cabeca', 'pescoco', 'corpo']);
+test('o guarda-roupa tem cinco sítios, sem ids repetidos, e a lã uma cor por espécie', () => {
+  assert.deepEqual(WARDROBE.map((s) => s.slot), ['cabeca', 'pescoco', 'corpo', 'cara', 'patas']);
   for (const { slot, options } of WARDROBE) {
     assert.equal(new Set(options.map((o) => o.id)).size, options.length, slot);
     for (const o of options) assert.ok(o.name && o.icon && /^#[0-9a-f]{6}$/.test(o.color), o.id);
@@ -119,4 +120,28 @@ test('a lição seguinte respeita a ligação e o que já vai a meio', () => {
   a.bond = 0; a.tricks = { senta: 100 };
   assert.equal(school.nextLesson(a), null);
   assert.equal(life.normalise({ list: [{ id: 'g', species: 'gatinho', adopted: true }] }, SPECIES).list[0].tricks.senta, undefined);
+});
+
+test('cada feitio usa poses que existem e muda o ritmo das necessidades', () => {
+  for (const [id, n] of Object.entries(NATURES)) {
+    for (const h of n.habits) assert.ok(ACTIONS[h], `${id}: ${h}`);
+    assert.ok(['brincar', 'comer', 'festas', 'vestir', 'truque'].includes(n.likes), id);
+  }
+  const eat = (nature) => { const a = { ...life.newAnimal('gatinho', 'g', 'x'), nature }; life.drain(a, 600); return a.needs.fome; };
+  assert.ok(eat('guloso') < eat('meigo') && eat('meigo') < eat('calmo'));
+});
+
+test('as prendas existem na mochila e o curioso traz mais', () => {
+  for (let r = 0; r < 1; r += 0.05) assert.ok(ITEMS[findGift(() => r)]);
+  assert.ok(giftWait({ nature: 'curioso' }, () => 0.5) < giftWait({ nature: 'meigo' }, () => 0.5));
+});
+
+test('brincar juntos faz grandes amigos, uma só vez', () => {
+  const a = life.newAnimal('gatinho', 'a', 'x'), b = life.newAnimal('raposa', 'b', 'x');
+  assert.equal(life.bestFriend(a, [a, b]), null);
+  const news = Array.from({ length: 8 }, () => life.befriend(a, b)).filter(Boolean);
+  assert.equal(news.length, 1);
+  assert.equal(life.bestFriend(a, [a, b]), 'b');
+  assert.equal(life.bestFriend(b, [a, b]), 'a');
+  assert.equal(life.bestFriend(a, [a]), null, 'só conta quem ainda cá está');
 });

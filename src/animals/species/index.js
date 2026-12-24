@@ -6,5 +6,7 @@ import cachorro from './cachorro.js';
 import ovelha from './ovelha.js';
 import lontra from './lontra.js';
 import coruja from './coruja.js';
+import raposa from './raposa.js';
+import tartaruga from './tartaruga.js';
 
-export const SPECIES = { gatinho, coelho, pato, ourico, cachorro, ovelha, lontra, coruja };
+export const SPECIES = { gatinho, coelho, pato, ourico, cachorro, ovelha, lontra, coruja, raposa, tartaruga };

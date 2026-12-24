@@ -85,7 +85,7 @@ export function buildDecor(type) {
   const g = new THREE.Group();
   BUILD[type](g);
   // Um móvel são dezenas de peças: junta-se tudo, menos o que se acende.
-  return FURNITURE[type] && !FURNITURE[type].glow ? bake(g) : g;
+  return FURNITURE[type] ? bake(g) : g;
 }
 
 export function createDecor(game) {
@@ -187,6 +187,10 @@ export function createDecor(game) {
     get placing() {
       return !!ghost;
     },
+    /** Esconde o que tapava a personagem quando se escolhe a roupa. `null` volta a mostrar. */
+    clearAround(pos) {
+      for (const { item, object } of list) object.visible = !pos || Math.hypot(item.x - pos.x, item.z - pos.z) > 3;
+    },
     /** Antes de gravar: o que está na mão a mudar de sítio não se pode perder. */
     flush() {
       if (ghost?.moving) cancel();
@@ -203,14 +207,15 @@ export function createDecor(game) {
       const entry = list.filter((d) => far(d) < (DECOR[d.item.type].flat ? 0 : 0.8)).sort((a, b) => !!DECOR[a.item.type].flat - !!DECOR[b.item.type].flat || far(a) - far(b))[0];
       if (!entry) return [];
       const out = [];
-      const { seat, name } = DECOR[entry.item.type];
+      const { seat, name, use } = DECOR[entry.item.type];
+      if (use) out.push({ id: `usar-${use}`, label: `Usar ${name.toLowerCase()}`, icon: DECOR[entry.item.type].icon, run: () => game.hud.openPanel(use) });
       if (seat) out.push({ id: 'sentar', label: 'Sentar', icon: '🪑', run: () => game.player.sit({ ...entry.item, seat }) });
       out.push({ id: 'mudar', label: `Mudar ${name.toLowerCase()}`, icon: '✋', run: () => move(entry) });
       return out;
     },
     update() {
       const dark = game.clock.hour < 6.5 || game.clock.hour > 18.5;
-      for (const { object } of list) if (object.userData.glow) object.userData.glow.emissiveIntensity = dark ? 2.2 : 0;
+      for (const { object } of list) if (object.userData.glow) object.userData.glow.emissiveIntensity = dark ? 1.4 : 0.15;
       if (!ghost) return;
       const { r } = DECOR[ghost.type];
       const p = game.player.position;

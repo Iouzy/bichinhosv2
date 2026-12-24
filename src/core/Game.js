@@ -17,6 +17,7 @@ import { createYarnTrail } from '../quests/YarnTrail.js';
 import { createRooms } from './rooms.js';
 import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
+import { createCinema } from './cinema.js';
 import { setDetail } from '../player/shapes.js';
 import { Hud } from '../ui/Hud.js';
 
@@ -56,6 +57,7 @@ export class Game {
     this.neighbours = createNeighbours(this);
     this.garden = createGarden(this);
     this.fishing = createFishing(this);
+    this.cinema = createCinema(this);
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
     this.quests = createQuests(this);
@@ -115,10 +117,12 @@ export class Game {
       this.garden.update(dt);
       this.decor.update();
       this.fishing.update(dt);
+      this.cinema.update(dt);
       this.visitPlaces();
       this.trail.update(dt);
     } else if (this.hud.wardrobe) this.player.person.animate(dt);
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
+    this.decor.clearAround(this.hud.wardrobe ? this.player.position : null);
     if (this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
     else this.cam.update(dt, this.player.position, this.world);
     this.sound.update(dt);

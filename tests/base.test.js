@@ -7,8 +7,10 @@ import { newSave, parseSave } from '../src/core/save.js';
 import { createBag } from '../src/items/items.js';
 import { FISH, bites, pickFish, recordFish } from '../src/items/fish.js';
 import { GROW_SECONDS, plotStage } from '../src/items/garden.js';
-import { DEFAULT_LOOK, normalizeLook, randomLook } from '../src/player/look.js';
+import { DEFAULT_LOOK, STYLES, normalizeLook, randomLook } from '../src/player/look.js';
 import { WOOL } from '../src/quests/story.js';
+import { TRACKS, playStep } from '../src/audio/music.js';
+import { HOME_DEFAULT, normalizeHome } from '../src/items/home.js';
 import { clearFraction } from '../src/core/FollowCamera.js';
 import { CHAPTERS, createQuests, wishesFor } from '../src/quests/quests.js';
 
@@ -144,4 +146,26 @@ test('a surpresa dá sempre um aspeto que se aguenta tal e qual', () => {
 
 test('há três desejos diferentes por dia', () => {
   for (let day = 1; day < 20; day++) assert.equal(new Set(wishesFor(day).map((w) => w.id)).size, 3);
+});
+
+test('os discos têm sempre compassos certos e notas que se ouvem', () => {
+  for (const [id, t] of Object.entries(TRACKS)) {
+    if (!t.chords) continue;
+    const steps = t.steps ?? 8;
+    assert.equal(t.melody.length, t.chords.length, id);
+    assert.ok(t.melody.every((bar) => bar.length === steps), id);
+    for (let i = 0; i < steps * t.chords.length * 4; i++) for (const n of playStep(t, i).notes) assert.ok(Number.isFinite(n.n) && n.length > 0 && n.gain < 0.12, id);
+  }
+});
+
+test('uma casa mal gravada volta às cores de origem', () => {
+  assert.deepEqual(normalizeHome({ wall: 'azul', pattern: 'toString' }), HOME_DEFAULT);
+  assert.equal(normalizeHome({ rug: '#24262e' }).rug, '#24262e');
+});
+
+test('os conjuntos vintage só usam peças que existem', () => {
+  for (const { look } of Object.values(STYLES)) {
+    const worn = normalizeLook(look);
+    for (const [k, v] of Object.entries(look)) assert.deepEqual(worn[k], v, k);
+  }
 });

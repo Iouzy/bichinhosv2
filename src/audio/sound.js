@@ -1,3 +1,5 @@
+import { TRACKS, playStep } from './music.js';
+
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // pentatónica maior
 const hz = (n) => 220 * 2 ** (n / 12);
 
@@ -11,6 +13,9 @@ export function createSound(game) {
   let last = 3;
   let rain = null;
   let rainTone = null;
+  let hiss = null; // ruído, para a bateria
+  let track = Object.hasOwn(TRACKS, game.save.track ?? '') ? game.save.track : 'ilha';
+  let musicStep = 0;
   let muted = !!game.save.muted;
 
   function unlock() {
@@ -30,6 +35,7 @@ export function createSound(game) {
       const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      hiss = noise;
       const source = ctx.createBufferSource();
       source.buffer = noise;
       source.loop = true;
@@ -63,6 +69,48 @@ export function createSound(game) {
     osc.start(t);
     osc.stop(t + length + 0.05);
   }
+  /** Uma nota de um disco: entra devagar se for de cordas. */
+  function sing({ n, length, gain, type, slow }, at) {
+    const t = ctx.currentTime + at;
+    const env = ctx.createGain();
+    const soft = ctx.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = type === 'sawtooth' ? 1500 : 2400;
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(gain, t + (slow ? length * 0.35 : 0.02));
+    env.gain.linearRampToValueAtTime(0.0001, t + length);
+    // Duas vozes quase iguais, como numa fita antiga
+    for (const detune of [-5, 5]) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = hz(n);
+      osc.detune.value = detune;
+      osc.connect(env);
+      osc.start(t);
+      osc.stop(t + length + 0.05);
+    }
+    env.connect(soft).connect(master);
+    soft.connect(echo);
+  }
+
+  const HITS = { tarola: [0.13, 0.07, 1700], prato: [0.04, 0.022, 7000], escova: [0.22, 0.035, 3200] };
+  function hit(name, at) {
+    if (name === 'bombo') return tone(105, { at, length: 0.2, gain: 0.13, to: 42 });
+    const [length, gain, freq] = HITS[name];
+    const t = ctx.currentTime + at;
+    const source = ctx.createBufferSource();
+    const band = ctx.createBiquadFilter();
+    const env = ctx.createGain();
+    source.buffer = hiss;
+    band.type = 'bandpass';
+    band.frequency.value = freq;
+    env.gain.setValueAtTime(gain, t);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    source.connect(band).connect(env).connect(master);
+    source.start(t, Math.random());
+    source.stop(t + length);
+  }
+
   const chime = (notes, gap = 0.09) => notes.forEach((n, i) => tone(hz(n + 12), { at: i * gap, length: 0.5, gain: 0.12, type: 'triangle', wet: true }));
 
   const effects = {
@@ -93,6 +141,15 @@ export function createSound(game) {
     get muted() {
       return muted;
     },
+    get track() {
+      return track;
+    },
+    /** Põe outro disco a tocar, desde o princípio. */
+    choose(id) {
+      track = game.save.track = id;
+      musicStep = 0;
+      if (ctx) nextNote = ctx.currentTime + 0.3;
+    },
     toggle() {
       muted = !muted;
       game.save.muted = muted;
@@ -107,6 +164,19 @@ export function createSound(game) {
       const phase = Math.floor(game.player.person.phase / Math.PI);
       if (phase !== stepPhase && game.player.speed > 0.8) tone(110 + Math.random() * 25, { length: 0.06, gain: 0.045, type: 'triangle', to: 60 });
       stepPhase = phase;
+      const disc = TRACKS[track];
+      if (disc.chords) {
+        // Marca-se um pouco à frente, para o compasso não depender dos fotogramas.
+        if (nextNote < ctx.currentTime - 0.5) nextNote = ctx.currentTime + 0.1;
+        while (nextNote < ctx.currentTime + 0.25) {
+          const at = Math.max(0, nextNote - ctx.currentTime);
+          const { notes, hits } = playStep(disc, musicStep++);
+          for (const n of notes) sing(n, at);
+          for (const h of hits) hit(h, at);
+          nextNote += disc.beat;
+        }
+        return;
+      }
       if (ctx.currentTime < nextNote) return;
       const night = game.clock.hour < 6 || game.clock.hour > 20;
       last = Math.max(0, Math.min(SCALE.length - 1, last + Math.round((Math.random() - 0.5) * 4)));

@@ -1,4 +1,4 @@
-import { CHOICES, CLOTH_COLORS, PATTERNED, PATTERNS, PRESETS, SHAPES, SLOTS, TINTS, TOGGLES, normalizeLook, randomLook } from '../player/look.js';
+import { CHOICES, CLOTH_COLORS, PATTERNED, PATTERNS, PRESETS, STYLES, SHAPES, SLOTS, TINTS, TOGGLES, normalizeLook, randomLook } from '../player/look.js';
 import { button, el } from './dom.js';
 
 const TABS = {
@@ -9,6 +9,7 @@ const TABS = {
   vestidos: { name: 'Vestidos', icon: '👗', parts: ['dress'] },
   sapatos: { name: 'Calçado', icon: '👠', parts: ['shoes', 'socks'] },
   chapeus: { name: 'Chapéus', icon: '🎩', parts: ['hat'] },
+  vintage: { name: 'Vintage', icon: '📼', parts: ['styles'] },
   extras: { name: 'Extras', icon: '👓', parts: ['glasses', 'ears', 'neck', 'bag', 'gloves', 'back'] },
   conjuntos: { name: 'Conjuntos', icon: '💾', parts: ['outfits'] },
 };
@@ -17,11 +18,11 @@ const MAX_OUTFITS = 8;
 
 /** O guarda-roupa: muda-se uma coisa e vê-se logo na personagem. */
 export class Wardrobe {
-  constructor(game, onDone) {
+  constructor(game, onDone, tab = 'corpo') {
     this.game = game;
     this.onDone = onDone;
     this.look = normalizeLook(game.save.look);
-    this.tab = 'corpo';
+    this.tab = tab;
     this.past = [];
     this.body = el('div.pecas');
     this.tabs = el('div.separadores', { role: 'tablist' });
@@ -92,6 +93,10 @@ export class Wardrobe {
   part(id) {
     const { look } = this;
     if (id === 'presets') return this.group('Começar por', ...Object.values(PRESETS).map((p) => button(p.name, () => this.set(p.look))));
+    if (id === 'styles') return [el('p', {}, 'Conjuntos com ar de outros tempos. Veste um e muda o que quiseres nos outros separadores.'), ...Object.values(STYLES).map((s) => button(`${s.icon} ${s.name}`, () => {
+      this.set(s.look);
+      this.game.player.play('vaidade');
+    }))];
     if (id === 'outfits') return this.outfits();
     if (SHAPES[id]) {
       let first = true;
