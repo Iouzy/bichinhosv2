@@ -1,73 +1,6 @@
-const adopted = (game) => game.animals.list.filter((a) => a.adopted).length;
+import { CHAPTERS, WOOL } from './story.js';
 
-/**
- * A história. Cada passo espera por um evento (`event`, com `match` opcional)
- * `n` vezes. `done(game)` salta o passo se já estiver feito.
- */
-export const CHAPTERS = [
-  {
-    title: 'Miau?',
-    reward: 10,
-    steps: [
-      { text: 'Há um barulhinho perto de casa. Vai ver a caixa de cartão', event: 'lugar', match: { id: 'caixa' }, place: 'caixa', done: (g) => adopted(g) > 0 },
-      { text: 'Leva o gatinho contigo', event: 'animal:adotado', place: 'caixa', done: (g) => adopted(g) > 0 },
-      { text: 'Dá um nome ao gatinho', event: 'animal:nome', done: (g) => !!g.save.seen.nome },
-      { text: 'Dá-lhe de comer', event: 'animal:comeu' },
-      { text: 'Faz-lhe festas', event: 'animal:festas' },
-    ],
-  },
-  {
-    title: 'A volta à ilha',
-    reward: 15,
-    steps: [
-      { text: 'Apanha 5 coisas pelo caminho', event: 'item:apanhado', n: 5 },
-      { text: 'Conhece a Benedita, a padeira', event: 'conversa', match: { id: 'benedita' }, place: 'vizinho1' },
-      { text: 'Conhece o Xavier, o inventor', event: 'conversa', match: { id: 'xavier' }, place: 'vizinho2' },
-      { text: 'Conhece o Tomé, o faroleiro', event: 'conversa', match: { id: 'tome' }, place: 'vizinho3' },
-    ],
-  },
-  {
-    title: 'Mais um lugar à mesa',
-    reward: 25,
-    steps: [
-      { text: 'Encontra um bicho selvagem e ganha um pouco da confiança dele', event: 'animal:confianca', done: (g) => adopted(g) > 1 },
-      { text: 'Volta sempre que puderes, até ele querer viver contigo', event: 'animal:adotado', done: (g) => adopted(g) > 1 },
-    ],
-  },
-  {
-    title: 'Mãos na terra',
-    reward: 20,
-    steps: [
-      { text: 'Vende alguma coisa na banca da praça', event: 'item:vendido', place: 'banca' },
-      { text: 'Compra sementes na banca', event: 'item:comprado', match: { kind: 'semente' }, place: 'banca', done: (g) => g.bag.count('semente') > 0 },
-      { text: 'Semeia num canteiro da horta', event: 'horta:semeou', place: 'horta' },
-      { text: 'Rega o canteiro', event: 'horta:regou', place: 'horta' },
-      { text: 'Espera que cresçam e colhe as cenouras', event: 'horta:colheu', place: 'horta' },
-    ],
-  },
-  {
-    title: 'Maré boa',
-    reward: 25,
-    steps: [
-      { text: 'Lança a linha no cais ou no lago', event: 'pesca:lancou', place: 'cais' },
-      { text: 'Apanha 3 peixes. Puxa quando a boia afundar', event: 'peixe:apanhado', n: 3, place: 'cais' },
-      { text: 'Faz o pedido de um vizinho', event: 'pedido' },
-    ],
-  },
-  {
-    title: 'Um lar para todos',
-    reward: 30,
-    steps: [
-      { text: 'Junta 4 madeiras', event: 'item:apanhado', match: { kind: 'madeira' }, n: 4, place: 'bosque', done: (g) => g.bag.count('madeira') >= 4 },
-      { text: 'Constrói qualquer coisa na oficina 🔨', event: 'decor:pos' },
-    ],
-  },
-  {
-    title: 'Casa cheia',
-    reward: 60,
-    steps: [{ text: 'Tem 4 bichos a viver contigo', event: 'animal:adotado', done: (g) => adopted(g) >= 4, manual: true }],
-  },
-];
+export { CHAPTERS };
 
 /** Desejos do dia: três por dia de jogo, sem castigo por não os cumprir. */
 export const WISHES = [
@@ -88,10 +21,26 @@ export function wishesFor(day) {
   return [0, 1, 2].map((i) => WISHES[(start + i) % WISHES.length]);
 }
 
-const matches = (step, name, data) => step.event === name && Object.entries(step.match ?? {}).every(([k, v]) => data[k] === v);
+const matches = (step, name, data) => step.event === name && (!step.species || data.animal?.species === step.species) && Object.entries(step.match ?? {}).every(([k, v]) => data[k] === v);
 
 export function createQuests(game) {
-  const state = (game.save.quests ??= { chapter: 0, step: 0, n: 0, day: 0, wishes: {} });
+  const state = (game.save.quests ??= { chapter: 0, step: 0, n: 0, day: 0, wishes: {}, told: 0 });
+
+  let pendingEnd = null;
+
+  /** Onde fica o passo: um sítio da ilha ou o bicho de que se fala. */
+  function target(step) {
+    if (step.place) return game.world.places[step.place] ?? null;
+    if (!step.species) return null;
+    const animal = game.animals.list.find((a) => a.species === step.species && !a.adopted);
+    return animal ? { x: animal.position.x, z: animal.position.z, r: 1.5 } : null;
+  }
+
+  /** `{gatinho}` passa a ser o nome que lhe deram. */
+  function fill(text) {
+    const cat = game.animals.list.find((a) => a.species === 'gatinho' && a.adopted);
+    return text.replaceAll('{gatinho}', cat?.name || 'O gatinho');
+  }
 
   const current = () => CHAPTERS[state.chapter]?.steps[state.step] ?? null;
 
@@ -104,6 +53,7 @@ export function createQuests(game) {
     state.step = 0;
     game.addCoins(chapter.reward);
     game.events.emit('missao:capitulo', { title: chapter.title, reward: chapter.reward });
+    if (chapter.end) pendingEnd = chapter;
   }
 
   function skipDone() {
@@ -142,8 +92,27 @@ export function createQuests(game) {
       const step = current();
       if (!step) return null;
       const chapter = CHAPTERS[state.chapter];
-      return { chapter: state.chapter + 1, title: chapter.title, text: step.text, n: state.n, of: step.n ?? 1, step: state.step, steps: chapter.steps.length, place: step.place ?? null };
+      return { chapter: state.chapter + 1, title: chapter.title, text: step.text, n: state.n, of: step.n ?? 1, step: state.step, steps: chapter.steps.length, target: target(step), says: step.says ?? null, match: step.match ?? null };
     },
+    /** As páginas por contar, ou `null`. Cada capítulo conta-se uma só vez. */
+    nextPages() {
+      if (pendingEnd) {
+        const { title, end } = pendingEnd;
+        pendingEnd = null;
+        return { title, pages: end.map(fill) };
+      }
+      const chapter = CHAPTERS[state.chapter];
+      if (!chapter || state.told > state.chapter) return null;
+      state.told = state.chapter + 1;
+      return { title: chapter.title, pages: chapter.pages.map(fill) };
+    },
+    /** Volta a contar um capítulo já aberto (para ler no diário). */
+    pagesOf(i) {
+      const c = CHAPTERS[i];
+      return { title: c.title, pages: [...c.pages, ...(c.end && state.chapter > i ? c.end : [])].map(fill) };
+    },
+    /** Os cinco pedaços do fio e quais já voltaram. */
+    wool: () => Object.entries(WOOL).map(([species, color]) => ({ species, color, found: game.animals.list.some((a) => a.adopted && a.species === species) })),
     wishes() {
       newDay();
       return wishesFor(state.day).map((w) => ({ ...w, had: Math.min(w.n, state.wishes[w.id] ?? 0) }));

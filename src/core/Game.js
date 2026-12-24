@@ -114,6 +114,8 @@ export class Game {
     this.actions = this.paused ? [] : findActions(this);
     this.hud.update(dt);
     this.sinceSave += dt;
+    const found = this.quests.wool().filter((w) => w.found).length;
+    this.world.setWarmth?.(found / 5);
     if (this.sinceSave > SAVE_EVERY) this.persist();
   }
 
@@ -150,7 +152,6 @@ export class Game {
   setQuality(quality) {
     this.quality = quality;
     this.save.quality = quality;
-    this.renderer.shadowMap.type = quality === 'alta' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.resize();
     this.events.emit('qualidade', { quality });
   }
