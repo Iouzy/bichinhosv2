@@ -179,7 +179,11 @@ export class Critter {
     if (d < 5 && playerSpeed < 3.6) {
       // O pato ganha coragem quando vens acompanhado.
       const company = this.species === 'pato' ? (this.herd.company() ? 2.4 : 0.5) : 1;
-      life.trust(state, GRID_STEP * 1.6 * company, life.PRESENCE_TRUST);
+      const away = this.species === 'raposa' && this.behind();
+      const pace = this.species === 'raposa' ? (away ? 2.8 : 0.4) : this.species === 'tartaruga' ? 1.8 : company;
+      life.trust(state, GRID_STEP * 1.6 * pace, this.species === 'tartaruga' ? life.PATIENCE_TRUST : life.PRESENCE_TRUST);
+      // A raposa só se chega quando pensa que ninguém a está a ver.
+      if (away && d > 1.9 && !this.goal) return this.go(player.x + ((this.position.x - player.x) / d) * 1.5, player.z + ((this.position.z - player.z) / d) * 1.5);
       if (state.trust > 45 && d > 2 && !this.goal) {
         // Já com alguma confiança, vem espreitar mais de perto.
         const k = 1.6 / d;
@@ -192,6 +196,13 @@ export class Critter {
     }
     if (this.goal || this.wait > 0 || body.action !== body.resting) return;
     this.idle(this.home, this.home.r * 0.7);
+  }
+
+  /** Estás de costas para este bicho? */
+  behind() {
+    const { yaw, position } = this.game.player;
+    const dx = this.position.x - position.x, dz = this.position.z - position.z;
+    return sin(yaw) * dx + cos(yaw) * dz < -0.25 * hypot(dx, dz);
   }
 
   /** O ouriço fecha-se numa bola até estares quieto um bocadinho. Devolve se está fechado. */
@@ -406,6 +417,7 @@ export class Critter {
       this.stop();
       body.play(Math.random() < 0.5 ? 'saltar' : 'rebolar');
       this.state.needs.diversao = min(100, this.state.needs.diversao + 15);
+      if (task.lead && task.t > 8) this.herd.befriend(this, pal);
       this.wait = 3;
       return;
     }
@@ -433,7 +445,7 @@ export class Critter {
       if (task.lead) this.herd.effects.burst('coracao', body.above(), 3);
     }
     this.turnTo(pal.position, dt);
-    if (task.t > 3) { this.task = null; this.wait = 2; this.state.needs.carinho = min(100, this.state.needs.carinho + 6); }
+    if (task.t > 3) { if (task.lead) this.herd.befriend(this, pal); this.task = null; this.wait = 2; this.state.needs.carinho = min(100, this.state.needs.carinho + 6); }
   }
 
   chase(dt) {

@@ -13,6 +13,8 @@ const FLOOR = 8; // nunca chega a zero
 const AWAY_FLOOR = 40; // estar fora nunca é castigo
 const AWAY_HOURS = 8;
 const GROW_MINUTES = 40;
+/** Para quem não tem pressa, a paciência chega quase até ao fim. */
+export const PATIENCE_TRUST = 80;
 export const PRESENCE_TRUST = 35; // até onde vai a confiança só por estar perto com calma
 
 const clamp = (v, a = 0, b = 100) => Math.min(b, Math.max(a, v));
@@ -80,6 +82,8 @@ export const WISHES = {
   ovelha: 'Perdeu o rebanho e quer mimo. Faz-lhe festas.',
   lontra: 'Procura a pedrinha preferida. Uma concha alegra-a.',
   coruja: 'De dia tem sono. Visita-a ao fim da tarde.',
+  raposa: 'É matreira. Vira-lhe as costas e ela vem ver o que andas a fazer.',
+  tartaruga: 'Não tem pressa nenhuma. Fica um bocadinho ao pé dela.',
 };
 
 /** Soma confiança até um limite (estar perto não chega; é preciso comida e mimo). */
@@ -88,6 +92,23 @@ export function trust(state, amount, cap = 100) {
   if (amount > 0) state.trust = Math.max(before, Math.min(cap, before + amount));
   else state.trust = clamp(before + amount);
   return state.trust - before;
+}
+
+export const FRIENDS_AT = 60;
+
+/** Dois bichos que brincam juntos vão ficando amigos. Devolve true quando passam a grandes amigos. */
+export function befriend(a, b, amount = 12) {
+  const before = a.friends?.[b.id] ?? 0, now = Math.min(100, before + amount);
+  (a.friends ??= {})[b.id] = now;
+  (b.friends ??= {})[a.id] = now;
+  return before < FRIENDS_AT && now >= FRIENDS_AT;
+}
+
+/** O id do melhor amigo entre os que ainda cá estão, ou null se ainda não houver grandes amigos. */
+export function bestFriend(state, list) {
+  let best = null, score = FRIENDS_AT - 1;
+  for (const { id } of list) if (id !== state.id && (state.friends?.[id] ?? 0) > score) { best = id; score = state.friends[id]; }
+  return best;
 }
 
 /** Aceita gravações antigas ou estragadas e devolve sempre um estado válido. */
@@ -108,5 +129,5 @@ export function normalise(raw, species, random = Math.random) {
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => Number.isFinite(o?.[k])).map((k) => [k, o[k]]));
 
 export function newAnimal(species, id, look, random = Math.random) {
-  return { id, species, look, name: null, adopted: false, wear: null, met: false, trust: 0, bond: 0, growth: 0.25 + random() * 0.4, follow: true, tricks: {}, nature: pickNature(random), needs: newNeeds(), x: null, z: null };
+  return { id, species, look, name: null, adopted: false, wear: null, met: false, trust: 0, bond: 0, growth: 0.25 + random() * 0.4, follow: true, tricks: {}, friends: {}, nature: pickNature(random), needs: newNeeds(), x: null, z: null };
 }

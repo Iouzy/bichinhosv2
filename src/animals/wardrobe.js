@@ -46,7 +46,7 @@ export const WARDROBE = [
 ];
 
 /** Cor do pedacinho de lã que cada espécie trazia quando se perdeu. */
-const WOOL = { gatinho: '#e2342f', coelho: '#ffd02e', pato: '#3a86e0', ourico: '#f58220', cachorro: '#3fae52', ovelha: '#a259d9', lontra: '#25b8b0', coruja: '#f06aa8' };
+const WOOL = { gatinho: '#e2342f', coelho: '#ffd02e', pato: '#3a86e0', ourico: '#f58220', cachorro: '#3fae52', ovelha: '#a259d9', lontra: '#25b8b0', coruja: '#f06aa8', raposa: '#fff1d6', tartaruga: '#9a5b32' };
 export const wool = (species) => WOOL[species] ?? '#e2342f';
 
 export const findOption = (slot, id) => WARDROBE.find((s) => s.slot === slot)?.options.find((o) => o.id === id) ?? null;
