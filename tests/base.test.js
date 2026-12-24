@@ -15,6 +15,7 @@ import { HOME_DEFAULT, normalizeHome } from '../src/items/home.js';
 import { fitScreen, startPath } from '../src/core/homeCinema.js';
 import { clearFraction } from '../src/core/FollowCamera.js';
 import { DECOR } from '../src/items/decor.js';
+import { packSave, unpackSave } from '../src/core/luggage.js';
 import { LETTERS } from '../src/quests/letters.js';
 import { createDays } from '../src/quests/days.js';
 import { CHAPTERS, createQuests } from '../src/quests/quests.js';
@@ -235,4 +236,12 @@ test('o vídeo cabe no ecrã sem ficar esticado', () => {
   assert.deepEqual(fitScreen(1920, 1080), [1, 1]);
   assert.deepEqual(fitScreen(900, 1600).map((n) => +n.toFixed(3)), [0.316, 1]);
   assert.deepEqual(fitScreen(3200, 900), [1, 0.5]);
+});
+
+test('a mala leva o jogo inteiro e recusa códigos estragados', async () => {
+  const save = { ...newSave(), coins: 77, animals: { list: [{ name: 'Açúcar 🍬', adopted: true }] } };
+  const code = await packSave(save);
+  assert.deepEqual(await unpackSave(` ${code.slice(0, 40)}\n${code.slice(40)} `), save);
+  assert.equal(await unpackSave(code.slice(0, -20)), null);
+  assert.equal(await unpackSave('olá'), null);
 });

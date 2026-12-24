@@ -14,6 +14,9 @@ export const WISHES = [
   { id: 'colher', text: 'Colhe na horta', event: 'horta:colheu', n: 1 },
   { id: 'pedido', text: 'Faz um pedido de um vizinho', event: 'pedido', n: 1 },
   { id: 'truque', text: 'Faz um truque com um bicho', event: 'animal:truque', n: 1 },
+  { id: 'fogueira', text: 'Ouve uma história na fogueira, à noite', event: 'fogueira', n: 1 },
+  { id: 'batido', text: 'Prova um batido no Café da Maré', event: 'batido', n: 1 },
+  { id: 'filme', text: 'Vê um filme no cinema, à noite', event: 'filme', n: 1 },
   { id: 'conversa', text: 'Conversa com 2 vizinhos', event: 'conversa', n: 2 },
 ];
 /** As escondidas também são brincar. */
