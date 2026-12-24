@@ -34,6 +34,17 @@ p { margin: 0; }
 .missao::after, .bicho::after { content: ''; position: absolute; inset: 4px; border: 1.5px dashed #ffffff4d; border-radius: 11px; pointer-events: none; }
 .missao h2 { font-size: 17px; color: var(--sol); margin-bottom: 3px; }
 .missao p { font-size: 15px; }
+button, input { -webkit-tap-highlight-color: transparent; }
+#ui .nos { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: 6px 0 -8px; padding: 4px 0 0; border-top: 1.5px dashed #ffffff33; border-radius: 0; background: none; color: inherit; font: 700 14px var(--titulo); position: relative; z-index: 1; }
+.no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #ffffff1f; font-size: 14px; filter: grayscale(1) opacity(0.6); }
+.no.grande { width: 46px; height: 46px; font-size: 24px; background: #dcefec; }
+.no.dado { background: var(--sol); filter: none; }
+.carta { display: grid; gap: 16px; padding: 4px 2px; }
+.carta .pagina { font-size: clamp(18px, 3vw, 22px); min-height: 0; }
+.novas { display: grid; gap: 6px; }
+.selos { display: flex; justify-content: space-between; gap: 4px; }
+.selos i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px dashed #10343d55; font-style: normal; font-size: 18px; filter: grayscale(1) opacity(0.35); }
+.selos .cheio { border: 0; background: var(--sol); filter: none; }
 .cumprido { opacity: 0.6; text-decoration: line-through; }
 .pontos { display: flex; gap: 6px; margin-top: 9px; }
 .pontos i { width: 16px; height: 5px; border-radius: 3px; background: #ffffff33; }

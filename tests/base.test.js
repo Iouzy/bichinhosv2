@@ -12,7 +12,10 @@ import { WOOL } from '../src/quests/story.js';
 import { TRACKS, playStep } from '../src/audio/music.js';
 import { HOME_DEFAULT, normalizeHome } from '../src/items/home.js';
 import { clearFraction } from '../src/core/FollowCamera.js';
-import { CHAPTERS, createQuests, wishesFor } from '../src/quests/quests.js';
+import { DECOR } from '../src/items/decor.js';
+import { LETTERS } from '../src/quests/letters.js';
+import { createDays } from '../src/quests/days.js';
+import { CHAPTERS, createQuests } from '../src/quests/quests.js';
 
 function fakeGame() {
   const save = newSave();
@@ -92,6 +95,7 @@ test('um canteiro só cresce depois de regado', () => {
 
 test('a história faz-se do princípio ao fim só com eventos do jogo', () => {
   const game = fakeGame();
+  game.save.days = { letters: LETTERS.length };
   for (let guard = 0; game.quests.now() && guard < 200; guard++) {
     const { chapter, step } = game.quests.now();
     const s = CHAPTERS[chapter - 1].steps[step];
@@ -100,6 +104,20 @@ test('a história faz-se do princípio ao fim só com eventos do jogo', () => {
     game.events.emit(s.event, { ...s.match, animal: { species: s.species } });
   }
   assert.equal(game.quests.now(), null);
+  assert.equal(game.quests.chapters().every((c) => c.done), true);
+});
+
+test('o terceiro arco espera pelas cartas', () => {
+  const game = fakeGame();
+  const i = CHAPTERS.findIndex((c) => c.letters);
+  Object.assign(game.save.quests, { chapter: i, step: 0, told: i });
+  game.save.days = { letters: CHAPTERS[i].letters - 1 };
+  assert.equal(game.quests.now(), null);
+  assert.equal(game.quests.nextPages(), null);
+  assert.equal(game.quests.missing(), 1);
+  game.save.days.letters++;
+  assert.equal(game.quests.now().title, CHAPTERS[i].title);
+  assert.ok(CHAPTERS.every((c) => (c.letters ?? 0) <= LETTERS.length));
 });
 
 test('adotar tudo cedo não deixa a história presa', () => {
@@ -144,8 +162,42 @@ test('a surpresa dá sempre um aspeto que se aguenta tal e qual', () => {
   }
 });
 
-test('há três desejos diferentes por dia', () => {
-  for (let day = 1; day < 20; day++) assert.equal(new Set(wishesFor(day).map((w) => w.id)).size, 3);
+test('os três nós de um dia dão uma carta e uma prenda, uma só vez', () => {
+  const game = fakeGame();
+  game.save.quests.chapter = 1;
+  const days = createDays(game, { today: () => '2026-03-01' });
+  for (const k of days.plan()) for (let i = 0; i < k.n; i++) game.events.emit(k.event, {});
+  assert.ok(days.plan().every((k) => k.done));
+  const letter = days.takeLetter();
+  assert.equal(letter.title, LETTERS[0].title);
+  assert.equal(game.save.gifts[LETTERS[0].gift], 1);
+  for (const k of days.plan()) for (let i = 0; i < k.n; i++) game.events.emit(k.event, {});
+  assert.equal(days.takeLetter(), null);
+  game.clock.skip(24);
+  assert.ok(days.plan().every((k) => !k.done));
+  // No mesmo dia real já não vem outra carta, vem um postal
+  for (const k of days.plan()) for (let i = 0; i < k.n; i++) game.events.emit(k.event, {});
+  assert.ok(days.takeLetter().coins);
+  assert.equal(days.letters().length, 1);
+});
+
+test('a caixa do dia abre uma vez por dia real e faltar não estraga nada', () => {
+  const game = fakeGame();
+  let day = '2026-12-24';
+  const days = createDays(game, { today: () => day });
+  assert.equal(days.greet(), null); // ainda sem gatinho
+  game.save.quests.chapter = 1;
+  const first = days.greet();
+  assert.ok(first.first && first.gifts.some((g) => g.type === 'pinheiro'));
+  assert.equal(days.greet(), null);
+  day = '2027-02-10';
+  const later = days.greet();
+  assert.equal(later.stamps, 2);
+  assert.ok(!later.gifts.some((g) => g.type));
+});
+
+test('todas as prendas das cartas existem', () => {
+  for (const l of LETTERS) assert.ok(DECOR[l.gift], l.gift);
 });
 
 test('os discos têm sempre compassos certos e notas que se ouvem', () => {

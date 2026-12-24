@@ -12,6 +12,7 @@ import { createDecor } from '../items/decor.js';
 import { createFishing } from '../items/fishing.js';
 import { Player } from '../player/Player.js';
 import { createNeighbours } from '../people/neighbours.js';
+import { createDays } from '../quests/days.js';
 import { createQuests } from '../quests/quests.js';
 import { createYarnTrail } from '../quests/YarnTrail.js';
 import { createRooms } from './rooms.js';
@@ -61,6 +62,7 @@ export class Game {
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
     this.quests = createQuests(this);
+    this.days = createDays(this);
     for (const id of this.save.secrets) this.world.findSecret(id);
     this.warmWorld();
     this.trail = createYarnTrail(this);

@@ -10,7 +10,7 @@ export const NEW_WOOL = { ovelha: '#a259d9', lontra: '#25b8b0', coruja: '#f06aa8
 /**
  * A história. `pages` conta-se ao abrir o capítulo. Cada passo espera por um
  * evento (`event`, com `match` ou `species` opcionais) `n` vezes; `done(game)`
- * salta-o se já estiver feito. `says` é o que o vizinho diz nesse passo.
+ * salta-o se já estiver feito. `letters` é o número de cartas que abre o capítulo. `says` é o que o vizinho diz nesse passo.
  */
 export const CHAPTERS = [
   {
@@ -155,5 +155,105 @@ export const CHAPTERS = [
     pages: ['Roxo, turquesa, cor-de-rosa, creme e castanho. O novelo nunca tinha tido estas cores.', 'Leva toda a gente à praça. Há uma festa à espera.'],
     steps: [{ text: 'Volta ao Novelo Gigante com todos os teus amigos', event: 'lugar', match: { id: 'praca' }, place: 'praca' }],
     end: ['A corujinha contou os bichos, um a um. Desta vez não faltava ninguém.', 'E o novelo, que era do tamanho de uma casa, ficou do tamanho de uma família.'],
+  },
+  // Terceiro arco: cada capítulo espera por um número de cartas (`letters`).
+  {
+    title: 'Letra desconhecida',
+    letters: 2,
+    reward: 40,
+    pages: ['As cartas não trazem morada. Trazem um A., uma nódoa de chá e um pelo de gato.', 'Alguém nesta ilha há de reconhecer a letra. Ou fingir que não.'],
+    steps: [
+      { text: 'Mostra as cartas à Benedita', event: 'conversa', match: { id: 'benedita' }, place: 'vizinho1', says: 'Essa letra... Não, não sei. Está aqui muito fumo, é do forno. Pergunta ao Xavier, que ele não sabe guardar segredos.' },
+      { text: 'Mostra as cartas ao Xavier', event: 'conversa', match: { id: 'xavier' }, place: 'vizinho2', says: 'Um A.! Pode ser de Alguém. Ou de Alfinete. Não me perguntes mais nada, que eu prometi. Ai. Também não era para dizer que prometi.' },
+      { text: 'Mostra as cartas ao Tomé, no farol', event: 'conversa', match: { id: 'tome' }, place: 'vizinho3', says: 'Só te digo isto: as cartas não vêm de fora. Já cá estavam antes de ti.' },
+    ],
+  },
+  {
+    title: 'A cadeira à porta',
+    letters: 5,
+    reward: 45,
+    pages: ['Quem escreveu as cartas sentava-se à porta, à espera de visitas. Mas à porta de que casa?', 'Talvez os bichos se lembrem. Eles não sabem ler, mas sabem onde se estava bem.'],
+    steps: [
+      { text: 'Põe uma peça tua em casa ou no jardim, para quem vier', event: 'decor:pos' },
+      { text: 'Faz festas aos teus bichos e vê para onde olham', event: 'animal:festas', n: 4 },
+      { text: 'Pergunta à Íris quem se sentava à porta', event: 'conversa', match: { id: 'iris' }, place: 'loja', says: 'Quando abri a loja já lá não havia cadeira, só a marca dela no chão. Repara nas tábuas da tua entrada. Quatro pontinhos.' },
+      { text: 'Volta a casa e procura a marca', event: 'lugar', match: { id: 'casa' }, place: 'casa' },
+    ],
+  },
+  {
+    title: 'O que o lago sabe de cor',
+    letters: 9,
+    reward: 50,
+    pages: ['Na gruta há um lago que ouve desejos. Um deles foi pedido tantas vezes que ficou agarrado às pedras.', 'Os lagos não contam segredos. Mas alguns têm eco.'],
+    steps: [
+      { text: 'Entra na Gruta dos Cristais', event: 'casa:entrou', match: { id: 'gruta' }, place: 'gruta' },
+      { text: 'Pede um desejo ao lago, com uma concha ou uma flor', event: 'lago:desejo', place: 'gruta' },
+      { text: 'Conta ao Tomé o que o eco respondeu', event: 'conversa', match: { id: 'tome' }, place: 'vizinho3', says: '«Que venha alguém.» Foi isso que ouviste? Todas as noites, durante anos, o mesmo desejo. E depois três piscadelas para a tua janela. Para a tua, sim.' },
+    ],
+  },
+  {
+    title: 'A última bobina',
+    letters: 12,
+    reward: 55,
+    pages: ['Há um filme que nunca teve final. Quem o via inventava um, em voz alta, e os bichos escolhiam o preferido.', 'Hoje à noite o ecrã acende-se. Leva companhia e presta atenção ao que falta.'],
+    steps: [
+      { text: 'Vê um filme até ao fim no cinema, à noite', event: 'filme', place: 'cinema' },
+      { text: 'Pergunta à Íris pela bobina que falta', event: 'conversa', match: { id: 'iris' }, place: 'loja', says: 'A bobina? Está na gaveta, ao lado de um vestido sem bainha. Pediram-me que a entregasse a quem perguntasse pelo fim. Demoraste, mas perguntaste.' },
+    ],
+    end: ['A última bobina tinha só um minuto.', 'Uma casa. Uma porta redonda. Umas mãos enrugadas a pousar uma caixa no chão e a ajeitar uma mantinha lá dentro.', 'Depois, as mãos dão uma festa. Ouve-se um «miau». E o filme acaba antes de se ver a cara.'],
+  },
+  {
+    title: 'A ponta cortada',
+    letters: 14,
+    reward: 60,
+    pages: ['Se foi alguém que pôs a caixa, então sabia que tu vinhas. E, se sabia que tu vinhas, talvez soubesse da tempestade.', 'O Xavier mediu o fio três vezes. Falta perguntar-lhe pelas pontas.'],
+    steps: [
+      { text: 'Vai ver o Novelo Gigante de perto', event: 'lugar', match: { id: 'praca' }, place: 'praca' },
+      { text: 'Pergunta ao Xavier como eram as pontas do fio', event: 'conversa', match: { id: 'xavier' }, place: 'vizinho2', says: 'Um fio que rebenta fica desfiado. Aquelas pontas eram direitinhas. Direitinhas como quem corta com... Está bem. Com uma tesoura. Fui eu que a afiei.' },
+      { text: 'Pede à Benedita que te conte a verdade', event: 'conversa', match: { id: 'benedita' }, place: 'vizinho1', says: 'Ela fez-nos prometer. Disse que quem viesse havia de ficar por gostar, e não por pena. Agora que já gostas, posso chorar à vontade.' },
+    ],
+  },
+  {
+    title: 'Um fio só cansa-se',
+    letters: 16,
+    reward: 65,
+    pages: ['Foi de propósito. Deu um pedacinho a cada bicho e deixou que o vento os levasse, para que alguém os fosse buscar um a um.', 'Tu julgavas que andavas a consertar um novelo. Andavas a dar nós.', 'Um fio só, por mais forte que seja, um dia cansa-se. Muitos fios, atados uns aos outros, aguentam uma ilha.'],
+    steps: [
+      { text: 'Brinca com os teus bichos', event: 'animal:brincou', n: 3 },
+      { text: 'Cumpre os pedidos de dois vizinhos', event: 'pedido', n: 2 },
+      { text: 'Pergunta ao Tomé para onde foi ela', event: 'conversa', match: { id: 'tome' }, place: 'vizinho3', says: 'Foi num barquinho, com uma mala e muita lã. Há ilhas frias lá longe. Disse que só voltava quando visse a nossa luz do outro lado do mar. E a luz ainda não chega lá.' },
+    ],
+  },
+  {
+    title: 'Luz para quem vem longe',
+    letters: 18,
+    reward: 70,
+    pages: ['O farol sozinho não chega. Mas uma ilha inteira acesa vê-se de muito longe.', 'É preciso lenha, é preciso brilho e é preciso toda a gente.'],
+    steps: [
+      { text: 'Apanha coisas pela ilha para a grande luz', event: 'item:apanhado', n: 12 },
+      { text: 'Apanha um cristal na gruta', event: 'item:apanhado', match: { kind: 'cristal' }, place: 'gruta' },
+      { text: 'Pede ao Xavier que monte a lente', event: 'conversa', match: { id: 'xavier' }, place: 'vizinho2', says: 'Uma lente de cristal! Se isto funcionar, vê-se do outro lado do mar. Se não funcionar, fazemos um candeeiro muito bonito.' },
+      { text: 'Leva a lente ao Tomé, no farol', event: 'conversa', match: { id: 'tome' }, place: 'vizinho3', says: 'Fecha os olhos. Conta comigo. Três piscadelas... Agora esperamos. Nisso, esta ilha tem muita prática.' },
+    ],
+    end: ['Um, dois, três. A luz correu por cima da água e desapareceu.', 'O mar ficou calado muito tempo.', 'E então, lá ao fundo, tão pequenina que podia ser uma estrela a cair de sono, uma luz piscou três vezes.'],
+  },
+  {
+    title: 'A segunda chávena',
+    letters: 20,
+    reward: 120,
+    pages: ['A última carta trazia um nome. Aurora.', 'Vem um barco a caminho, e não se recebe ninguém de mesa vazia.'],
+    steps: [
+      { text: 'Convida a Benedita para o lanche', event: 'conversa', match: { id: 'benedita' }, place: 'vizinho1', says: 'O pão a mais! Afinal hoje são precisos dois. Vai andando, que eu levo o Alberto ao colo.' },
+      { text: 'Colhe na horta para a mesa', event: 'horta:colheu', place: 'horta' },
+      { text: 'Convida a Íris. Ela tem uma bainha para acabar', event: 'conversa', match: { id: 'iris' }, place: 'loja', says: 'Já sei o tamanho, disse-me ela. É o de quem fica. Dá cá um abraço e cuidado com os alfinetes.' },
+      { text: 'Espera na praia pelo barco', event: 'lugar', match: { id: 'praia' }, place: 'praia' },
+    ],
+    end: [
+      'O barco encostou devagarinho. Desceu uma senhora de casaco às riscas, com uma mala pequena e os sapatos cheios de sal.',
+      '{gatinho} foi à frente. Cheirou-lhe as mãos, deu uma volta e sentou-se entre as duas pessoas, como quem apresenta.',
+      '«Então és tu», disse ela. «Tens exatamente a cara de quem dá nós.»',
+      'Nessa tarde, à porta de casa, houve duas chávenas na mesa. E, pela primeira vez, não sobrou nenhuma.',
+      'A Aurora ficou no toco, porque a casa agora é tua. Diz que tem muitas histórias para contar e que não tem pressa nenhuma.',
+    ],
   },
 ];

@@ -132,16 +132,25 @@ export class Hud {
     this.wool.replaceChildren(...wool.map((w) => el('i', { style: w.found ? `background-color:${w.color}` : '' })));
   }
 
-  /** Abre a página seguinte da história, quando há uma por contar. */
+  /** Abre o que houver por contar: a caixa do dia, uma carta ou a página seguinte da história. */
   tellStory() {
+    const { days } = this.game;
+    const box = days.greet();
+    if (box) return this.openPanel('regresso', box);
+    const letter = days.takeLetter();
+    if (letter) return this.openPanel('carta', letter);
     const story = this.game.quests.nextPages();
-    if (story) this.openPanel('livro', { ...story, at: 0 });
+    const page = story ?? this.game.neighbours.nextTale();
+    if (page) this.openPanel('livro', { ...page, at: 0 });
   }
 
   updateQuest() {
     const q = this.game.quests.now();
-    const wishes = q ? [] : this.game.quests.wishes();
-    const key = JSON.stringify([q, wishes]);
+    const { days } = this.game;
+    const knots = days.open() ? days.plan() : [];
+    const missing = this.game.quests.missing();
+    const waiting = missing > 0 && `A história continua daqui a ${missing} ${missing === 1 ? 'carta' : 'cartas'}.`;
+    const key = JSON.stringify([q, knots, missing]);
     if (key === this.questKey) return;
     this.questKey = key;
     if (q) {
@@ -151,7 +160,11 @@ export class Hud {
         el('div.pontos', { 'aria-label': `Passo ${q.step + 1} de ${q.steps}` }, Array.from({ length: q.steps }, (_, i) => el(i < q.step ? 'i.feito' : i === q.step ? 'i.agora' : 'i'))),
       );
     } else {
-      this.quest.replaceChildren(el('h2', {}, 'Desejos do dia'), ...wishes.map((w) => el(w.had >= w.n ? 'p.cumprido' : 'p', {}, w.text, ` (${w.had}/${w.n})`)));
+      this.quest.replaceChildren(el('h2', {}, 'Os três nós de hoje'), ...knots.map((k) => el(k.done ? 'p.cumprido' : 'p', {}, `${k.icon} ${k.text}`, k.n > 1 ? ` (${Math.min(k.had, k.n)}/${k.n})` : '')), waiting && el('p.cargo', {}, waiting));
+    }
+    if (q && knots.length) {
+      const n = knots.filter((k) => k.done).length;
+      this.quest.append(button(['Hoje', ...knots.map((k) => el(k.done ? 'span.no.dado' : 'span.no', { 'aria-hidden': 'true' }, k.icon))], () => this.openPanel('hoje'), 'nos', { 'aria-label': `Os três nós de hoje: ${n} de 3` }));
     }
   }
 
@@ -226,6 +239,49 @@ export class Hud {
     )];
   }
 
+  /** Uma peça oferecida, com o botão para a pôr logo. */
+  giftRow(type) {
+    const d = DECOR[type];
+    return el('li', {}, el('span.grande', {}, d.icon), el('span.nome', {}, el('b', {}, d.name), el('small', {}, d.text)), button('Pôr aqui', () => {
+      this.closePanel();
+      this.game.decor.begin(type, 0, false, true);
+    }, 'botao', { 'aria-label': `Pôr ${d.name}` }));
+  }
+
+  panel_hoje() {
+    const { days, save } = this.game;
+    const knots = days.plan();
+    const all = knots.every((k) => k.done);
+    const gifts = Object.keys(save.gifts);
+    return ['Os três nós de hoje', [
+      el('p', {}, all ? 'Deste os três nós. Quando o dia mudar na ilha, há mais.' : days.posted() ? 'A carta de hoje já chegou. Se voltares a dar os três nós, vem um postal de um bicho teu.' : 'Um nó por cada coisa. Quando deres os três, chega uma carta, com uma prenda no embrulho.'),
+      el('ul.lista', {}, knots.map((k) => el('li', {}, el(k.done ? 'span.no.dado.grande' : 'span.no.grande', {}, k.icon), el(k.done ? 'span.nome.cumprido' : 'span.nome', {}, el('b', {}, k.text), k.n > 1 && el('small', {}, `${Math.min(k.had, k.n)} de ${k.n}`))))),
+      el('p.cargo', {}, `Cartas: ${days.letters().length} de ${days.total}`),
+      gifts.length > 0 && [el('h3', {}, 'Prendas por pôr'), el('ul.lista', {}, gifts.map((t) => this.giftRow(t)))],
+    ]];
+  }
+
+  panel_carta(letter) {
+    return [letter.title, el('div.carta', {},
+      el('small', {}, letter.from),
+      ...letter.pages.map((t) => el('p.pagina', {}, t)),
+      letter.gift && el('ul.lista', {}, this.giftRow(letter.gift)),
+      letter.coins && el('p', {}, `No envelope vinham 🪙 ${letter.coins}.`),
+      button('Guardar a carta', () => this.closePanel(), 'principal', { 'data-foco': '' }),
+    )];
+  }
+
+  panel_regresso({ first, gifts, stamps, card, news }) {
+    return [first ? 'Uma caixa para ti' : 'Que bom ver-te!', [
+      el('p', {}, first ? 'Por cada dia em que vieres à ilha, há uma caixa destas à tua espera. Se um dia não puderes, não faz mal: ela espera.' : 'Os teus bichos sentiram a tua falta. Está tudo como deixaste.'),
+      news.length > 0 && el('ul.novas', {}, news.slice(0, 4).map((n) => el('li', {}, n.text, n.gift && ` (${ITEMS[n.gift.kind].icon} ${n.gift.n})`))),
+      el('ul.grelha', {}, gifts.map((g) => el('li', {}, el('span.grande', {}, g.icon), el('b', {}, g.type ? DECOR[g.type].name : g.text)))),
+      gifts.some((g) => g.type) && el('p', {}, 'O que é para pôr em casa fica guardado em "Hoje" e na oficina.'),
+      el('div.selos', { role: 'img', 'aria-label': `Cartão de visitas: ${stamps} de ${card}` }, Array.from({ length: card }, (_, i) => el(i < stamps ? 'i.cheio' : 'i', {}, i === card - 1 ? '🎁' : '🐾'))),
+      button('Vamos lá', () => this.closePanel(), 'principal', { 'data-foco': '' }),
+    ]];
+  }
+
   panel_ajuda() {
     const touch = matchMedia('(pointer: coarse)').matches;
     const rows = touch
@@ -286,8 +342,9 @@ export class Hud {
   panel_oficina({ special = false } = {}) {
     const { decor } = this.game;
     return [special ? 'A bancada do Xavier' : 'Oficina', [
+      Object.keys(this.game.save.gifts).length > 0 && [el('h3', {}, 'Prendas por pôr'), el('ul.lista', {}, Object.keys(this.game.save.gifts).map((t) => this.giftRow(t)))],
       el('p', {}, special ? 'Aqui fazem-se as construções mais difíceis. Depois põe-nas onde quiseres.' : 'Constrói coisas e põe-nas onde quiseres, na ilha ou em casa. As mais difíceis fazem-se na bancada do Xavier.'),
-      el('ul.lista', {}, Object.entries(DECOR).filter(([, d]) => !d.home && (special || !d.special)).map(([type, d]) => this.craftRow({ ...d, able: decor.canPay(type), run: () => {
+      el('ul.lista', {}, Object.entries(DECOR).filter(([, d]) => !d.home && !d.gift && (special || !d.special)).map(([type, d]) => this.craftRow({ ...d, able: decor.canPay(type), run: () => {
         this.closePanel();
         decor.begin(type);
       } }))),
@@ -407,15 +464,21 @@ export class Hud {
   }
 
   panel_diario() {
-    const { quests, animals, save: { fish } } = this.game;
+    const { quests, days, animals, neighbours, save: { fish } } = this.game;
     const mine = animals.list.filter((a) => a.adopted);
     return ['Diário', [
       el('h3', {}, 'Os meus bichos'),
       mine.length
         ? el('ul.bichos', {}, mine.map((a) => el('li', {}, ...this.petCard(a, animals.view(a)), button('Mudar o nome', () => this.openPanel('nome', a)))))
         : el('p', {}, 'Ainda nenhum. Dizem que há uma caixa a miar perto de casa.'),
-      el('h3', {}, 'Desejos do dia'),
-      el('ul.desejos', {}, quests.wishes().map((w) => el(w.had >= w.n ? 'li.cumprido' : 'li', {}, `${w.text} (${w.had}/${w.n})`))),
+      el('h3', {}, `Cartas do novelo (${days.letters().length}/${days.total})`),
+      days.letters().length
+        ? el('ol.historia', {}, days.letters().map((l, i) => el('li', {}, button(l.title, () => this.openPanel('carta', { title: l.title, pages: l.text, from: `Carta ${i + 1} de ${days.total}` }), 'ligacao'))))
+        : el('p', {}, 'Dá os três nós de um dia e a primeira há de chegar.'),
+      neighbours.tales().length > 0 && [
+        el('h3', {}, 'O que me contaram'),
+        el('ul.historia', {}, neighbours.tales().map((t) => el('li', {}, button(`${t.who}: ${t.title}`, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao')))),
+      ],
       el('h3', {}, `Peixes (${Object.keys(FISH).filter((id) => fish[id]).length}/${Object.keys(FISH).length})`),
       this.fishList(),
       el('h3', {}, `Novelinhos dourados (${this.game.save.secrets.length}/${this.game.world.secrets.length})`),
