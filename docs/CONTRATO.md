@@ -33,6 +33,7 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `doors`: `[{ id, room, name, inside, x, z, r, to: { x, z, yaw } }]`, a porta de fora e a de dentro de cada casa
 - `rooms[id]`: `owner` e `spots` (`{ x, z, yaw }`, onde se está para usar cada coisa) e `outside`. As salas ficam fora da ilha; `roomAt(x, z)` diz em qual se está, ou `null`
 - `setRoomReady('toco', true)`: arranja a casa abandonada
+- `secrets`: `[{ id, x, y, z, found }]`, novelinhos dourados escondidos; `findSecret(id)` marca-o como encontrado
 - `habitats`: `[{ species, x, z, r }]`
 - `pickups`: `[{ id, kind, x, y, z, ready }]`, com `kind` `baga`, `madeira`, `flor`, `concha` ou `cogumelo`; `take(id)` esconde e faz renascer
 - `update(dt, { hour, playerPos })`

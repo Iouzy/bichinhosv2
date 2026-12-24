@@ -17,6 +17,13 @@ export const PLACES = {
   farol: { x: 68, z: 42, r: 17 },
   lagoa: { x: -30, z: 44, r: 16 },
   praia: { x: 10, z: 78, r: 18 },
+  baloico: { x: 67, z: 9, r: 5 },
+  aboboras: { x: -75, z: 11, r: 5 },
+  guardasol: { x: 27, z: 71, r: 4 },
+  barco: { x: 46, z: 61, r: 4 },
+  termas: { x: 76, z: -30, r: 5 },
+  pedras: { x: -83, z: -8, r: 5.5 },
+  arvore: { x: -66, z: -44, r: 5 },
   clareira: { x: -54, z: -30, r: 7 },
 };
 
@@ -56,6 +63,10 @@ export const PATHS = [
 export const BARE = [
   [PLACES.casa.x, PLACES.casa.z + 1.1, 3.9, 4.6],
   ...['vizinho1', 'vizinho2', 'toco', 'farol', 'moinho'].map((id) => [PLACES[id].x, PLACES[id].z, 2, 2]),
+  [PLACES.baloico.x + 1, PLACES.baloico.z + 3.2, 0.6, 0.5],
+  [PLACES.guardasol.x + 0.8, PLACES.guardasol.z, 0.4, 0.8],
+  [PLACES.guardasol.x - 2.4, PLACES.guardasol.z - 1, 0.2, 0.2],
+  [PLACES.termas.x, PLACES.termas.z, 1.6, 1.6],
 ];
 
 /** Sítios onde o chão é alisado para lá caber alguma coisa: [sítio, altura]. */
@@ -67,4 +78,7 @@ export const FLAT = [
   [PLACES.vizinho2, 2.7],
   [PLACES.toco, 2.7],
   [PLACES.clareira, 2.8],
+  [PLACES.termas, 3.4],
+  [PLACES.pedras, 3.6],
+  [PLACES.arvore, 2.6],
 ];
