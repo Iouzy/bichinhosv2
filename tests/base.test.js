@@ -11,6 +11,7 @@ import { DEFAULT_LOOK, STYLES, normalizeLook, randomLook } from '../src/player/l
 import { WOOL } from '../src/quests/story.js';
 import { TRACKS, playStep } from '../src/audio/music.js';
 import { HOME_DEFAULT, normalizeHome } from '../src/items/home.js';
+import { fitScreen, startPath } from '../src/core/homeCinema.js';
 import { clearFraction } from '../src/core/FollowCamera.js';
 import { CHAPTERS, createQuests, wishesFor } from '../src/quests/quests.js';
 
@@ -168,4 +169,15 @@ test('os conjuntos vintage só usam peças que existem', () => {
     const worn = normalizeLook(look);
     for (const [k, v] of Object.entries(look)) assert.deepEqual(worn[k], v, k);
   }
+});
+
+test('o cinema em casa abre a última sala, e só salas da Partilha', () => {
+  assert.equal(startPath('/r/abcd1234/biblioteca'), '/r/abcd1234');
+  for (const bad of [null, '/', '//mau.pt/r/abcd', 'https://mau.pt', '/r/AB', '/ilha/']) assert.equal(startPath(bad), '/');
+});
+
+test('o vídeo cabe no ecrã sem ficar esticado', () => {
+  assert.deepEqual(fitScreen(1920, 1080), [1, 1]);
+  assert.deepEqual(fitScreen(900, 1600).map((n) => +n.toFixed(3)), [0.316, 1]);
+  assert.deepEqual(fitScreen(3200, 900), [1, 0.5]);
 });

@@ -304,6 +304,26 @@ export class Hud {
         }, id === sound.track ? 'botao.escolhido' : 'botao', { 'aria-label': `Ouvir ${t.name}`, 'aria-pressed': String(id === sound.track) }))))]];
   }
 
+  panel_cinemaAjuda() {
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const tap = touch ? 'Toca em' : 'Carrega em';
+    const steps = [
+      `${tap} «Abrir a Partilha» e entra na vossa sala, como sempre.`,
+      `Num computador, uma pessoa carrega em «Partilhar ecrã» e escolhe o filme.${touch ? ' No telemóvel só dá para ver.' : ''}`,
+      `${tap} «Ver na sala»: a Partilha fica ligada e o filme passa no ecrã do cinema.`,
+      `Para o ecrã inteiro, volta a abrir a Partilha. Para acabar, ${tap.toLowerCase()} «Desligar».`,
+    ];
+    return ['Como funciona o cinema', [
+      el('ol.historia.passos', {}, steps.map((s) => el('li', {}, s))),
+      el('p', {}, 'O sofá e as poltronas de «Decorar a casa» dão bons lugares: sentado também chegas ao comando.'),
+      button('Abrir a Partilha', () => {
+        this.game.save.seen.cinema = true;
+        this.closePanel();
+        this.game.homeCinema.show();
+      }, 'principal', { 'data-foco': '' }),
+    ]];
+  }
+
   panel_decorar() {
     const { decor, rooms, save } = this.game;
     const paint = (k, v) => () => {

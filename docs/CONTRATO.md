@@ -49,6 +49,12 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `rename(animal, nome)`, `update(dt)`
 - `tricks(animal)` devolve `[{ id, name, icon, bond, progress, known, ready, talent }]`; `trick(animal, id)` ensina ou pede esse truque. Os botões `truques`, `truque:<id>`, `mais` e `voltar` já fazem isto sem ecrã próprio.
 
+## Cinema em casa (`src/core/homeCinema.js`)
+
+- O móvel `cinemaCasa` mostra a Partilha, o site onde o jogo está alojado (em `/ilha/`). Só funciona no mesmo endereço: o jogo pergunta a `/api/config` e, sem resposta, avisa.
+- `homeCinema.open`: o site está por cima do jogo (jogo em pausa e sem desenhar). `homeCinema.live`: há vídeo a passar no ecrã 3D, e a música da ilha cala-se.
+- O vídeo é o elemento `#video` da página da Partilha.
+
 ## Eventos
 
 `animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `animal:truque` (`{ animal, trick, learned }`), `animal:prenda` (`{ animal, kind }`), `animal:feitio` (`{ animal, nature }`), `animal:amigos` (`{ animal, other }`), `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `decor:pos` (`{ type }`), `dormiu`, `pedido` (`{ id }`), `aviso` (`{ text }`).
