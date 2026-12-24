@@ -47,6 +47,7 @@ export function findActions(game) {
     game.events.emit('segredo', { n, all });
   } });
 
+  out.push(...game.dates.actions(pos));
   const neighbour = game.neighbours.nearest(pos, 2);
   if (neighbour) out.push({ id: 'conversar', label: `Falar com ${neighbour.name}`, icon: '💬', run: () => game.hud.openPanel('conversa', neighbour) });
 

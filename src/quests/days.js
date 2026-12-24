@@ -114,6 +114,7 @@ export function createDays(game, { today = localDay } = {}) {
         give('pinheiro');
         gifts.push({ icon: '🎄', text: 'Um pinheirinho de Natal', type: 'pinheiro' });
       }
+      const party = game.dates?.now() ?? [];
       const stamps = (i % CARD) + 1;
       if (stamps === CARD) {
         const type = CARD_GIFTS[Math.floor(i / CARD) % CARD_GIFTS.length];
@@ -121,7 +122,7 @@ export function createDays(game, { today = localDay } = {}) {
         gifts.push({ icon: '🎁', text: 'Cartão cheio: um móvel de prenda', type });
       }
       const news = game.animals.news?.() ?? [];
-      return { first, gifts, stamps, card: CARD, news };
+      return { first, gifts, stamps, card: CARD, news, party };
     },
   };
 }

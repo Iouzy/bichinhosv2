@@ -18,6 +18,7 @@ import { createDetails, createFestive, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
 import { createVintage } from './vintage.js';
 import { createBeach } from './beach.js';
+import { createParty } from './party.js';
 import { createRoses } from './roses.js';
 import { createDancefloor } from './dancefloor.js';
 import { createFestivals } from './festivals.js';
@@ -53,6 +54,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const buildings = createBuildings(terrain, rng, colliders, decks);
   const details = createDetails(terrain, rng, colliders, buildings.smoke);
   const festive = createFestive(terrain, colliders);
+  const party = createParty(terrain, colliders);
   const vintage = createVintage(terrain, colliders, buildings.lamps);
   const dancefloor = createDancefloor(terrain, colliders, decks);
   const cave = createCave(terrain, createRng(SEED + 8), colliders, decks, buildings.lamps);
@@ -72,7 +74,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rain = createRain(rng);
   group.add(island, interiors.group);
   island.add(
-    details.group, festive.group, village.group, dancefloor.group, vintage.group, cave.group, beach.group,
+    details.group, festive.group, party.group, village.group, dancefloor.group, vintage.group, cave.group, beach.group,
     roses.group, lanterns.group, lanterns.heavens,
     fauna.group, rain.mesh,
     sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
@@ -274,6 +276,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     flora.update(anchor, season);
     woodlife.update(dt, elapsed, season, playerPos, light.night, wet);
     festive.update(elapsed, season.winter, light.night);
+    party.update(elapsed);
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
@@ -298,6 +301,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   update(0);
 
   return {
+    party,
     group,
     ...physics,
     waterLevel: 0,

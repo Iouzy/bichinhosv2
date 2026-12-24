@@ -1,3 +1,4 @@
+import { daysUntil, monthDay } from '../src/quests/dates.js';
 import { createPace } from '../src/core/pace.js';
 import { readdirSync } from 'node:fs';
 import test from 'node:test';
@@ -332,4 +333,9 @@ test('os conjuntos guardados numa visita juntam-se aos que já havia', () => {
   save.outfits.push({ from: 'Rui' });
   bringHome(own, save);
   assert.deepEqual(own.outfits.map((o) => o.from), ['Ana', 'Rui']);
+});
+
+test('os dias especiais contam até à próxima vez, mesmo a 29 de fevereiro', () => {
+  assert.deepEqual([monthDay('1999-02-29'), monthDay('02-29'), monthDay('2026-13-01'), monthDay('2026-04-31'), monthDay('')], ['02-29', '02-29', null, null, null]);
+  assert.deepEqual([daysUntil('12-24', '2026-12-24'), daysUntil('12-23', '2026-12-24'), daysUntil('01-01', '2026-12-31'), daysUntil('02-29', '2027-02-28')], [0, 364, 1, 1]);
 });

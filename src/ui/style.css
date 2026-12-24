@@ -42,6 +42,7 @@ button, input { -webkit-tap-highlight-color: transparent; }
 .no.dado { background: var(--sol); filter: none; }
 .carta { display: grid; gap: 16px; padding: 4px 2px; }
 .carta .pagina { font-size: clamp(18px, 3vw, 22px); min-height: 0; }
+.festa { background: #ffe9b8; border-radius: 14px; padding: 10px 14px; font-weight: 650; }
 .mala input { min-height: 46px; padding: 8px 14px; border: 2px solid #10343d33; border-radius: 14px; background: #fff; color: inherit; font: 600 17px var(--texto); min-width: 0; }
 #ui .codigo { font: 700 30px/1.3 var(--titulo); letter-spacing: 0.18em; text-align: center; text-transform: uppercase; }
 output.codigo { background: var(--sol); border-radius: 14px; padding: 8px; user-select: text; -webkit-user-select: text; }
