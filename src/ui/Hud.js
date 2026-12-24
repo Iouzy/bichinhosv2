@@ -212,7 +212,7 @@ export class Hud {
   }
 
   petCard(animal, v) {
-    if (!animal.adopted) return [el('h3', {}, v.speciesName), el('div.linha', {}, el('span', {}, '🤝 Confiança'), meter(v.trust, 'Confiança')), v.wish && el('p.vontade', {}, v.wish)];
+    if (!animal.adopted) return [el('h3', {}, v.speciesName), el('div.linha', {}, el('span', {}, '🤝 Confiança'), meter(v.trust, 'Confiança')), v.wish ? el('p.vontade', {}, v.wish) : ''];
     return [
       el('h3', {}, v.name, el('small', {}, v.nature ? `${v.nature.icon} ${v.nature.name}` : v.stage)),
       el('div.coracoes', { 'aria-label': `Ligação: ${Math.round(v.bond)} em 100` }, Array.from({ length: 5 }, (_, i) => el(v.bond >= (i + 1) * 20 ? 'i.cheio' : 'i', {}, '♥'))),
@@ -231,8 +231,19 @@ export class Hud {
     const box = el('div.folha', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, el('header', {}, el('h2', {}, title), button('✕', () => this.closePanel(), 'fechar', { 'aria-label': 'Fechar' })), el('div.corpo', {}, body));
     this.overlay.replaceChildren(box);
     this.overlay.hidden = false;
+    this.overlay.classList.toggle('batismo', !!this.friend);
+    this.root.classList.toggle('apresentar', !!this.friend);
     this.root.classList.toggle('vestir', id === 'aspeto' || id === 'decorar');
     (box.querySelector('[data-foco]') ?? box.querySelector('.fechar')).focus();
+  }
+
+  /** O bicho a quem se está a dar nome, se estiver aqui ao pé e à vista. */
+  get friend() {
+    if (this.panel?.id !== 'nome') return null;
+    const { player, world, spots } = this.game;
+    const { position: p, asleep, onWater } = this.panel.data;
+    const near = Math.hypot(p.x - player.position.x, p.z - player.position.z) < 5 && !spots.flying && !asleep && !onWater.call(this.panel.data);
+    return near && world.roomAt(p.x, p.z) === world.roomAt(player.position.x, player.position.z) ? this.panel.data : null;
   }
 
   refresh() {
@@ -248,7 +259,7 @@ export class Hud {
     this.panel = null;
     this.wardrobe?.portraits.close();
     this.wardrobe = null;
-    this.root.classList.remove('vestir');
+    this.root.classList.remove('vestir', 'apresentar');
     this.overlay.hidden = true;
     this.overlay.replaceChildren();
     this.game.paused = false;

@@ -12,6 +12,7 @@ import * as family from './life/family.js';
 import * as story from './life/story.js';
 import * as school from './life/tricks.js';
 
+const UP = new THREE.Vector3(0, 1, 0);
 const MAX_PER_SPECIES = 3;
 /** Caminhas do canto dos bichos, dentro de casa. */
 const PET_BEDS = [{ x: 1004.25, z: 1.9 }, { x: 1002.7, z: 3.6 }, { x: 1004.3, z: 0.95 }];
@@ -442,10 +443,11 @@ class Herd {
         animal.home = { ...this.game.world.places.casa, r: 6 };
         if (wasWild) this.saved.arrivals[state.species] = this.game.clock.day + 1;
         else {
-          // Salta do cesto para o teu lado.
-          const out = animal.position.clone().sub(player.position).setY(0).normalize();
+          // Salta da caixa para o teu lado, para onde há espaço.
+          const out = animal.position.clone().sub(player.position).setY(0).normalize().applyAxisAngle(UP, 2);
           animal.position.x = player.position.x + out.x * 0.75;
           animal.position.z = player.position.z + out.z * 0.75;
+          this.game.world.resolve(animal.position, body.radius);
         }
         this.dressed(animal, 'pescoco', 'laco', wool(state.species));
         this.remember(animal, 'adotado');
@@ -725,6 +727,8 @@ class Herd {
   daily() {
     const { clock, world } = this.game;
     if (this.saved.request?.day === clock.day) return;
+    // Enquanto se conhece o primeiro gatinho ainda não há pedidos.
+    if (this.game.save?.quests?.chapter === 0) return;
     this.saved.request = story.newRequest(this.saved.list, clock.day, {
       treatsOf: (state) => [SPECIES[state.species].food, ...SPECIES[state.species].treats],
       places: world.places,

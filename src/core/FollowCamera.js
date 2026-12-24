@@ -146,6 +146,41 @@ export class FollowCamera {
     this.camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.32, tall ? innerHeight * 0.12 : 0, innerWidth, innerHeight);
   }
 
+  /**
+   * Retrato de um bicho, com quem joga ao lado e a cara dele na metade de cima do ecrã.
+   * Devolve a direção para onde o bicho deve olhar.
+   */
+  meet(animal, player, world) {
+    const { position: p, body } = animal;
+    if (this.meeting?.animal !== animal) {
+      const toward = Math.atan2(player.x - p.x, player.z - p.z);
+      const dist = 1.8 + body.height * 1.6;
+      // Escolhe o lado por onde nada (nem ninguém) se mete à frente.
+      const crowd = (yaw) => [0.4, 0.7, 1].reduce((sum, t) => {
+        const at = new THREE.Vector3(p.x + Math.sin(yaw) * dist * t, p.y, p.z + Math.cos(yaw) * dist * t);
+        const { x, z } = at;
+        world.resolve(at, 0.3);
+        return sum + Math.hypot(at.x - x, at.z - z);
+      }, 0);
+      const [yaw] = [0.9, -0.9, 1.5, -1.5, 2.2, -2.2].map((s) => toward + s).sort((a, b) => crowd(a) - crowd(b));
+      this.meeting = { animal, yaw, dist };
+    }
+    const { yaw, dist } = this.meeting;
+    const tall = this.camera.aspect < 1;
+    this.camera.position.set(p.x + Math.sin(yaw) * dist, p.y + body.height + 0.35, p.z + Math.cos(yaw) * dist);
+    this.camera.position.y = Math.max(this.camera.position.y, world.heightAt(this.camera.position.x, this.camera.position.z) + 0.3);
+    this.camera.lookAt(p.x, p.y + body.height * 0.55, p.z);
+    this.camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : innerWidth * 0.2, tall ? innerHeight * 0.23 : 0, innerWidth, innerHeight);
+    return yaw;
+  }
+
+  /** Acaba o retrato e volta à câmara de jogo. */
+  part() {
+    if (!this.meeting) return;
+    this.meeting = null;
+    this.camera.clearViewOffset();
+  }
+
   update(dt, pos, world) {
     this.target.lerp(pos, 1 - Math.exp(-dt * 9));
     this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.indoors ? Math.min(this.dist, MAX_INDOORS) : this.dist, 8, dt);

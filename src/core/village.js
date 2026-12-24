@@ -113,7 +113,8 @@ export function createVillageLife(game, state) {
     },
     update(dt) {
       wait -= dt;
-      if (wait > 0 || game.visit) return;
+      // A aldeia só se estreia depois de o gatinho ter nome, comida e festas.
+      if (wait > 0 || game.visit || game.save.quests?.chapter === 0) return;
       wait = EVERY;
       look();
       settle();

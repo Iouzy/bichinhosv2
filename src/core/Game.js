@@ -176,8 +176,16 @@ export class Game {
     } else if (this.hud.wardrobe) this.player.person.animate(dt);
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
     this.decor.clearAround(this.hud.wardrobe ? this.player.position : null);
-    if (this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
-    else this.cam.update(dt, this.player.position, this.world);
+    const friend = this.hud.friend;
+    if (friend) {
+      // Enquanto lhe escolhes o nome, o bicho olha para ti.
+      friend.position.y = this.world.heightAt(friend.position.x, friend.position.z);
+      friend.yaw = friend.body.group.rotation.y = this.cam.meet(friend, this.player.position, this.world);
+      friend.body.update(dt);
+      this.animals.effects.update(dt);
+    } else this.cam.part();
+    if (!friend && this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
+    else if (!friend) this.cam.update(dt, this.player.position, this.world);
     this.homeCinema.update(dt);
     this.homeCinema.aim(this.camera);
     this.sound.update(dt);

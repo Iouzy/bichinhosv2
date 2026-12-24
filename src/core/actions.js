@@ -3,6 +3,11 @@ import { ITEMS } from '../items/items.js';
 const REACH = 1.7;
 const near = (pos, p, r) => Math.hypot(pos.x - p.x, pos.z - p.z) < r;
 
+/** O gesto que cumpre um passo da história. */
+const GESTURES = { 'animal:comeu': 'comer', 'animal:festas': 'festas', 'animal:brincou': 'brincar' };
+/** No primeiro capítulo só se mostra o essencial. */
+const LATER = ['truques', 'ficar'];
+
 /** O que se pode fazer aqui e agora, do mais importante para o menos. */
 export function findActions(game) {
   const { player, world, animals, bag } = game;
@@ -15,11 +20,15 @@ export function findActions(game) {
   const out = [];
 
   const animal = animals.nearest(pos, 2.2);
+  const quest = game.quests.now();
   const care = animal ? animals.actions(animal).map((a) => ({ ...a, run: () => {
     player.face(animal.position);
     player.play('mimo');
     animals.act(animal, a.id);
-  } })) : [];
+  } })).filter((a) => quest?.chapter !== 1 || !LATER.includes(a.id)) : [];
+  // O que a história pede vem antes de tudo.
+  const asked = animal?.adopted ? care.findIndex((a) => a.id === GESTURES[quest?.event]) : -1;
+  if (asked >= 0) out.push(...care.splice(asked, 1));
   // Os teus bichos andam sempre atrás de ti: o que o sítio oferece vem antes deles.
   if (animal && !animal.adopted) out.push(...care);
 
