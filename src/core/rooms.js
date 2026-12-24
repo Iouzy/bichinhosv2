@@ -138,6 +138,12 @@ export function createRooms(game) {
       if (door) out.push({ id: door.inside ? 'sair' : 'entrar', label: door.inside ? 'Sair' : `Entrar: ${door.name}`, icon: '🚪', run: () => pass(door) });
       return out;
     },
+    /** O que há para usar agora nesta sala: `[{ x, z, icon }]`. */
+    uses: () => Object.entries(USES[roomId()] ?? {}).flatMap(([spot, use]) => {
+      const at = world.rooms[roomId()].spots[spot];
+      const [first] = use();
+      return at && first ? [{ x: at.x, z: at.z, icon: first.icon }] : [];
+    }),
     /** Só dentro da casa do jogador. */
     decorate: () => (roomId() === 'casa' && !game.visit ? [panel('Decorar a casa', '🎨', 'decorar')] : []),
     /** Numa visita, a casa muda quando a outra pessoa a muda. */

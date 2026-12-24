@@ -214,7 +214,7 @@ export class Hud {
     return [
       el('h3', {}, v.name, el('small', {}, v.nature ? `${v.nature.icon} ${v.nature.name}` : v.stage)),
       el('div.coracoes', { 'aria-label': `Ligação: ${Math.round(v.bond)} em 100` }, Array.from({ length: 5 }, (_, i) => el(v.bond >= (i + 1) * 20 ? 'i.cheio' : 'i', {}, '♥'))),
-      ...v.needs.map((n) => el('div.linha', {}, el('span', {}, `${n.icon} ${n.label}`), meter(n.value, n.label))),
+      ...v.needs.map((n) => el('div.linha.medidor', {}, el('span', {}, n.icon, el('span.rotulo', {}, ` ${n.label}`)), meter(n.value, n.label))),
     ];
   }
 

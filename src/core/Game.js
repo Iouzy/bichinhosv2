@@ -20,6 +20,7 @@ import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { createCinema } from './cinema.js';
 import { createSpots } from './spots.js';
+import { createHints } from './hints.js';
 import { createPhotos } from './photos.js';
 import { createHomeCinema } from './homeCinema.js';
 import { setDetail } from '../player/shapes.js';
@@ -88,6 +89,8 @@ export class Game {
     this.input = new Input(this.canvas, this);
     this.hud = new Hud(this.uiRoot, this);
     this.rooms = createRooms(this);
+    this.hints = createHints(this);
+    this.scene.add(this.hints.group);
     this.visits = createVisits(this);
     this.rooms.restore();
     this.cam.reset(this.player.position, this.world.spawn.yaw + Math.PI);
@@ -143,6 +146,7 @@ export class Game {
       this.photos.update(dt);
       this.visitPlaces();
       this.trail.update(dt);
+      this.hints.update(dt);
     } else if (this.hud.wardrobe) this.player.person.animate(dt);
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
     this.decor.clearAround(this.hud.wardrobe ? this.player.position : null);
