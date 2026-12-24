@@ -97,6 +97,8 @@ export function createDuo(game, { puppets, say }) {
     },
     /** Para o ecrã: `{ title, tasks: [{ icon, text, done }] }`, ou `null` se não há nada a fazer a dois. */
     now: () => (open() ? { title: EPISODES[now.episode].title, tasks: EPISODES[now.episode].tasks.map((id) => ({ ...TASKS[id], done: now.done.includes(id) })) } : null),
+    /** Ainda falta esta tarefa? */
+    wants: (id) => open() && EPISODES[now.episode].tasks.includes(id) && !now.done.includes(id),
     takePage() {
       const p = pending;
       pending = null;
