@@ -120,15 +120,55 @@ const HOMES = {
   },
 };
 
-/** Aldeia dos bichos: um lote por espécie, em ferradura. `raise(species, 0..3)` faz crescer a casa. */
+/** O que a amizade acrescenta: canteiro e lanterna, e depois grinalda de luzes com uma estrela. */
+function extras(color) {
+  const extra = new Builder();
+  for (const s of [-1, 1]) {
+    extra.box(0.5, 0.17, 0.2, WOOD, { x: s * 0.72, y: 0.1, z: 1.24 });
+    for (let k = 0; k < 4; k++) extra.ball(0.075, k % 2 ? color : CREAM, { x: s * 0.72 - 0.18 + k * 0.12, y: 0.25 + (k % 2) * 0.05, z: 1.24, sides: 7 });
+  }
+  extra.cylinder(0.025, 0.035, 1.05, DARK, { x: 1.15, y: 0.52, z: 0.95, sides: 7 });
+  extra.ball(0.12, '#ffdf9a', { x: 1.15, y: 1.1, z: 0.95, glow: true, sides: 12 });
+  const gold = new Builder();
+  for (const s of [-1, 1]) gold.cylinder(0.025, 0.03, 2.35, '#f4d58a', { x: s * 1.2, y: 1.17, z: 0.2, sides: 7 });
+  for (let k = 0; k < 11; k++) {
+    const t = k / 5 - 1;
+    gold.ball(0.065, ['#ff7f9c', '#ffd84a', '#7fd8ff', '#a5ec9a'][k % 4], { x: t * 1.2, y: 2.35 - 0.3 * (1 - t * t), z: 0.2, glow: true, sides: 8 });
+  }
+  const star = new THREE.Shape();
+  for (let k = 0; k < 10; k++) star[k ? 'lineTo' : 'moveTo'](Math.sin((k * Math.PI) / 5) * (k % 2 ? 0.12 : 0.27), Math.cos((k * Math.PI) / 5) * (k % 2 ? 0.12 : 0.27));
+  gold.add(new THREE.ExtrudeGeometry(star, { depth: 0.07, bevelEnabled: false }), '#ffcf3f', { x: 1.2, y: 2.6, z: 0.16, glow: true });
+  return [extra, gold];
+}
+
+let looks = null;
+const materials = () => {
+  if (looks) return looks;
+  const solid = solidMaterial();
+  solid.side = THREE.DoubleSide;
+  return (looks = [solid, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })]);
+};
+
+/** A casinha de um bicho, para pôr no jardim, com a porta para +z. `userData.level(0..3)` acrescenta-lhe o que a amizade dá. */
+export function createPetHome(species) {
+  const [, color] = BUSHES.find(([id]) => id === species);
+  const home = new Builder();
+  HOMES[species](home, color);
+  const parts = [home, ...extras(color)].map((it) => it.build(...materials()));
+  const group = new THREE.Group();
+  group.add(...parts);
+  group.userData.level = (level) => parts.forEach((part, i) => (part.visible = i === 0 || level > i));
+  group.userData.level(0);
+  return group;
+}
+
+/** Roda dos bichos: uma tabuleta por espécie, que fica em flor quando esse bicho vem viver contigo. */
 export function createVillage(terrain, colliders, lamps) {
   const { x: cx, z: cz } = PLACES.aldeia;
   const ground = terrain.groundHeightAt;
   const group = new THREE.Group();
   group.name = 'aldeia';
-  const solid = solidMaterial();
-  solid.side = THREE.DoubleSide;
-  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const [solid, glow] = materials();
 
   // Ao meio, uma taça de água com um peixe, para todos.
   const b = new Builder().at(cx, ground(cx, cz), cz);
@@ -155,50 +195,28 @@ export function createVillage(terrain, colliders, lamps) {
     sign.box(0.62, 0.42, 0.06, '#e9c27a', { y: 0.78 });
     sign.ball(0.075, color, { y: 0.72, z: 0.04, s: [1.15, 0.95, 0.4], sides: 10 });
     for (const [px, py] of [[-0.1, 0.83], [-0.035, 0.88], [0.035, 0.88], [0.1, 0.83]]) sign.ball(0.034, color, { x: px, y: py, z: 0.04, s: [1, 1.2, 0.5], sides: 8 });
-    const empty = sign.build(solid);
-    const home = new Builder();
-    HOMES[species](home, color);
-    const extra = new Builder();
-    // Com a amizade: canteiro e lanterna.
-    for (const s of [-1, 1]) {
-      extra.box(0.5, 0.17, 0.2, WOOD, { x: s * 0.72, y: 0.1, z: 1.24 });
-      for (let k = 0; k < 4; k++) extra.ball(0.075, k % 2 ? color : CREAM, { x: s * 0.72 - 0.18 + k * 0.12, y: 0.25 + (k % 2) * 0.05, z: 1.24, sides: 7 });
-    }
-    extra.cylinder(0.025, 0.035, 1.05, DARK, { x: 1.15, y: 0.52, z: 0.95, sides: 7 });
-    extra.ball(0.12, '#ffdf9a', { x: 1.15, y: 1.1, z: 0.95, glow: true, sides: 12 });
-    const gold = new Builder();
-    // Melhores amigos: grinalda de luzes e uma estrela dourada.
-    for (const s of [-1, 1]) gold.cylinder(0.025, 0.03, 2.35, '#f4d58a', { x: s * 1.2, y: 1.17, z: 0.2, sides: 7 });
-    for (let k = 0; k < 11; k++) {
-      const t = k / 5 - 1;
-      gold.ball(0.065, ['#ff7f9c', '#ffd84a', '#7fd8ff', '#a5ec9a'][k % 4], { x: t * 1.2, y: 2.35 - 0.3 * (1 - t * t), z: 0.2, glow: true, sides: 8 });
-    }
-    const star = new THREE.Shape();
-    for (let k = 0; k < 10; k++) star[k ? 'lineTo' : 'moveTo'](Math.sin((k * Math.PI) / 5) * (k % 2 ? 0.12 : 0.27), Math.cos((k * Math.PI) / 5) * (k % 2 ? 0.12 : 0.27));
-    gold.add(new THREE.ExtrudeGeometry(star, { depth: 0.07, bevelEnabled: false }), '#ffcf3f', { x: 1.2, y: 2.6, z: 0.16, glow: true });
-    const parts = [home, extra, gold].map((it) => it.build(solid, glow));
-    for (const object of [empty, ...parts]) {
+    // A tabuleta está sempre lá; as flores e a grinalda vêm com a amizade.
+    const parts = [sign, ...extras(color)].map((it) => it.build(solid, glow));
+    for (const object of parts) {
       object.position.set(x, y, z);
       object.rotation.y = yaw;
       group.add(object);
     }
-    const collider = { x, z, r: 1.05, off: true };
-    colliders.push(collider);
+    colliders.push({ x, z, r: 0.12 });
     const lamp = [x + Math.cos(yaw) * 1.15 + Math.sin(yaw) * 0.95, y + 1.1, z - Math.sin(yaw) * 1.15 + Math.cos(yaw) * 0.95];
-    return { species, x, y, z, yaw, level: 0, shown: 0, empty, parts, collider, lamp, door: { x: x + Math.sin(yaw) * 1.7, z: z + Math.cos(yaw) * 1.7 } };
+    return { species, x, y, z, yaw, level: 0, shown: 0, parts, lamp, door: { x: x + Math.sin(yaw) * 1.7, z: z + Math.cos(yaw) * 1.7 } };
   });
   group.add(b.build(solid, glow));
   lamps.push([cx, ground(cx, cz) + 2.4, cz]);
 
   function pose(lot) {
-    lot.empty.visible = lot.shown < 0.05;
     lot.parts.forEach((part, i) => {
-      const k = Math.max(0, Math.min(1, lot.shown - i));
+      if (i === 0) return;
+      const k = Math.max(0, Math.min(1, lot.shown - [0, 0, 2][i]));
       part.visible = k > 0.01;
       // Salta um bocadinho acima do tamanho certo antes de assentar.
       part.scale.setScalar(k < 1 ? k * (1 + 0.35 * Math.sin(k * Math.PI)) : 1);
     });
-    lot.collider.off = lot.level === 0;
   }
   lots.forEach(pose);
 

@@ -1,5 +1,4 @@
 import { STYLES, normalizeLook } from '../player/look.js';
-import { normalizeHome } from '../items/home.js';
 
 const REACH = 1.3;
 const WISH_GIFTS = ['novelo', 'cristal', 'moedas', 'biscoito', 'tarte'];
@@ -10,8 +9,6 @@ const near = (pos, p, r) => Math.hypot(pos.x - p.x, pos.z - p.z) < r;
 export function createRooms(game) {
   const { world, save, bag } = game;
   world.setRoomReady('toco', save.guesthouse.ready);
-  save.home = normalizeHome(save.home);
-  world.setRoomStyle('casa', save.home);
 
   const roomId = () => world.roomAt(game.player.position.x, game.player.position.z);
 
@@ -37,12 +34,6 @@ export function createRooms(game) {
 
   /** O propósito de cada sala: uma lista de ações por ponto de uso. */
   const USES = {
-    casa: {
-      espelho: () => [panel('Abrir o guarda-roupa', '👗', 'aspeto')],
-      cama: () => (game.visit ? [] : [{ id: 'dormir', label: 'Dormir até de manhã', icon: '🌙', run: () => game.hud.sleep() }]),
-      estante: () => [panel('Ler o diário', '📖', 'diario')],
-      bichos: () => [panel('Vestir os bichos', '🎀', 'vestirBicho')],
-    },
     vizinho1: { forno: () => [panel('Usar o forno', '🥧', 'fazer', { place: 'forno', title: 'O forno da Benedita' })] },
     vizinho2: { bancada: () => [panel('Usar a bancada do Xavier', '🔧', 'oficina', { special: true })] },
     farol: {
@@ -144,14 +135,5 @@ export function createRooms(game) {
       const [first] = use();
       return at && first ? [{ x: at.x, z: at.z, icon: first.icon }] : [];
     }),
-    /** Só dentro da casa do jogador. */
-    decorate: () => (roomId() === 'casa' && !game.visit ? [panel('Decorar a casa', '🎨', 'decorar')] : []),
-    /** Numa visita, a casa muda quando a outra pessoa a muda. */
-    show: (home) => world.setRoomStyle('casa', (save.home = home)),
-    paint(changes) {
-      if (game.visit) return;
-      save.home = normalizeHome({ ...save.home, ...changes });
-      world.setRoomStyle('casa', save.home);
-    },
   };
 }

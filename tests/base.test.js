@@ -9,11 +9,11 @@ import { newest, openCloud } from '../src/core/cloud.js';
 import { newSave, parseSave } from '../src/core/save.js';
 import { createBag } from '../src/items/items.js';
 import { FISH, bites, pickFish, recordFish } from '../src/items/fish.js';
-import { GROW_SECONDS, plotStage } from '../src/items/garden.js';
+import { GROW_SECONDS, cleanGarden, plotStage } from '../src/items/garden.js';
 import { DEFAULT_LOOK, STYLES, normalizeLook, randomLook } from '../src/player/look.js';
 import { WOOL } from '../src/quests/story.js';
 import { TRACKS, playStep } from '../src/audio/music.js';
-import { HOME_DEFAULT, normalizeHome } from '../src/items/home.js';
+
 import { fitScreen, startPath } from '../src/core/homeCinema.js';
 import { clearFraction } from '../src/core/FollowCamera.js';
 import { DECOR } from '../src/items/decor.js';
@@ -220,9 +220,11 @@ test('os discos têm sempre compassos certos e notas que se ouvem', () => {
   }
 });
 
-test('uma casa mal gravada volta às cores de origem', () => {
-  assert.deepEqual(normalizeHome({ wall: 'azul', pattern: 'toString' }), HOME_DEFAULT);
-  assert.equal(normalizeHome({ rug: '#24262e' }).rug, '#24262e');
+test('uma horta antiga ou estragada não entra no jogo', () => {
+  assert.deepEqual(cleanGarden([{ planted: true, watered: true, t: 5 }]), {});
+  assert.deepEqual(cleanGarden({ '3,-4': { planted: true, watered: true, t: 1e9 }, 'x': { planted: 'milho' }, '1,1': { planted: 'constructor' }, '2,2': { planted: false } }), {
+    '3,-4': { planted: 'cenoura', watered: true, t: GROW_SECONDS }, '1,1': { planted: 'cenoura', watered: false, t: 0 },
+  });
 });
 
 test('os conjuntos vintage só usam peças que existem', () => {
@@ -256,10 +258,11 @@ test('o que chega de outra ilha é limpo antes de entrar no jogo', () => {
   assert.equal(cleanCode('ABC'), null);
   assert.equal(cleanCode('ABCD10'), null); // 1 e 0 não se usam
   assert.match(newCode(), /^[A-Z2-9]{6}$/);
-  const island = cleanIsland({ decor: [{ type: 'fonte', x: 1, z: 2 }, { type: 'constructor', x: 1, z: 2 }, { type: 'fonte', x: 'a' }, null], clock: { day: -5, hour: 99 }, home: { wall: 'javascript:' }, chapter: '9' }, DECOR);
+  const island = cleanIsland({ decor: [{ type: 'fonte', x: 1, z: 2 }, { type: 'constructor', x: 1, z: 2 }, { type: 'fonte', x: 'a' }, null], clock: { day: -5, hour: 99 }, build: { floors: { '1,2': { p: 'x', c: 'url(x)', y: 3 }, 'a': {} }, walls: { '1,2,h': { k: '__proto__' } }, plots: { '4,4': 7 } }, garden: { '4,4': { planted: 'milho' } }, chapter: '9' }, DECOR);
   assert.deepEqual(island.decor, [{ type: 'fonte', x: 1, z: 2, yaw: 0 }]);
   assert.deepEqual([island.clock, island.chapter], [{ day: 1, hour: 23.99 }, 0]);
-  assert.deepEqual(island.home, HOME_DEFAULT);
+  assert.deepEqual(island.build, { floors: { '1,2': { p: 'soalho', c: '#c98a4b', y: 3 } }, walls: {}, roofs: {}, plots: { '4,4': {} }, hearths: {} });
+  assert.equal(island.garden['4,4'].planted, 'milho');
   const SPECIES = { gatinho: { name: 'Gatinho', looks: { alperce: { base: '#ffaa00' } } } };
   const who = cleanPerson({ name: '  Ana   Maria comprida demais ', pets: [{ species: '__proto__' }, { species: 'gatinho', look: { base: 'url(x)' }, growth: 9 }] }, SPECIES);
   assert.equal(who.name.length, 16);

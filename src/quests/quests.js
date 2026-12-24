@@ -23,7 +23,7 @@ export const WISHES = [
   { id: 'lanterna', text: 'Lança uma lanterna ao céu, à noite', event: 'lanterna', n: 1 },
   { id: 'danca', text: 'Dança na pista até ao fim', event: 'danca', n: 1 },
   { id: 'balao', text: 'Dá uma volta de balão', event: 'balao', n: 1 },
-  { id: 'casinha', text: 'Bate à porta de uma casinha da aldeia dos bichos', event: 'visitou:casinha', n: 1 },
+  { id: 'casinha', text: 'Bate à porta da casinha de um bicho teu', event: 'visitou:casinha', n: 1 },
   { id: 'abobora', text: 'Trata da abóbora gigante', event: 'abobora', n: 1 },
   { id: 'conversa', text: 'Conversa com 2 vizinhos', event: 'conversa', n: 2 },
 ];

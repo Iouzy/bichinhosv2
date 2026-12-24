@@ -7,8 +7,8 @@ import { FRIEND_MAX } from '../people/neighbours.js';
 import { RECIPES, canMake, make } from '../items/recipes.js';
 import { CLOTH_COLORS } from '../player/look.js';
 import { TRACKS } from '../audio/music.js';
-import { HOME } from '../items/home.js';
 import { DECOR } from '../items/decor.js';
+import { CROPS } from '../items/garden.js';
 import { FISH } from '../items/fish.js';
 import { SHAKES } from '../core/spots.js';
 import { FIRESIDE } from '../quests/fireside.js';
@@ -59,7 +59,7 @@ export class Hud {
     game.events.on('visita:chegou', () => this.panel?.id === 'visitas' && this.refresh());
     game.events.on('aviso', ({ text }) => this.toast(text));
     game.events.on('item:apanhado', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${ITEMS[kind].name.toLowerCase()}`));
-    game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
+    game.events.on('horta:colheu', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${CROPS[kind].name}`));
     game.events.on('missao:capitulo', ({ title, reward }) => this.toast(`Capítulo «${title}» completo! +${reward} 🪙`));
     for (const name of ['animal:adotado', 'animal:nasceu']) game.events.on(name, ({ animal }) => this.openPanel('nome', animal));
   }
@@ -238,7 +238,7 @@ export class Hud {
     this.overlay.hidden = false;
     this.overlay.classList.toggle('batismo', !!this.friend);
     this.root.classList.toggle('apresentar', !!this.friend);
-    this.root.classList.toggle('vestir', id === 'aspeto' || id === 'decorar');
+    this.root.classList.toggle('vestir', id === 'aspeto');
     (box.querySelector('[data-foco]') ?? box.querySelector('.fechar')).focus();
   }
 
@@ -252,7 +252,7 @@ export class Hud {
   }
 
   refresh() {
-    const scroller = () => this.overlay.querySelector('.decorar') ?? this.overlay.querySelector('.corpo');
+    const scroller = () => this.overlay.querySelector('.corpo');
     const top = scroller()?.scrollTop ?? 0;
     this.openPanel(this.panel.id, this.panel.data);
     scroller().scrollTop = top;
@@ -433,21 +433,6 @@ export class Hud {
         this.game.homeCinema.show();
       }, 'principal', { 'data-foco': '' }),
     ]];
-  }
-
-  panel_decorar() {
-    const { decor, rooms, save } = this.game;
-    const paint = (k, v) => () => {
-      rooms.paint({ [k]: v });
-      this.refresh();
-    };
-    const choices = Object.entries(HOME).filter(([k]) => k !== 'second' || save.home.pattern !== 'liso').map(([k, { name, colors, options }]) => el('fieldset', {}, el('legend', {}, name),
-      colors?.map((c) => button('', paint(k, c), c === save.home[k] ? 'cor.escolhido' : 'cor', { style: `background:${c}`, 'aria-label': `${name} ${c}`, 'aria-pressed': String(c === save.home[k]) }))
-        ?? Object.entries(options).map(([id, label]) => button(label, paint(k, id), id === save.home[k] ? 'botao.escolhido' : 'botao', { 'aria-pressed': String(id === save.home[k]) }))));
-    return ['Decorar a casa', el('div.pecas.decorar', {}, ...choices, el('h3', {}, `Móveis (tens ${save.coins} 🪙)`), el('ul.lista', {}, Object.entries(DECOR).filter(([, d]) => d.home).map(([type, d]) => this.craftRow({ ...d, able: decor.canPay(type), verb: 'Comprar', run: () => {
-      this.closePanel();
-      decor.begin(type);
-    } }))))];
   }
 
   panel_fazer({ place, title }) {

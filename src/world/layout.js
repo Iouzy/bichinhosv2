@@ -5,9 +5,8 @@ export const SEA_LEVEL = 0;
 export const FRESH_LEVEL = 1;
 
 export const PLACES = {
-  casa: { x: -4, z: 0, r: 13 },
+  coreto: { x: -4, z: 0, r: 7 },
   praca: { x: 0, z: 19, r: 7 },
-  horta: { x: 9, z: -10, r: 5 },
   vizinho1: { x: -15, z: 23, r: 5 },
   vizinho2: { x: 43, z: 15, r: 5 },
   toco: { x: -42, z: 13, r: 5 },
@@ -58,15 +57,15 @@ export const RIVER = [
 ];
 
 export const PATHS = [
-  // Casa, ponte, cerejeiras e farol.
+  // Coreto, ponte, cerejeiras e farol.
   [[-4, 8], [8, 6], [24, 2], [40, 4], [54, 12], [62, 26], [67, 37]],
-  // Casa, ponte e praia.
+  // Coreto, ponte e praia.
   [[-4, 8], [0, 18], [4, 32], [7, 50], [10, 72], [10, 82]],
-  // Casa e pinhal.
+  // Coreto e pinhal.
   [[-4, 8], [-18, 2], [-32, -12], [-44, -24], [-54, -30]],
-  // Casa e moinho.
+  // Coreto e moinho.
   [[-18, 2], [-20, -16], [-16, -34], [-10, -52]],
-  // Casa, lagoa e bosque de outono.
+  // Coreto, lagoa e bosque de outono.
   [[-18, 2], [-28, 14], [-32, 25], [-46, 26], [-64, 22]],
   // Da ponte da praia à loja da mala e ao cinema ao ar livre.
   [[4.7, 36.5], [13, 39.5], [22.5, 41.5], [28.5, 50.5], [35, 51.5]],
@@ -88,7 +87,7 @@ export const PATHS = [
 
 /** Onde não nasce erva, para não furar o soalho nem as paredes: [x, z, meia largura, meia profundidade]. */
 export const BARE = [
-  [PLACES.casa.x, PLACES.casa.z + 1.1, 3.9, 4.6],
+  [PLACES.coreto.x, PLACES.coreto.z, 3.5, 3.5],
   ...['vizinho1', 'vizinho2', 'toco', 'farol', 'moinho'].map((id) => [PLACES[id].x, PLACES[id].z, 2, 2]),
   [PLACES.baloico.x + 1, PLACES.baloico.z + 3.2, 0.6, 0.5],
   [PLACES.guardasol.x + 0.8, PLACES.guardasol.z, 0.4, 0.8],
@@ -105,9 +104,8 @@ export const BARE = [
 
 /** Sítios onde o chão é alisado para lá caber alguma coisa: [sítio, altura]. */
 export const FLAT = [
-  [PLACES.casa, 2.6],
+  [PLACES.coreto, 2.6],
   [PLACES.praca, 2.5],
-  [PLACES.horta, 2.6],
   [PLACES.vizinho1, 2.5],
   [PLACES.vizinho2, 2.7],
   [PLACES.toco, 2.7],

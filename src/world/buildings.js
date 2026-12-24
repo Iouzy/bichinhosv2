@@ -85,7 +85,7 @@ function flowerBox(b, { x, y, z, width = 1.2 }) {
 }
 
 /** Caixa de cartão aberta, com as abas para fora. */
-function cardboardBox(b, x, y, z, w) {
+export function cardboardBox(b, x, y, z, w) {
   const h = w * 0.62;
   const card = '#c99a63';
   b.box(w, 0.04, w, '#a97c4c', { x, y: y + 0.02, z, radius: 0.01 });
@@ -137,49 +137,36 @@ export function createBuildings(terrain, rng, colliders, decks) {
   const block = (x, z, r, h) => colliders.push({ x, z, r, h });
   const blockBox = (x, z, hw, hd, yaw = 0, h) => colliders.push({ x, z, hw, hd, yaw, h });
 
-  // A casa: o telhado tem duas orelhas de gato.
+  // Coreto no meio do prado, aberto a toda a volta.
   {
-    const { x, z } = PLACES.casa;
+    const { x, z } = PLACES.coreto;
     const y = ground(x, z);
+    const [R, sides] = [3.1, 8];
     b.at(x, y, z);
-    b.box(7.3, 0.7, 6.3, '#a59d98', { y: 0.05, radius: 0.15 });
-    b.box(6.8, 2.9, 5.8, '#f6e6c8', { y: 1.7, top: '#fff5e0', radius: 0.12 });
-    for (const [px, pz] of [[-3.4, 2.9], [3.4, 2.9], [-3.4, -2.9], [3.4, -2.9]]) b.box(0.26, 3, 0.26, WOOD, { x: px, y: 1.75, z: pz });
-    for (const pz of [2.92, -2.92]) b.box(6.9, 0.22, 0.2, WOOD, { y: 3.12, z: pz });
-    for (const pz of [2.75, -2.75]) b.add(gable(6.7, 3.1, 0.2), '#f6e6c8', { y: 3.1, z: pz, top: '#fff5e0' });
-    b.add(sweptRoof(8.9, 7.3, 3.7), '#c4553d', { y: 2.75, top: '#ee8a55' });
-    for (const side of [-1, 1]) {
-      b.add(new THREE.ConeGeometry(0.85, 1.5, 24), '#e27a4c', { x: side * 1.6, y: 6.3, z: 2.2, rz: -side * 0.32, s: [1, 1, 0.55], top: '#f39a63' });
-      b.add(new THREE.ConeGeometry(0.5, 0.95, 20), '#ffb7ad', { x: side * 1.58, y: 6.22, z: 2.5, rz: -side * 0.32, s: [1, 1, 0.45] });
+    b.cylinder(R + 0.25, R + 0.4, 0.5, '#a59d98', { y: 0.1, sides, ry: Math.PI / 8, top: '#cfc4bb' });
+    b.cylinder(R + 0.12, R + 0.12, 0.06, '#c98f5c', { y: 0.37, sides, ry: Math.PI / 8 });
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2 + Math.PI / 8;
+      const [px, pz] = [Math.sin(a) * (R - 0.12), Math.cos(a) * (R - 0.12)];
+      b.cylinder(0.07, 0.09, 2.7, '#fff3dc', { x: px, y: 1.75, z: pz, sides: 10 });
+      b.ball(0.12, '#f2b5bd', { x: px, y: 0.52, z: pz, sides: 10 });
+      const m = a + Math.PI / 8;
+      const [w, d] = [2 * (R - 0.12) * Math.sin(Math.PI / 8), (R - 0.12) * Math.cos(Math.PI / 8)];
+      b.box(w, 0.2, 0.09, '#fff3dc', { x: Math.sin(m) * d, y: 3.0, z: Math.cos(m) * d, ry: m });
+      // A sul e a norte fica aberto, para passar.
+      if (i === 7 || i === 3) continue;
+      b.box(w, 0.07, 0.07, '#fff3dc', { x: Math.sin(m) * d, y: 1.12, z: Math.cos(m) * d, ry: m });
+      for (let k = 1; k < 7; k++) b.box(0.045, 0.72, 0.03, '#f2b5bd', { x: Math.sin(m) * d + Math.cos(m) * (k / 7 - 0.5) * w, y: 0.74, z: Math.cos(m) * d - Math.sin(m) * (k / 7 - 0.5) * w, ry: m });
+      blockBox(x + Math.sin(m) * d, z + Math.cos(m) * d, w / 2, 0.08, m);
+      block(x + px, z + pz, 0.12);
     }
-    roundDoor(b, { x: 0, y: 1.5, z: 2.9, color: '#3f8f8a' });
-    roundWindow(b, 0.58, { x: -2.15, y: 1.95, z: 2.9 });
-    roundWindow(b, 0.58, { x: 2.15, y: 1.95, z: 2.9 });
-    roundWindow(b, 0.5, { x: 0, y: 4.35, z: 2.86 });
-    roundWindow(b, 0.6, { x: 3.4, y: 1.9, z: 0, ry: Math.PI / 2 });
-    roundWindow(b, 0.6, { x: -3.4, y: 1.9, z: 0, ry: -Math.PI / 2 });
-    flowerBox(b, { x: -2.15, y: 1.15, z: 3.08 });
-    flowerBox(b, { x: 2.15, y: 1.15, z: 3.08 });
-    b.box(0.85, 2.9, 0.85, '#a3857a', { x: 2.5, y: 5.2, z: -1.4, top: '#c7a597' });
-    b.box(1.05, 0.22, 1.05, '#7d655e', { x: 2.5, y: 6.65, z: -1.4 });
-    // Alpendre.
-    b.box(7.2, 0.3, 2.5, '#b98a5c', { y: 0.16, z: 4.2, radius: 0.05 });
-    for (let i = 0; i < 9; i++) b.box(0.03, 0.02, 2.46, WOOD_DARK, { x: -3.2 + i * 0.8, y: 0.31, z: 4.2 });
-    b.box(1.8, 0.16, 0.6, '#a59d98', { y: 0.06, z: 5.7 });
-    b.box(1.9, 0.07, 0.75, '#e4a853', { y: 0.33, z: 3.7, radius: 0.03 });
-    // Cama do gatinho, taça e a caixa onde ele aparece.
-    b.add(new THREE.TorusGeometry(0.42, 0.15, 10, 28).rotateX(Math.PI / 2), '#6fa8c9', { x: -2.7, y: 0.45, z: 4.4 });
-    b.cylinder(0.42, 0.42, 0.12, '#fff3dc', { x: -2.7, y: 0.4, z: 4.4 });
-    b.cylinder(0.24, 0.19, 0.14, '#e8685f', { x: -1.5, y: 0.38, z: 4.8 });
-    b.cylinder(0.19, 0.19, 0.02, '#7c4a33', { x: -1.5, y: 0.45, z: 4.8 });
-    cardboardBox(b, 2.4, 0.31, 4.4, 0.85);
-    colliders.push({ x: x + 2.4, z: z + 4.4, r: 0.62 });
-    b.tube([[1.75, 0.34, 5.1], [2.0, 0.35, 5.25], [2.3, 0.36, 5.1], [2.42, 0.6, 4.95], [2.44, 0.9, 4.82], [2.5, 0.6, 4.6]], 0.025, '#5bb0c4');
-    yarnBall(b, 2.95, 0.5, 5.05, 0.19, ['#f06a7a', '#ff8d95'], 7);
-    yarnBall(b, 1.75, 0.46, 5.1, 0.15, ['#5bb0c4', '#86d0de'], 7);
-    decks.push({ x, z: z + 4.2, yaw: 0, hw: 3.6, hl: 1.25, height: () => y + 0.335 });
-    blockBox(x, z, 3.65, 3.15, 0, 7.2);
-    lamps.push([x - 1.35, y + 2.45, z + 3.2], [x + 1.35, y + 2.45, z + 3.2]);
+    b.add(new THREE.ConeGeometry(R + 0.75, 1.5, sides), '#2f8f95', { y: 3.85, ry: Math.PI / 8, top: '#7cc7c0' });
+    b.cylinder(R + 0.74, R + 0.74, 0.1, '#fff3dc', { y: 3.1, sides, ry: Math.PI / 8 });
+    b.ball(0.16, '#f2c14e', { y: 4.7 });
+    b.ball(0.2, '#ffd88a', { y: 2.75, glow: true, sides: 12 });
+    b.cylinder(0.015, 0.015, 0.35, WOOD_DARK, { y: 2.95 });
+    decks.push({ x, z, yaw: 0, hw: 2.2, hl: 3, height: () => y + 0.4 }, { x, z, yaw: Math.PI / 2, hw: 1.2, hl: 3, height: () => y + 0.4 });
+    lamps.push([x, y + 2.7, z]);
   }
 
   // Vizinho 1: uma casa-cogumelo.
@@ -300,27 +287,6 @@ export function createBuildings(terrain, rng, colliders, decks) {
     blockBox(board.x, board.z, 1.1, 0.2, board.yaw);
   }
 
-  // Horta: cerca e espantalho. Os canteiros são do jogo (src/items/garden.js).
-  {
-    const { x, z } = PLACES.horta;
-    b.at(x, ground(x, z), z);
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2;
-      if (Math.abs(a - Math.PI * 0.6) < 0.3) continue;
-      const px = Math.cos(a) * 4.7;
-      const pz = Math.sin(a) * 4;
-      b.box(0.16, 0.95, 0.1, '#f3e6cf', { x: px, y: 0.42, z: pz, ry: -a + Math.PI / 2, radius: 0.04 });
-      block(x + px, z + pz, 0.35);
-    }
-    b.at(x - 1.2, ground(x - 1.2, z - 3), z - 3, 0.3);
-    b.cylinder(0.05, 0.05, 2, WOOD, { x: 0, y: 1, z: 0 });
-    b.cylinder(0.04, 0.04, 1.5, WOOD, { x: 0, y: 1.35, z: 0, rz: Math.PI / 2 });
-    b.lathe([[0.42, 0.7], [0.3, 1.2], [0.14, 1.6]], '#4e86b8', { s: [1, 1, 0.7] });
-    b.ball(0.26, '#f3d9a0', { y: 1.85 });
-    b.cylinder(0.5, 0.5, 0.04, '#d9a441', { y: 2.02 });
-    b.lathe([[0.29, 2.02], [0.26, 2.25], [0.01, 2.36]], '#d9a441');
-  }
-
   // Pontes: onde um caminho passa por cima do rio.
   const bridge = (from, to, width) => {
     const dx = to[0] - from[0];
@@ -373,6 +339,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
   while (ground(10, shore) > 0.95 && shore < 100) shore += 0.5;
   pier(10, shore - 1, 0, 17, 1.05, 2.6);
   const cais = { x: 10, z: shore + 14 };
+  const dock = { x: 10.6, z: shore + 4.5, r: 2.2, yaw: Math.PI };
   pier(PLACES.lagoa.x - 1.5, PLACES.lagoa.z - 15.5, 0, 7.5, 1.75, 1.8);
 
   // Farol, onde vive o vizinho 3.
@@ -520,8 +487,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
   }
 
   const smoke = [
-    [PLACES.casa.x + 2.5, ground(PLACES.casa.x, PLACES.casa.z) + 6.8, PLACES.casa.z - 1.4],
     [PLACES.vizinho2.x + Math.cos(-2.6) * 4.6, ground(PLACES.vizinho2.x, PLACES.vizinho2.z) + 3.8, PLACES.vizinho2.z - Math.sin(-2.6) * 4.6],
   ];
-  return { group, update, cais, board, smoke, lamps };
+  return { group, update, cais, dock, board, smoke, lamps };
 }

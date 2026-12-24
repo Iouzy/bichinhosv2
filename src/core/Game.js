@@ -20,6 +20,7 @@ import { createDays } from '../quests/days.js';
 import { createQuests } from '../quests/quests.js';
 import { createYarnTrail } from '../quests/YarnTrail.js';
 import { createRooms } from './rooms.js';
+import { createBoat } from './boat.js';
 import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { createCinema } from './cinema.js';
@@ -98,6 +99,7 @@ export class Game {
     this.input = new Input(this.canvas, this);
     this.hud = new Hud(this.uiRoot, this);
     this.rooms = createRooms(this);
+    this.boat = createBoat(this);
     this.hints = createHints(this);
     this.scene.add(this.hints.group);
     this.visits = createVisits(this);
@@ -215,6 +217,12 @@ export class Game {
     if (this.visit) return this.world.setWarmth(1);
     const first = this.quests.wool().slice(0, 5);
     this.world.setWarmth(0.35 + 0.65 * (first.filter((w) => w.found).length / first.length));
+  }
+
+  /** Aonde se vai agora: o que se pediu no quadro ou o passo da história. Na outra ilha, é o cais. */
+  get goal() {
+    const goal = this.guide ?? this.quests.now()?.target ?? null;
+    return this.world.wayTo(goal, this.player.position);
   }
 
   visitPlaces() {

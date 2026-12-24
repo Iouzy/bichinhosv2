@@ -1,5 +1,6 @@
 import { newSave } from '../core/save.js';
 import { DECOR } from '../items/decor.js';
+import { GROW_SECONDS } from '../items/garden.js';
 import { ITEMS } from '../items/items.js';
 import { localDay } from '../quests/days.js';
 import { SPECIES, createPuppets } from './puppets.js';
@@ -43,7 +44,7 @@ export function visitSave(own, { island }) {
     ...newSave(), ...structuredClone({ coins: own.coins, bag: own.bag, fish: own.fish, look: own.look, name: own.name, track: own.track, muted: own.muted, quality: own.quality, visitDay: own.visitDay, outfits: own.outfits, photos: own.photos ?? {}, gifts: own.gifts ?? {}, duo: own.duo }),
     seen: { ajuda: true, aspeto: true, nome: true }, lastSeen: Date.now(),
     animals: { list: pet ? [structuredClone(pet)] : [], next: 1 },
-    decor: island.decor, home: island.home, clock: island.clock, guesthouse: island.guesthouse, spots: { ...structuredClone(own.spots ?? {}), homes: island.homes }, secrets: island.found, party: island.party, candles: own.candles,
+    decor: island.decor, build: island.build, garden: island.garden, clock: island.clock, guesthouse: island.guesthouse, spots: { ...structuredClone(own.spots ?? {}), homes: island.homes }, secrets: island.found, party: island.party, candles: own.candles,
     quests: { chapter: island.chapter, step: 0, n: 0, told: 999 },
   };
 }
@@ -67,7 +68,7 @@ export function createVisits(game) {
   let clockTick = 0;
   let tries = 0;
   let retry = 0;
-  let decorKey = '';
+  const sent = {}; // o que as visitas já sabem da ilha
 
   const pets = () => (visit ? game.animals.list.filter((a) => a.adopted) : game.animals.list.filter((a) => a.adopted).slice(0, 40));
   const self = () => ({ t: 'eu', nome: save.name, look: save.look, pets: pets().map((a) => petInfo(a.state)) });
@@ -76,7 +77,7 @@ export function createVisits(game) {
 
   const duo = createDuo(game, { puppets, say });
 
-  const island = () => ({ decor: save.decor, home: save.home, clock: { day: game.clock.day, hour: game.clock.hour }, guesthouse: save.guesthouse, chapter: save.quests.chapter, found: save.secrets, homes: save.spots?.homes ?? {}, party: game.dates?.now() ?? [] });
+  const island = () => ({ decor: save.decor, build: save.build, garden: save.garden, clock: { day: game.clock.day, hour: game.clock.hour }, guesthouse: save.guesthouse, chapter: save.quests.chapter, found: save.secrets, homes: save.spots?.homes ?? {}, party: game.dates?.now() ?? [] });
 
   const HEAR = {
     feito: duo.hear.feito,
@@ -127,7 +128,8 @@ export function createVisits(game) {
       Object.assign(save.clock, clock);
     },
     decor: (m) => visit && m.de === visit.host && game.decor.sync(cleanDecor(m.d, DECOR)),
-    casa: (m) => visit && m.de === visit.host && game.rooms.show(cleanIsland({ home: m.h }, DECOR).home),
+    casa: (m) => visit && m.de === visit.host && game.build.sync(m.b),
+    horta: (m) => visit && m.de === visit.host && game.garden.sync(m.g),
     prenda: (m) => {
       const p = puppets.people.get(m.de);
       const n = Math.min(20, Math.max(1, Math.round(Number(m.n)) || 1));
@@ -286,13 +288,12 @@ export function createVisits(game) {
         clockTick = CLOCK_EVERY;
         say({ t: 'hora', c: { day: game.clock.day, hour: game.clock.hour } });
       }
-      const now = JSON.stringify([save.decor, save.home]);
-      if (now !== decorKey) {
-        if (decorKey) {
-          say({ t: 'decor', d: save.decor });
-          say({ t: 'casa', h: save.home });
-        }
-        decorKey = now;
+      // Só vai o que mudou. A horta cresce sozinha: conta o que lá está, não o tamanho.
+      const news = { decor: [save.decor, { d: save.decor }], casa: [save.build, { b: save.build }], horta: [Object.entries(save.garden).map(([k, p]) => [k, p.planted, p.watered, p.t >= GROW_SECONDS]), { g: save.garden }] };
+      for (const [t, [what, message]] of Object.entries(news)) {
+        const now = JSON.stringify(what);
+        if (sent[t] !== undefined && sent[t] !== now) say({ t, ...message });
+        sent[t] = now;
       }
     },
   };

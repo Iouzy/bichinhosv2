@@ -119,16 +119,7 @@ export const post = once(() => slab(-HALF - 0.018, HALF + 0.018, 0, 1, -HALF - 0
 
 /** Peças de rua: vedação, muro, sebe e a folha do portão. */
 export const outdoor = once((kind) => {
-  if (kind === 'muro') {
-    const parts = [];
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) {
-      const w = 1 / 3;
-      const push = ((r * 5 + i * 3) % 4) * 0.012;
-      parts.push(slab(i * w, (i + 1) * w, r * 0.25 - (r ? 0 : 0.5), (r + 1) * 0.25, -0.13 - push, 0.13 + push));
-    }
-    parts.push(slab(0, 1, 0.75, 0.84, -0.18, 0.18));
-    return merge(parts);
-  }
+  if (kind === 'muro') return merge([slab(0, 1, -0.5, 0.78, -0.13, 0.13), slab(0, 1, 0.78, 0.87, -0.18, 0.18)]);
   if (kind === 'sebe') {
     const parts = [slab(0, 1, -0.4, 0.86, -0.2, 0.2)];
     for (let i = 0; i < 14; i++) parts.push(new THREE.IcosahedronGeometry(0.17 + (i % 3) * 0.025, 1).toNonIndexed().translate(0.09 + ((i * 0.137) % 0.84), 0.12 + ((i * 0.29) % 0.78), i % 2 ? 0.13 : -0.13));
@@ -150,7 +141,7 @@ export const gatePost = once(() => merge([slab(0, side + 0.02, -0.3, 1.05, -0.07
 
 /** Remate dos muros, vedações e sebes em cada ponta. */
 export const pillar = once((kind) => {
-  if (kind === 'muro') return merge([slab(-0.2, 0.2, -0.5, 0.92, -0.2, 0.2), slab(-0.24, 0.24, 0.92, 1, -0.24, 0.24)]);
+  if (kind === 'muro') return merge([slab(-0.2, 0.2, -0.5, 0.98, -0.2, 0.2), slab(-0.24, 0.24, 0.98, 1.08, -0.24, 0.24)]);
   if (kind === 'sebe') return merge([slab(-0.23, 0.23, -0.4, 0.9, -0.23, 0.23), new THREE.IcosahedronGeometry(0.27, 1).translate(0, 0.86, 0)].map((g) => (g.index ? g.toNonIndexed() : g)));
   return merge([slab(-0.06, 0.06, -0.4, 1, -0.06, 0.06), new THREE.SphereGeometry(0.075, 12, 8).translate(0, 1.04, 0)]);
 });

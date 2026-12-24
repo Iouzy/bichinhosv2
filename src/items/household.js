@@ -35,7 +35,7 @@ export function createHousehold(game) {
     .sort((a, b) => a.position.distanceTo(game.player.position) - b.position.distanceTo(game.player.position));
 
   /** Conta um uso. Com `daily`, o mesmo tipo só conta uma vez por dia. */
-  function count(type, kind, daily = false) {
+  function count(type, kind, daily = false, quiet = false) {
     if (game.visit) return;
     const key = `${type}:${kind}`;
     if (daily && today()[key]) return;
@@ -48,7 +48,7 @@ export function createHousehold(game) {
       return;
     }
     const p = progress(save, type);
-    if (p && !p.done) game.notify(`${DECOR[p.next].icon} ${DECOR[p.next].name}: ${tally(p)}`);
+    if (p && !p.done && !quiet) game.notify(`${DECOR[p.next].icon} ${DECOR[p.next].name}: ${tally(p)}`);
   }
 
   function cheer(list, need, amount) {
@@ -75,7 +75,7 @@ export function createHousehold(game) {
       game.addCoins(washed.length);
       events.emit('casa:lavou', {});
       game.notify(`${washed.length === 1 ? 'Uma peça a brilhar' : `${washed.length} peças a brilhar`}. +${washed.length} 🪙`);
-      for (const kind of washed) count(type, kind);
+      washed.forEach((kind, i) => count(type, kind, false, i < washed.length - 1));
     } }] : []),
     banho(type) {
       const dirty = pets().filter((a) => !today()[`${type}:${a.species}`]).slice(0, DECOR[type].fits);

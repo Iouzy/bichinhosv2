@@ -7,7 +7,7 @@ import { PATHS, PLACES } from '../src/world/layout.js';
 const world = createWorld({ scene: new THREE.Scene(), quality: 'baixa' });
 
 test('os sítios do contrato existem e estão em terra firme', () => {
-  for (const id of ['casa', 'caixa', 'taca', 'cama', 'bosque', 'praia', 'praca', 'horta', 'cais', 'banca', 'vizinho1', 'vizinho2', 'vizinho3']) {
+  for (const id of ['casa', 'caixa', 'coreto', 'bosque', 'praia', 'praca', 'horta', 'cais', 'banca', 'vizinho1', 'vizinho2', 'vizinho3']) {
     const place = world.places[id];
     assert.ok(place, id);
     assert.equal(world.isWater(place.x, place.z), false, id);
@@ -15,34 +15,44 @@ test('os sítios do contrato existem e estão em terra firme', () => {
   assert.ok(world.isWater(world.places.lago.x, world.places.lago.z));
 });
 
-test('todos os caminhos se fazem a pé, pontes incluídas', () => {
+test('em cada ilha chega-se a pé do cais a todo o lado, pontes incluídas', () => {
   const step = 0.75;
   const key = (i, j) => `${i},${j}`;
-  const seen = new Set([key(0, 0)]);
-  const queue = [[0, 0]];
-  const free = (x, z) => {
-    if (Math.hypot(x, z) > 125 || world.isWater(x, z)) return false;
-    const pos = { x, z };
-    world.resolve(pos, 0.3);
-    return Math.hypot(pos.x - x, pos.z - z) < 0.3;
-  };
-  while (queue.length) {
-    const [i, j] = queue.pop();
-    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-      if (seen.has(key(a, b)) || !free(world.spawn.x + a * step, world.spawn.z + b * step)) continue;
-      seen.add(key(a, b));
-      queue.push([a, b]);
+  for (const island of Object.values(world.islands)) {
+    const { dock } = island;
+    const seen = new Set([key(0, 0)]);
+    const queue = [[0, 0]];
+    const free = (x, z) => {
+      if (Math.hypot(x - island.x, z - island.z) > 125 || world.isWater(x, z)) return false;
+      const pos = { x, z };
+      world.resolve(pos, 0.3);
+      return Math.hypot(pos.x - x, pos.z - z) < 0.3;
+    };
+    while (queue.length) {
+      const [i, j] = queue.pop();
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        if (seen.has(key(a, b)) || !free(dock.x + a * step, dock.z + b * step)) continue;
+        seen.add(key(a, b));
+        queue.push([a, b]);
+      }
     }
+    const reachable = (x, z, r) => world.islandAt(x) !== island || [...seen].some((k) => {
+      const [i, j] = k.split(',').map(Number);
+      return Math.hypot(dock.x + i * step - x, dock.z + j * step - z) < r;
+    });
+    for (const place of Object.values(world.places)) assert.ok(reachable(place.x, place.z, place.r + 1), place.id);
+    for (const h of world.habitats) assert.ok(reachable(h.x, h.z, 2), h.species);
+    for (const d of world.doors) if (!d.inside) assert.ok(reachable(d.x, d.z, 0.7), d.id);
+    for (const s of world.secrets) assert.ok(reachable(s.x, s.z, 1.3), s.id);
+    for (const p of world.pickups) assert.ok(reachable(p.x, p.z, 1.6), p.id);
   }
-  const reachable = (x, z, r) => [...seen].some((k) => {
-    const [i, j] = k.split(',').map(Number);
-    return Math.hypot(world.spawn.x + i * step - x, world.spawn.z + j * step - z) < r;
-  });
-  for (const place of Object.values(world.places)) assert.ok(reachable(place.x, place.z, place.r + 1), place.id);
-  for (const h of world.habitats) assert.ok(reachable(h.x, h.z, 2), h.species);
-  for (const d of world.doors) if (!d.inside) assert.ok(reachable(d.x, d.z, 0.7), d.id);
-  for (const s of world.secrets) assert.ok(reachable(s.x, s.z, 1.3), s.id);
-  for (const p of world.pickups) assert.ok(reachable(p.x, p.z, 1.6), p.id);
+});
+
+test('o que fica na outra ilha procura-se pelo cais', () => {
+  const { casa, praca } = world.places;
+  assert.equal(world.wayTo(praca, casa), world.islands.minha.dock);
+  assert.equal(world.wayTo(casa, praca), world.islands.comum.dock);
+  assert.equal(world.wayTo(casa, world.spawn), casa);
 });
 
 test('nenhum caminho desenhado no chão vai dar à água ou a um obstáculo', () => {
@@ -62,9 +72,9 @@ test('nenhum caminho desenhado no chão vai dar à água ou a um obstáculo', ()
 });
 
 test('ninguém fica dentro das casas nem dos troncos', () => {
-  const pos = { x: world.places.casa.x, z: world.places.casa.z + 2 };
+  const pos = { x: world.places.vizinho1.x, z: world.places.vizinho1.z + 1 };
   world.resolve(pos, 0.3);
-  assert.ok(Math.hypot(pos.x - world.places.casa.x, pos.z - world.places.casa.z) > 3);
+  assert.ok(Math.hypot(pos.x - world.places.vizinho1.x, pos.z - world.places.vizinho1.z) > 2);
 });
 
 test('o que se apanha desaparece e volta a nascer', () => {
@@ -89,11 +99,11 @@ test('há dias de chuva e arco-íris, mas o primeiro dia começa com sol', async
   assert.ok(all.some((w) => w.rainbow > 0.5));
 });
 
-test('no alpendre, nas pontes e no cais anda-se em cima das tábuas', () => {
-  const { casa, cais, cama } = world.places;
-  const floor = world.heightAt(casa.x, casa.z + 9);
-  assert.ok(world.heightAt(cama.x, cama.z) > floor + 0.3);
+test('no coreto, nas pontes e nos cais anda-se em cima das tábuas', () => {
+  const { coreto, cais } = world.places;
+  assert.ok(world.heightAt(coreto.x, coreto.z) > world.heightAt(coreto.x, coreto.z + 4) + 0.25);
   assert.ok(world.heightAt(cais.x, cais.z) > world.waterLevel + 0.9);
+  for (const { dock } of Object.values(world.islands)) assert.ok(world.heightAt(dock.x, dock.z) > world.waterLevel + 0.9);
 });
 
 test('em cada casa chega-se da porta a todos os sítios de uso e volta-se a sair', () => {

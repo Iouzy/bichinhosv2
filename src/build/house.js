@@ -130,7 +130,9 @@ export function createHouse(groundAt) {
       const inner = n.walls.filter((w) => !w.spec.out);
       // Numa parede a direito não é preciso remate nenhum.
       const straight = inner.length === 2 && inner[0].dir === inner[1].dir && inner[0].y === inner[1].y && inner[0].h === inner[1].h && inner.every((w) => w.spec.high);
-      return { ...n, inner, straight, outer: n.walls.filter((w) => w.spec.out) };
+      const outer = n.walls.filter((w) => w.spec.out);
+      const along = outer.length === 2 && outer[0].dir === outer[1].dir && outer[0].w.k === outer[1].w.k;
+      return { ...n, inner, straight, outer, along };
     });
 
     hearths = Object.entries(plan.hearths).map(([k, { yaw }]) => {
@@ -172,6 +174,7 @@ export function createHouse(groundAt) {
   function draw(cut) {
     batches.begin();
     const stone = surface('liso');
+    const rock = surface('pedra');
     for (const [k, f] of Object.entries(plan.floors)) {
       const { x, z } = parse(k);
       batches.add(tile(), surface(f.p), f.c, matrix.makeTranslation(x, f.y, z));
@@ -183,7 +186,7 @@ export function createHouse(groundAt) {
       const { w, x, z, dir, y, h, spec } = wall;
       const place = new THREE.Matrix4().makeTranslation(x, y, z).multiply(turn(dir));
       if (spec.out) {
-        const look = w.k === 'sebe' ? leafy : w.k === 'muro' ? stone : plain;
+        const look = w.k === 'sebe' ? leafy : w.k === 'muro' ? rock : plain;
         batches.add(w.k === 'portao' ? gatePost() : outdoor(w.k), look, w.a.c, place.multiply(shear(wall.slope, 0)));
         continue;
       }
@@ -213,8 +216,10 @@ export function createHouse(groundAt) {
       }
       for (const w of n.outer.slice(0, 1)) {
         const k = w.w.k === 'portao' ? 'vedacao' : w.w.k;
+        // Muros e sebes seguem direitos: só levam remate nas pontas e nos cantos.
+        if (n.along && (k === 'muro' || k === 'sebe')) continue;
         const y = n.outer.some((o) => o.near.some((c) => floorY(c) !== undefined)) ? w.y : groundAt(n.x, n.z);
-        batches.add(pillar(k), k === 'sebe' ? leafy : k === 'muro' ? stone : plain, w.w.a.c, matrix.makeTranslation(n.x, y, n.z));
+        batches.add(pillar(k), k === 'sebe' ? leafy : k === 'muro' ? rock : plain, w.w.a.c, matrix.makeTranslation(n.x, y, n.z));
       }
     }
     for (const k of Object.keys(plan.roofs)) {

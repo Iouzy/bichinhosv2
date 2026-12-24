@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FRESH_LEVEL, HOME, PLACES } from './layout.js';
 import { createRng } from './noise.js';
 import { createTerrain } from './terrain.js';
-import { createHomeland, createHomeRelief, joinTerrains } from './homeland.js';
+import { BOX, createHomeland, createHomeRelief, joinTerrains, mooredBoat } from './homeland.js';
 import { createDaylight, sampleDaylight } from './daylight.js';
 import { createSky } from './sky.js';
 import { createWater } from './water.js';
@@ -31,7 +31,7 @@ import { createPhysics } from './physics.js';
 import { createBalloon } from './balloon.js';
 import { createVillage } from './village.js';
 import { createCulling } from './builder.js';
-import { season as seasonTint, sight, vivid, wind } from './materials.js';
+import { season as seasonTint, sight, solidMaterial, vivid, wind } from './materials.js';
 
 const SHADOW_SIZE = 2048;
 
@@ -82,8 +82,9 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   group.add(shared, island, homeIsland, interiors.group);
   shared.add(sky.mesh, water.sea, grass.mesh, rain.mesh);
   homeIsland.add(homeGround.group, homeland.group, flora.homeGroup);
+  const ferry = mooredBoat(solidMaterial(), { x: buildings.dock.x + 2, z: buildings.dock.z - 0.4, yaw: 0 });
   island.add(
-    details.group, festive.group, party.group, village.group, dancefloor.group, vintage.group, cave.group, beach.group,
+    ferry.boat, details.group, festive.group, party.group, village.group, dancefloor.group, vintage.group, cave.group, beach.group,
     roses.group, lanterns.group, lanterns.heavens,
     fauna.group,
     ground.group, water.fresh, buildings.group, flora.group,
@@ -140,18 +141,17 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   island.add(secrets.mesh);
   const spot = (id, name, x, z, r, yaw = 0) => ({ id, name, x, z, r, y: physics.heightAt(x, z), yaw });
   const from = (id, name, place, r = place.r, yaw = 0) => spot(id, name, place.x, place.z, r, yaw);
-  const { casa } = PLACES;
   // Os sítios pequenos vêm antes dos grandes que os contêm: o jogo fica com o primeiro que servir.
   const places = Object.fromEntries(
     [
-      spot('caixa', 'Caixa de cartão', casa.x + 2.4, casa.z + 4.4, 1.4),
-      spot('taca', 'Taça', casa.x - 1.5, casa.z + 4.8, 1.2),
-      spot('cama', 'Cama do gatinho', casa.x - 2.7, casa.z + 4.4, 1.2),
+      spot('caixa', 'Caixa de cartão', BOX.x, BOX.z, 1.4),
       spot('banca', 'Banca', PLACES.praca.x + 3.2, PLACES.praca.z + 2.1, 2, 1.24),
       spot('quadro', 'Quadro da ilha', buildings.board.x, buildings.board.z, 2),
-      from('casa', 'Casa', casa, 8),
+      // Quem constrói muda-as de sítio: src/build/index.js.
+      spot('horta', 'Horta', HOME.x + 9, HOME.z + 3, 3),
+      spot('casa', 'Casa', HOME.x, HOME.z, 8),
+      from('coreto', 'Coreto', PLACES.coreto, 4.5),
       from('praca', 'Praça do Novelo', PLACES.praca),
-      from('horta', 'Horta', PLACES.horta),
       from('lago', 'Lagoa dos Nenúfares', PLACES.lagoa, 18),
       from('bosque', 'Pinhal dos Cogumelos', PLACES.clareira),
       from('cafe', 'Café da Maré', PLACES.cafe, 5, PLACES.cafe.yaw),
@@ -159,7 +159,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('praia', 'Praia', PLACES.praia),
       spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
       from('roseiral', 'Jardim das Rosas', PLACES.roseiral, 7),
-      from('aldeia', 'Aldeia dos Bichos', PLACES.aldeia, 8.5),
+      from('aldeia', 'Roda dos Bichos', PLACES.aldeia, 8.5),
       from('balao', 'Balão da Ilha', PLACES.balao, 4.5),
       from('pista', 'Pista de Dança', PLACES.pista),
       from('lanternas', 'Miradouro das Lanternas', PLACES.lanternas),
@@ -293,6 +293,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
 
     grass.update(playerPos);
     homeland.update(elapsed, light.night);
+    ferry.rock(elapsed);
     flora.update(anchor, season);
     woodlife.update(dt, elapsed, season, playerPos, light.night, wet);
     festive.update(elapsed, season.winter, light.night);
@@ -321,16 +322,22 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   update(0);
 
   const islands = {
-    comum: { id: 'comum', x: 0, z: 0 },
+    comum: { id: 'comum', x: 0, z: 0, dock: buildings.dock },
     /** `build` é meio lado do quadrado plano, à altura `level`, com cantos em metros inteiros. */
-    minha: { id: 'minha', ...HOME, dock: homeland.dock, spawn: { x: HOME.x, z: HOME.z + HOME.build - 2, yaw: Math.PI } },
+    minha: { id: 'minha', ...HOME, dock: homeland.dock },
   };
+
+  const islandAt = (x) => (terrain.isHome(x) && !interiors.roomAt(x) ? islands.minha : islands.comum);
 
   return {
     party,
     islands,
     /** A ilha onde fica `x`: `comum` ou `minha`. */
-    islandAt: (x) => (terrain.isHome(x) && !interiors.roomAt(x) ? islands.minha : islands.comum),
+    islandAt,
+    /** Por onde se vai: o próprio sítio ou, se for na outra ilha, o cais desta. */
+    wayTo: (goal, from) => (goal && islandAt(goal.x) !== islandAt(from.x) ? islandAt(from.x).dock : goal),
+    /** A caixa do gatinho, enquanto lá está. */
+    kittenBox: homeland.box,
     /** Onde se constrói não nasce relva nem flores: recebe os quadrados cobertos, por canto. */
     setCovered(cells) {
       const covered = new Set(cells.map(({ x, z }) => `${x},${z}`));
@@ -346,15 +353,13 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     freshLevel: FRESH_LEVEL,
     surfaceAt: terrain.surfaceAt,
     biomeAt: terrain.biomeAt,
-    spawn: { x: casa.x, z: casa.z + 8, y: physics.heightAt(casa.x, casa.z + 8), yaw: 0 },
+    spawn: { x: HOME.x, z: HOME.z + 8.5, y: HOME.level, yaw: 0 },
     places,
     /** Portas de fora e de dentro; `to` é onde se aparece do outro lado. */
     doors: interiors.doors,
     rooms: interiors.rooms,
     roomAt: interiors.roomAt,
     /** A casa-toco começa abandonada (false) e fica arranjada (true). */
-    /** Pinta uma sala: `{ wall, pattern, second, floor, rug, bed }`. */
-    setRoomStyle: (id, style) => interiors.rooms[id].restyle(style),
     setRoomReady: (id, ready) => (interiors.rooms[id].ready = ready),
     habitats,
     pickups: pickups.list,

@@ -1,4 +1,5 @@
-import { normalizeHome } from '../items/home.js';
+import { cleanPlan } from '../build/plan.js';
+import { cleanGarden } from '../items/garden.js';
 import { normalizeLook } from '../player/look.js';
 
 /** Letras e números que não se confundem ao ditar o código. */
@@ -59,7 +60,8 @@ export const cleanPerson = (v, SPECIES) => ({ name: cleanName(v?.name), look: no
 export function cleanIsland(v, types) {
   return {
     decor: cleanDecor(v?.decor, types),
-    home: normalizeHome(v?.home),
+    build: cleanPlan(v?.build),
+    garden: cleanGarden(v?.garden),
     clock: { day: Math.round(num(v?.clock?.day, 1, 1e6, 1)), hour: num(v?.clock?.hour, 0, 23.99, 9) },
     guesthouse: { ready: v?.guesthouse?.ready === true, day: 0 },
     party: (Array.isArray(v?.party) ? v.party : []).slice(0, 8).map((n) => text(n, 28)).filter(Boolean),

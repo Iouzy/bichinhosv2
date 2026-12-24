@@ -46,6 +46,7 @@ export function cleanPlan(v) {
     floors: each(v?.floors, CELL, (f) => ({ ...paint(f, FLOORS, '#c98a4b'), y: Number.isFinite(f?.y) ? Math.min(40, Math.max(-2, f.y)) : 0 })),
     walls: each(v?.walls, EDGE, (w) => (Object.hasOwn(EDGES, w?.k ?? '') ? { k: w.k, a: paint(w.a, WALLS, EDGES[w.k].color ?? '#fff4e2'), b: paint(w.b, WALLS, EDGES[w.k].color ?? '#fff4e2'), ...(w.k === 'porta' ? { c: color(w.c, '#c8553d') } : {}) } : null)),
     roofs: each(v?.roofs, CELL, (r) => ({ c: color(r?.c, '#d8654c') })),
+    plots: each(v?.plots, CELL, () => ({})),
     hearths: each(v?.hearths, CELL, (h) => ({ yaw: [0, 1, 2, 3].includes(h?.yaw) ? h.yaw : 0 })),
   };
 }

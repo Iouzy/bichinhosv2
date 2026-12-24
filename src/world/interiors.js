@@ -9,7 +9,7 @@ import { PLACES } from './layout.js';
 import { solidMaterial } from './materials.js';
 
 // As salas ficam longe da ilha, numa fila ao longo de X. Só se desenha aquela onde se está.
-const FIRST_X = 1000;
+const FIRST_X = 1060;
 const SPACING = 60;
 const HEIGHT = 3;
 
@@ -195,72 +195,6 @@ const WEST = Math.PI / 2;
 const EAST = -Math.PI / 2;
 
 const ROOMS = {
-  casa: {
-    name: 'Casa', shape: { hw: 5, hd: 4.3 }, wall: ['#f3d9b0', '#fdeccb'], floor: '#c08d5c', door: '#3f8f8a', lamp: '#ffd49a',
-    owner: null,
-    spots: {
-      espelho: { x: -3.9, z: 1.5, yaw: EAST },
-      cama: { x: -2.5, z: -1.9, yaw: EAST },
-      estante: { x: -3.1, z: -3.3, yaw: Math.PI },
-      bichos: { x: 3.1, z: 2.4, yaw: 0.8 },
-    },
-    against: [[NORTH, 0, 0.35, 0.95, 0.4], [NORTH, -3.1, 0.2, 0.9, 0.22], [WEST, 1.9, 1.05, 0.68, 1.1], [EAST, -1.2, 0.38, 1.7, 0.42], [WEST, -1.5, 0.2, 0.5, 0.25]],
-    furnish({ wall, inside, block }) {
-      wall(NORTH, (b) => {
-        hearth(b, { x: 0 });
-        shelf(b, { x: -3.1, w: 1.7, rows: 4 });
-        roundWindow(b, { x: 2.6 });
-        frame(b, { x: -1.55, y: 2.1, color: '#8fc7c4', mark: catFace(b, '#f4a259') });
-        yarnBall(b, 0.6, 1.5, 0.4, 0.13, ['#e8506a', '#ff97a2'], 7);
-        b.lathe([[0.09, 1.37], [0.12, 1.5], [0.05, 1.66]], '#4d9ea8', { x: -0.55, z: 0.4 });
-      });
-      wall(WEST, (b) => {
-        bed(b, { x: 1.9, blanket: this.style?.bed ?? '#e8685f', stripe: '#ffd9a0' });
-        roundWindow(b, { x: 0.2 });
-        // Espelho de corpo inteiro.
-        b.add(new THREE.CircleGeometry(0.5, 32), '#dff3f5', { x: -1.5, y: 1.15, z: 0.24, s: [0.85, 1.9, 1] });
-        b.add(new THREE.CircleGeometry(0.5, 32), '#ffffff', { x: -1.6, y: 1.35, z: 0.245, rz: 0.5, s: [0.12, 1.2, 1] });
-        b.add(new THREE.TorusGeometry(0.5, 0.07, 10, 36), '#d9a441', { x: -1.5, y: 1.15, z: 0.22, s: [0.85, 1.9, 1] });
-        for (const side of [-1, 1]) b.add(new THREE.ConeGeometry(0.13, 0.24, 4), '#d9a441', { x: -1.5 + side * 0.22, y: 2.17, z: 0.22, s: [1, 1, 0.4] });
-        b.box(0.8, 0.1, 0.45, WOOD_DARK, { x: -1.5, y: 0.08, z: 0.24 });
-        plantPot(b, -3.2, 0.6, 1.4);
-      });
-      wall(EAST, (b) => {
-        b.box(3.3, 0.8, 0.7, '#6fa8a0', { x: -1.2, y: 0.4, z: 0.36 });
-        b.box(3.4, 0.08, 0.8, '#f1dfc0', { x: -1.2, y: 0.84, z: 0.38 });
-        for (let i = 0; i < 4; i++) {
-          b.box(0.72, 0.58, 0.04, '#82bdb4', { x: -2.42 + i * 0.81, y: 0.42, z: 0.72 });
-          b.ball(0.035, '#f2c14e', { x: -2.15 + i * 0.81, y: 0.6, z: 0.76, sides: 10 });
-        }
-        b.lathe([[0.2, 0.88], [0.24, 1.0], [0.21, 1.14], [0.02, 1.2]], '#e4604e', { x: -2.1, z: 0.4 });
-        b.cylinder(0.2, 0.13, 0.13, CREAM, { x: -0.5, y: 0.95, z: 0.4 });
-        for (let i = 0; i < 4; i++) b.ball(0.075, ['#e2503f', '#f4b53d', '#7db54a', '#e2503f'][i], { x: -0.58 + (i % 2) * 0.14, y: 1.04, z: 0.34 + (i >> 1) * 0.12, sides: 12 });
-        shelf(b, { x: -1.2, y: 1.45, w: 1.7, rows: 1, kind: 'frascos' });
-        roundWindow(b, { x: 1.6 });
-      });
-      inside((b) => {
-        const main = this.style?.rug ?? '#c9405a';
-        rug(b, 1.75, [main, '#f7dcc2', tint(main, 0.25), '#f7dcc2', tint(main, 0.5)]);
-        armchair(b, { x: 1.9, z: -3.2, ry: -0.5, color: '#4d8f9c', top: '#8cc7cc' });
-        // Torre do gato: um pilar de corda com poleiros.
-        b.box(0.95, 0.1, 0.95, WOOD, { x: 4.1, y: 0.05, z: 3.2 });
-        b.cylinder(0.12, 0.12, 1.5, '#e2c491', { x: 4.1, y: 0.8, z: 3.2 });
-        for (let i = 0; i < 9; i++) b.add(new THREE.TorusGeometry(0.125, 0.02, 5, 18).rotateX(Math.PI / 2), '#c7a266', { x: 4.1, y: 0.2 + i * 0.15, z: 3.2 });
-        b.cylinder(0.42, 0.42, 0.12, '#e8685f', { x: 4.1, y: 1.58, z: 3.2, sides: 26 });
-        b.cylinder(0.3, 0.3, 0.1, '#ffd9a0', { x: 3.75, y: 0.85, z: 3.1, sides: 22 });
-        b.tube([[4.35, 1.55, 3.0], [4.4, 1.25, 2.95], [4.38, 1.05, 2.95]], 0.015, '#f7dcc2');
-        yarnBall(b, 4.38, 0.98, 2.95, 0.09, ['#4d9ea8', '#8cc7cc'], 6);
-        // Camas e taças para quem for chegando.
-        for (const [x, z, color] of [[4.25, 1.9, '#6fa8c9'], [2.7, 3.6, '#f0a04b'], [4.3, 0.95, '#8b6bd1']]) {
-          b.add(new THREE.TorusGeometry(0.36, 0.13, 10, 26).rotateX(Math.PI / 2), color, { x, y: 0.13, z });
-          b.cylinder(0.36, 0.36, 0.1, CREAM, { x, y: 0.09, z });
-        }
-        for (const [x, color] of [[1.75, '#e8685f'], [1.3, '#4d9ea8']]) b.cylinder(0.19, 0.15, 0.12, color, { x, y: 0.06, z: 3.85 });
-      });
-      block(1.9, -3.2, 0.6);
-      block(4.1, 3.2, 0.5);
-    },
-  },
 
   vizinho1: {
     name: 'Casa da Benedita', shape: { r: 4.1 }, wall: ['#e9b99c', '#fbe0c8'], floor: '#cfa27a', door: '#d98a3d', lamp: '#ffc98a',
@@ -751,7 +685,6 @@ const ROOMS = {
 
 /** Casa, orientação da porta e distância do centro a que se fica diante dela. */
 const OUTSIDE = {
-  casa: [PLACES.casa, 0, 4],
   vizinho1: [PLACES.vizinho1, 1.9, 3],
   vizinho2: [PLACES.vizinho2, -2.6, 3.7],
   farol: [PLACES.farol, -2.2, 3.1],
@@ -897,18 +830,6 @@ export function createInteriors() {
           finish(b, holder);
         },
       });
-    };
-
-    /** Muda as cores. A sala volta a montar-se da próxima vez que for desenhada. */
-    room.restyle = (style) => {
-      def.style = style;
-      def.wall = [style.wall, tint(style.wall, 0.3)];
-      def.floor = style.floor;
-      root.traverse((o) => o.geometry?.dispose());
-      root.clear();
-      room.walls = [];
-      room.spinning = [];
-      room.built = false;
     };
 
     const [place, yaw, distance] = OUTSIDE[id];

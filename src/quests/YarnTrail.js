@@ -41,7 +41,7 @@ export function createYarnTrail(game) {
     group,
     update(dt) {
       time += dt;
-      const goal = game.rooms.id ? null : game.guide ?? game.quests.now()?.target;
+      const goal = game.rooms.id || game.builder.active ? null : game.goal;
       const p = game.player.position;
       const dist = goal ? Math.hypot(goal.x - p.x, goal.z - p.z) : 0;
       // Chegaste aonde pediste para te levarem: o fio volta à história.

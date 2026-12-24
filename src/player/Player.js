@@ -13,7 +13,9 @@ export class Player {
     this.position = this.object.position;
     this.velocity = new THREE.Vector3();
     this.yaw = game.world.spawn.yaw;
-    const at = game.save.player ?? game.world.spawn;
+    // Quem gravou numa sala que já não existe acorda em casa.
+    const kept = game.save.player;
+    const at = kept && !(kept.x > 800 && !game.world.roomAt(kept.x)) ? kept : game.world.spawn;
     this.position.set(at.x, game.world.heightAt(at.x, at.z), at.z);
     this.object.rotation.y = this.yaw;
   }

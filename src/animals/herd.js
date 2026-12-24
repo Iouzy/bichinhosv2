@@ -15,7 +15,6 @@ import * as school from './life/tricks.js';
 const UP = new THREE.Vector3(0, 1, 0);
 const MAX_PER_SPECIES = 3;
 /** Caminhas do canto dos bichos, dentro de casa. */
-const PET_BEDS = [{ x: 1004.25, z: 1.9 }, { x: 1002.7, z: 3.6 }, { x: 1004.3, z: 0.95 }];
 const YARN_COLORS = ['#e4572e', '#3d8bd4', '#8a5cc7', '#e0a526'];
 const STAGES = { cria: 'Cria', jovem: 'Jovem', adulto: 'Adulto' };
 const FOOD_ICONS = { racao: '🥣', cenoura: '🥕', milho: '🌽', maca: '🍎', peixe: '🐟', biscoito: '🍪', concha: '🐚', baga: '🫐', flor: '🌼', cogumelo: '🍄' };
@@ -46,6 +45,7 @@ class Herd {
     this.last = new THREE.Vector3().copy(game.player.position);
     this.speed = 0;
     const box = game.world.places.caixa;
+    game.world.kittenBox.visible = !this.saved.list.some((a) => a.species === 'gatinho' && a.adopted) && !game.visit;
     // O cesto tem fundo: o gatinho senta-se à altura que o mundo indicar.
     this.boxLift = Math.max(0, (box.y ?? 0) - game.world.heightAt(box.x, box.z)) + 0.22;
 
@@ -78,7 +78,7 @@ class Herd {
     state.look ??= Object.keys(body.species.looks)[0];
     const habitat = this.habitats().find((h) => h.species === state.species);
     const box = world.places.caixa;
-    const home = state.adopted || !habitat ? { ...(world.places.casa ?? box), r: 6 } : habitat;
+    const home = state.adopted || !habitat ? { ...world.places.casa } : habitat;
     const animal = new Critter(this, state, body, home);
     if (!state.adopted && state.species === 'gatinho') {
       animal.boxed = true;
@@ -87,7 +87,7 @@ class Herd {
       animal.place(box.x, box.z);
       animal.position.y += this.boxLift;
     } else if (state.adopted && state.follow) this.fetch(animal, 1.2 + this.list.length * 0.4);
-    else if (state.x !== null && this.room(state) === null && !world.isWater(state.x, state.z)) animal.place(state.x, state.z);
+    else if (state.x !== null && this.room(state) === null && (!state.adopted || this.atHome(state)) && !world.isWater(state.x, state.z)) animal.place(state.x, state.z);
     else this.dropNear(animal, home, home.r * 0.6);
     // Quem anda à solta traz um pedacinho do fio perdido; em casa fica com um laço dessa cor.
     state.wear ??= { pescoco: { id: state.adopted ? 'laco' : 'fio', color: wool(state.species) } };
@@ -200,18 +200,31 @@ class Herd {
     const first = this.where === undefined;
     this.where = now;
     if (first && now === null) return;
-    const { rooms, places } = this.game.world;
+    for (const a of this.list) if (a.adopted && a.state.follow) {
+      a.quit();
+      this.fetch(a, 1.6);
+    }
+  }
+
+  /** De barco para a outra ilha: vai quem anda contigo; os outros voltam para casa. */
+  sail() {
     for (const a of this.list) {
       if (!a.adopted) continue;
-      // Quem não anda contigo está na sua casinha da aldeia, ou lá dentro de casa quando tu lá estás.
-      if (!a.state.follow && now !== null && now !== 'casa') continue;
-      a.quit();
-      if (a.state.follow) { this.fetch(a, 1.6); continue; }
-      const at = rooms.casa.spots.bichos;
-      a.home = now === 'casa' ? { x: at.x, z: at.z, r: 1.2 } : this.game.spots?.homeOf?.(a) ?? { x: places.casa.x, z: places.casa.z, r: 6 };
-      this.dropNear(a, a.home, a.home.r * 0.6);
-      a.stop();
+      if (a.state.follow) {
+        a.quit();
+        a.stop();
+        this.fetch(a, 1.4);
+      } else if (!this.atHome(a.position)) this.sendHome(a);
     }
+  }
+
+  atHome({ x }) { return this.game.world.islandAt(x).id === 'minha'; }
+
+  sendHome(animal) {
+    animal.quit();
+    animal.home = this.game.spots?.homeOf?.(animal) ?? { ...this.game.world.places.casa };
+    this.dropNear(animal, animal.home, animal.home.r * 0.6);
+    animal.stop();
   }
 
   /** Um amigo livre por perto, para brincar. */
@@ -265,8 +278,7 @@ class Herd {
   }
 
   bedFor(animal) {
-    const mine = this.list.filter((a) => a.adopted && (this.where === 'casa' || !a.state.follow)).indexOf(animal);
-    if (this.where === 'casa') return PET_BEDS[mine] ? { ...PET_BEDS[mine], lift: 0.1 } : null;
+    const mine = this.list.filter((a) => a.adopted && !a.state.follow).indexOf(animal);
     // Caminhas e casotas que construíste: fica com a mais perto que ainda esteja livre.
     const reach = animal.state.follow ? 9 : 40;
     const free = (this.game.decor?.list ?? []).map((d) => d.item).filter((i) => (i.type === 'caminha' || i.type === 'casota')
@@ -282,8 +294,9 @@ class Herd {
     const beside = this.besideFriend(animal);
     if (beside) return beside;
     if (animal.state.follow) return null;
-    const bed = this.game.world.places.cama;
-    return bed && { x: bed.x + Math.sin(mine * 1.3 + 0.6) * 1.1, z: bed.z + Math.cos(mine * 1.3 + 0.6) * 1.1 };
+    // Sem cama própria, dorme-se em roda perto de casa.
+    const { x, z } = animal.home;
+    return { x: x + Math.sin(mine * 1.3 + 0.6) * 1.1, z: z + Math.cos(mine * 1.3 + 0.6) * 1.1 };
   }
 
   // ---- interface para o jogo -------------------------------------------------
@@ -440,7 +453,8 @@ class Herd {
       case 'adotar': {
         const wasWild = !animal.boxed;
         state.adopted = true; state.follow = true; animal.boxed = false; state.bond = Math.max(state.bond, 10);
-        animal.home = { ...this.game.world.places.casa, r: 6 };
+        if (state.species === 'gatinho') this.game.world.kittenBox.visible = false;
+        animal.home = { ...this.game.world.places.casa };
         if (wasWild) this.saved.arrivals[state.species] = this.game.clock.day + 1;
         else {
           // Salta da caixa para o teu lado, para onde há espaço.
@@ -497,7 +511,14 @@ class Herd {
       case 'ficar':
         state.follow = false;
         animal.stop();
-        this.game.notify(this.game.spots?.homeOf?.(animal) ? `${animal.name} vai para a sua casinha da aldeia. 🏡` : `${animal.name} fica por casa.`);
+        if (this.atHome(animal.position)) {
+          animal.home = this.game.spots?.homeOf?.(animal) ?? { ...this.game.world.places.casa };
+          this.game.notify(animal.home.village ? `${animal.name} vai para a sua casinha. 🏡` : `${animal.name} fica por casa.`);
+          break;
+        }
+        this.effects.burst('coracao', animal.body.above(), 5, { spread: 0.3 });
+        this.game.notify(`${animal.name} apanhou o barco para casa. ⛵`);
+        this.sendHome(animal);
         break;
       case 'seguir':
         state.follow = true;

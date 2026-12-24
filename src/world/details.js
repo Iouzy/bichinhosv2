@@ -302,7 +302,7 @@ const HIDDEN = [
   [PLACES.moinho.x + 1, PLACES.moinho.z - 3.6],
   [PLACES.farol.x + 3.4, PLACES.farol.z + 1.2],
   [PLACES.lagoa.x - 1.5, PLACES.lagoa.z - 8.6],
-  [PLACES.casa.x + 0.5, PLACES.casa.z - 4.6],
+  [PLACES.coreto.x + 0.5, PLACES.coreto.z - 4.6],
 ];
 
 export function createSecrets(heightAt) {

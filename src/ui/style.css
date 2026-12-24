@@ -155,9 +155,9 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap
 legend { font: 700 15px var(--titulo); padding: 0 0 6px; }
 #ui .cor { width: 44px; height: 44px; border-radius: 50%; }
 /* Guarda-roupa: painel ao lado (ou em baixo, ao alto), com a personagem à vista */
-.janela:has(.aspeto, .decorar) { background: none; place-items: stretch end; pointer-events: none; }
-.folha:has(.aspeto, .decorar) { width: min(430px, 46vw); max-height: none; pointer-events: auto; }
-.corpo:has(.aspeto, .decorar) { padding: 0; overflow: hidden; flex: 1; display: flex; min-height: 0; }
+.janela:has(.aspeto) { background: none; place-items: stretch end; pointer-events: none; }
+.folha:has(.aspeto) { width: min(430px, 46vw); max-height: none; pointer-events: auto; }
+.corpo:has(.aspeto) { padding: 0; overflow: hidden; flex: 1; display: flex; min-height: 0; }
 .aspeto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .separadores { display: flex; flex: none; gap: 4px; overflow-x: auto; padding: 10px 14px; scrollbar-width: thin; }
 #ui .separador { flex: none; display: grid; justify-items: center; gap: 1px; min-width: 68px; padding: 6px 8px; border-radius: 12px; background: none; font-size: 13px; font-weight: 650; }
@@ -177,9 +177,9 @@ input[type='range'] { width: 100%; min-width: 0; padding: 0; border: 0; backgrou
 .retrato { width: calc(100% + 10px); margin: 0 -5px; height: auto; aspect-ratio: 15 / 22; background: #dcefec; }
 #ui .conjunto .fechar { position: absolute; top: 0; right: 0; }
 @media (orientation: portrait) {
-  .janela:has(.aspeto, .decorar) { place-items: end stretch; padding: 0; }
-  .folha:has(.aspeto, .decorar) { width: 100%; height: 54vh; border-radius: 20px 20px 0 0; }
-  .folha:has(.aspeto, .decorar) header { padding: 8px 10px 6px 18px; }
+  .janela:has(.aspeto) { place-items: end stretch; padding: 0; }
+  .folha:has(.aspeto) { width: 100%; height: 54vh; border-radius: 20px 20px 0 0; }
+  .folha:has(.aspeto) header { padding: 8px 10px 6px 18px; }
 }
 
 .partilha { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--tinta); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }

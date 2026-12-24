@@ -9,6 +9,7 @@ export const TOOLS = {
   telhado: { name: 'Telhado', icon: '⛺', how: 'area', text: 'Arrasta por cima do que queres tapar' },
   lareira: { name: 'Lareira', icon: '🔥', how: 'toque', text: 'Toca ao pé de uma parede. A chaminé sai pelo telhado' },
   mobilia: { name: 'Mobília', icon: '🛋️', how: 'mobilia', text: 'Escolhe uma peça e arrasta-a para o sítio' },
+  horta: { name: 'Horta', icon: '🥕', how: 'area', text: 'Arrasta para lavrar a terra em quadrados. Depois semeia-se a pé' },
   quintal: { name: 'Quintal', icon: '🌳', how: 'linha', kinds: ['vedacao', 'portao', 'muro', 'sebe'], text: 'Arrasta para vedar. O portão põe-se com um toque' },
   pintar: { name: 'Pintar', icon: '🎨', how: 'toque', text: 'Toca numa parede ou no chão' },
   apagar: { name: 'Apagar', icon: '🧽', how: 'area', kinds: ['tudo', 'paredes', 'chao', 'telhado'], text: 'Toca numa coisa, ou arrasta para apagar tudo o que está dentro' },
@@ -156,9 +157,15 @@ export function createBuilder(game) {
     const lay = (k) => {
       const { x, z } = parse(k);
       const y = plan.floors[k]?.y ?? floorLevel(plan, x, z, world.groundAt);
-      if (y !== null) plan.floors[k] = { ...finish.chao, y };
+      if (y === null) return;
+      plan.floors[k] = { ...finish.chao, y };
+      delete plan.plots[k];
     };
     if (tool === 'chao') cells.forEach(lay);
+    if (tool === 'horta') for (const k of cells) {
+      const { x, z } = parse(k);
+      if (!plan.floors[k] && floorLevel({ floors: {} }, x, z, world.groundAt) !== null) plan.plots[k] = {};
+    }
     if (tool === 'telhado') for (const k of cells) plan.roofs[k] = { ...finish.telhado };
     if (tool === 'parede' || tool === 'quintal') for (const k of edges) wall(plan, k, kind);
     if (tool === 'divisao') {
@@ -189,7 +196,10 @@ export function createBuilder(game) {
           if (one) continue;
         }
         if (kind === 'telhado' || (kind === 'tudo' && !one)) delete plan.roofs[k];
-        if (kind === 'chao' || kind === 'tudo') delete plan.floors[k];
+        if (kind === 'chao' || kind === 'tudo') {
+          delete plan.floors[k];
+          delete plan.plots[k];
+        }
       }
     }
     if (tool === 'pintar') brush(plan, cells, edges);
@@ -307,6 +317,7 @@ export function createBuilder(game) {
       game.camera.clearViewOffset();
       // Quem ficou emparedado sai para o lado livre.
       world.resolve(game.player.position, 0.3);
+      game.garden.tidy();
       game.persist();
       game.events.emit('obra:fechou');
     },

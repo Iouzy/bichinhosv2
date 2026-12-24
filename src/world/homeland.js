@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HOME, SEA_LEVEL } from './layout.js';
 import { Builder } from './builder.js';
+import { cardboardBox, yarnBall } from './buildings.js';
 import { solidMaterial } from './materials.js';
 import { clamp01, createNoise, lerp, smoothstep } from './noise.js';
 import { createRelief } from './relief.js';
@@ -11,6 +12,7 @@ const WOOD_DARK = '#5e4031';
 const ROPE = '#d9c08f';
 const HILL = { x: -9, z: -43, r: 17, h: 5.5 };
 const PIER = 10;
+export const BOX = { x: HOME.x + 2, z: HOME.z + 3.4 };
 
 /**
  * O chão da ilha pessoal: um quadrado de relva completamente plano no meio, para as paredes assentarem
@@ -128,10 +130,18 @@ export function createHomeland(terrain, colliders, decks) {
   for (let i = 0; i <= PIER; i += 2.5) for (const side of [-1, 1]) b.cylinder(0.12, 0.14, 3.6, WOOD_DARK, { x: side * 1.1, y: level - 1.2, z: i, sides: 10 });
   decks.push({ x: HOME.x, z: start + PIER / 2, yaw: 0, hw: 1.1, hl: PIER / 2 + 0.2, height: () => level });
 
-  const dock = { x: HOME.x, z: start + PIER - 2.5, r: 2.2 };
+  const dock = { x: HOME.x, z: start + PIER - 2.5, r: 2.2, yaw: Math.PI };
   const { boat, rock } = mooredBoat(material, { x: HOME.x + 2.15, z: dock.z - 0.4, yaw: 0 });
   b.tube([[1.1, level + 0.35, PIER - 2.5], [1.5, 0.75, PIER - 2.2], [2.15, 0.5, PIER - 1.1]], 0.03, ROPE);
   group.add(boat);
+
+  // A caixa onde aparece o gatinho. Vai-se embora quando ele já tiver casa.
+  const card = new Builder().at(BOX.x, HOME.level, BOX.z);
+  cardboardBox(card, 0, 0, 0, 0.85);
+  yarnBall(card, 0.62, 0.17, 0.6, 0.18, ['#f06a7a', '#ff8d95'], 7);
+  yarnBall(card, -0.6, 0.14, 0.66, 0.14, ['#5bb0c4', '#86d0de'], 7);
+  const box = card.build(material, material);
+  group.add(box);
 
   // Lanterna à entrada do cais.
   const lamp = [HOME.x - 1.5, ground(HOME.x - 1.5, start - 0.6) + 2.2, start - 0.15];
@@ -148,6 +158,7 @@ export function createHomeland(terrain, colliders, decks) {
   return {
     group,
     dock,
+    box,
     lamp,
     update(time, night) {
       rock(time);

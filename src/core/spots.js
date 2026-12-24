@@ -508,7 +508,7 @@ export function createSpots(game) {
         { icon: '🏮', text: 'Lançar uma lanterna', place: lanternas, done: state.lit === tonight, later: !night && 'à noite' },
         { icon: '🎬', text: 'Ver o filme ao luar', place: places.cinema, done: save.film === clock.day, later: !night && 'à noite' },
       ];
-      if (homes.left() !== null) list.push({ icon: '🏡', text: homes.left() ? `Bater às portas da aldeia (faltam ${homes.left()})` : 'Bater às portas da aldeia', place: homes.next(game.player.position) ?? places.aldeia, done: !homes.left() });
+      if (homes.left() !== null) list.push({ icon: '🏡', text: homes.left() ? `Bater às portas das casinhas (faltam ${homes.left()})` : 'Bater às portas das casinhas', place: homes.next(game.player.position) ?? places.casa, done: !homes.left() });
       if (world.weather.stars > 0.3) list.unshift({ icon: '🌠', text: 'Pedir um desejo às estrelas', place: lanternas, done: state.done.estrelas === tonight });
       if (landed) list.unshift({ icon: '🌈', text: 'Procurar a ponta do arco-íris', place: rainbow.end, done: today('arcoiris') });
       return list.map((it) => ({ later: false, ...it, place: { r: 1, ...it.place } }));

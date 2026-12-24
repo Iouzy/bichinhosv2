@@ -18,7 +18,17 @@ export function createBuild(game) {
   // Tudo o que pergunta ao mundo por chão e obstáculos passa a contar com a casa.
   const resolve = world.resolve;
   world.heightAt = (x, z) => house.heightAt(x, z) ?? ground(x, z);
-  world.resolve = (pos, radius = 0.3) => house.resolve(resolve(pos, radius), radius);
+  world.resolve = (pos, radius = 0.3) => {
+    house.resolve(resolve(pos, radius), radius);
+    const { caixa } = world.places;
+    const [dx, dz] = [pos.x - caixa.x, pos.z - caixa.z];
+    const d = Math.hypot(dx, dz);
+    if (world.kittenBox.visible && d > 0.001 && d < radius + 0.62) {
+      pos.x = caixa.x + (dx / d) * (radius + 0.62);
+      pos.z = caixa.z + (dz / d) * (radius + 0.62);
+    }
+    return pos;
+  };
 
   world.groundAt = ground; // só o terreno, sem o que se construiu
 
@@ -39,9 +49,21 @@ export function createBuild(game) {
     if (near) glow.position.set(near.x + (at.x - near.x) * 0.3, near.y + 0.5, near.z + (at.z - near.z) * 0.3);
   }
 
+  /** Põe um sítio no meio dos quadrados que lhe pertencem. */
+  function settle(place, cells, def) {
+    const list = cells.length ? cells.map(parse) : [def];
+    place.x = list.reduce((sum, c) => sum + c.x + 0.5, 0) / list.length;
+    place.z = list.reduce((sum, c) => sum + c.z + 0.5, 0) / list.length;
+    place.r = Math.max(3, ...list.map((c) => Math.hypot(c.x + 0.5 - place.x, c.z + 0.5 - place.z) + 1.5));
+    place.y = ground(place.x, place.z);
+  }
+
   function changed() {
     house.setPlan(save.build);
+    settle(world.places.casa, Object.keys(save.build.floors), { x: home.x, z: home.z - 3 });
+    settle(world.places.horta, Object.keys(save.build.plots), { x: home.x + 9, z: home.z + 3 });
     world.setCovered(Object.keys({ ...save.build.floors, ...save.build.plots }).map(parse));
+    game.garden?.changed();
     game.decor?.settle();
   }
   changed();

@@ -46,9 +46,10 @@ export const CHAPTERS = [
     pages: ['A luzinha amarela foi para o prado. E no prado, toda a gente sabe, só vive quem gosta de cenouras.', 'Não se chega a casa de ninguém de mãos a abanar. Está na hora de mexer na terra.'],
     steps: [
       { text: 'Compra sementes na banca da praça', event: 'item:comprado', match: { kind: 'semente' }, place: 'banca', done: (g) => g.bag.count('semente') > 0 || g.bag.count('cenoura') > 0 },
-      { text: 'Semeia num canteiro da horta', event: 'horta:semeou', place: 'horta', done: (g) => g.bag.count('cenoura') > 0 },
+      { text: 'Faz uma horta na tua ilha: carrega em 🏗️ e escolhe Horta', event: 'obra', match: { tool: 'horta' }, place: 'horta', done: (g) => Object.keys(g.build?.plan.plots ?? {}).length > 0 || g.bag.count('cenoura') > 0 },
+      { text: 'Semeia cenouras na horta', event: 'horta:semeou', match: { kind: 'cenoura' }, place: 'horta', done: (g) => g.bag.count('cenoura') > 0 },
       { text: 'Rega o canteiro', event: 'horta:regou', place: 'horta', done: (g) => g.bag.count('cenoura') > 0 },
-      { text: 'Espera que cresçam e colhe as cenouras', event: 'horta:colheu', place: 'horta', done: (g) => g.bag.count('cenoura') > 0 },
+      { text: 'Espera que cresçam e colhe as cenouras', event: 'horta:colheu', match: { kind: 'cenoura' }, place: 'horta', done: (g) => g.bag.count('cenoura') > 0 },
     ],
   },
   {

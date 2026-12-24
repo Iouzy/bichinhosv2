@@ -3,7 +3,8 @@ import { bake } from '../player/bake.js';
 import { APPLIANCES, REFIT, BUILD_APPLIANCES } from './appliances.js';
 import { BUILD_FURNITURE, FURNITURE } from './furniture.js';
 import { missing } from './ladders.js';
-import { THICK } from '../build/plan.js';
+import { THICK, cell } from '../build/plan.js';
+import { createPetHome } from '../world/village.js';
 import { makeYarnBall } from '../quests/YarnTrail.js';
 
 /** Coisas que se constroem e se põem onde se quiser. `r` é o raio que ocupam, ou `w` × `d` se forem retangulares, `wall` o que se encosta à parede e `special` o que só se faz na bancada do Xavier. */
@@ -19,6 +20,10 @@ export const DECOR = {
 };
 for (const [type, d] of Object.entries(APPLIANCES)) DECOR[type] = { home: true, r: Math.hypot(d.w, d.d) / 2, ...d };
 for (const [type, d] of Object.entries(REFIT)) DECOR[type] = { ...DECOR[type], ...d };
+
+/** As casinhas dos bichos não se compram: chegam com eles. */
+const PET_HOMES = { gatinho: ['gatinho', '🐱'], coelho: ['coelho', '🐰'], pato: ['pato', '🦆'], ourico: ['ouriço', '🦔'], cachorro: ['cachorro', '🐶'], ovelha: ['ovelha', '🐑'], lontra: ['lontra', '🦦'], coruja: ['coruja', '🦉'], raposa: ['raposa', '🦊'], tartaruga: ['tartaruga', '🐢'] };
+for (const [id, [name, icon]] of Object.entries(PET_HOMES)) DECOR[`casinha:${id}`] = { name: `Casinha de ${name}`, icon, gift: true, cost: {}, r: 1.15, text: 'Um cantinho próprio, para o jardim' };
 
 const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
 
@@ -89,6 +94,7 @@ const BUILD = {
 
 export function buildDecor(type) {
   const g = new THREE.Group();
+  if (type.startsWith('casinha:')) return createPetHome(type.slice(8));
   BUILD[type](g);
   // Um móvel são dezenas de peças: junta-se tudo, menos o que se acende.
   return FURNITURE[type] || APPLIANCES[type] ? bake(g) : g;
@@ -130,6 +136,12 @@ export function createDecor(game) {
     group.add(object);
     list.push({ item, object, r: DECOR[item.type].r });
   }
+  // Tudo se põe na ilha de quem joga: o que estava na ilha comum volta para a arrecadação.
+  const { minha } = world.islands;
+  if (!game.visit) for (const item of saved.filter((d) => Math.abs(d.x - minha.x) > minha.size / 2)) {
+    saved.splice(saved.indexOf(item), 1);
+    if (DECOR[item.type]) game.save.gifts[item.type] = (game.save.gifts[item.type] ?? 0) + 1;
+  }
   for (const item of saved.filter((d) => DECOR[d.type])) spawn(item);
 
   // O que se constrói também é obstáculo para toda a gente.
@@ -153,6 +165,7 @@ export function createDecor(game) {
     return pos;
   };
 
+  const soil = (x, z) => !!game.build.plan.plots[cell(Math.floor(x), Math.floor(z))];
   const probe = new THREE.Vector3();
   /** Um móvel retangular cabe se nenhum ponto dele tocar em nada. */
   function boxFits({ x, z }, yaw, { w, d, flat }) {
@@ -163,7 +176,7 @@ export function createDecor(game) {
       const b = (j / nz - 0.5) * (d - 0.03);
       const px = x + a * cos + b * sin;
       const pz = z - a * sin + b * cos;
-      if (world.isWater(px, pz)) return false;
+      if (world.isWater(px, pz) || soil(px, pz)) return false;
       if (flat) continue;
       world.resolve(probe.set(px, 0, pz), 0.005);
       if (Math.hypot(probe.x - px, probe.z - pz) > 0.004) return false;
@@ -194,8 +207,8 @@ export function createDecor(game) {
   const snap = (v) => Math.round(v * 8) / 8;
 
   function fits(x, z, r, flat) {
-    if (flat) return !world.isWater(x, z);
-    if (world.isWater(x, z)) return false;
+    if (world.isWater(x, z) || soil(x, z)) return false;
+    if (flat) return true;
     world.resolve(probe.set(x, 0, z), r * 0.8);
     return Math.hypot(probe.x - x, probe.z - z) < 0.02;
   }
@@ -211,6 +224,7 @@ export function createDecor(game) {
   function begin(type, yaw = 0, moving = false, gift = false) {
     clearGhost();
     if (game.visit) return game.notify(`Esta ilha é de ${game.visit.owner}. Guarda as ideias para a tua!`);
+    if (world.islandAt(game.player.position.x).id !== 'minha') return game.notify('As tuas coisas põem-se na tua ilha. O barco está no cais. ⛵');
     game.fishing?.stop(); // com a cana na mão não se constrói
     const object = buildDecor(type);
     object.traverse((o) => {
