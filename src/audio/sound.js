@@ -10,6 +10,7 @@ export function createSound(game) {
   let stepPhase = 0;
   let last = 3;
   let rain = null;
+  let rainTone = null;
   let muted = !!game.save.muted;
 
   function unlock() {
@@ -36,6 +37,7 @@ export function createSound(game) {
       soft.type = 'bandpass';
       soft.frequency.value = 1800;
       soft.Q.value = 0.4;
+      rainTone = soft.frequency;
       rain = ctx.createGain();
       rain.gain.value = 0;
       source.connect(soft).connect(rain).connect(master);
@@ -70,6 +72,7 @@ export function createSound(game) {
     'animal:festas': () => tone(70, { length: 0.9, gain: 0.12, type: 'triangle', to: 64 }),
     'animal:comeu': () => [0, 0.14, 0.28].forEach((at) => tone(190, { at, length: 0.07, gain: 0.12, type: 'square', to: 90 })),
     'animal:brincou': () => chime([7, 12, 9, 14], 0.07),
+    'animal:truque': () => chime([9, 14, 12, 19], 0.06),
     'animal:adotado': () => chime([0, 4, 7, 12, 16], 0.1),
     'decor:pos': () => [0, 0.12].forEach((at) => tone(150, { at, length: 0.09, gain: 0.2, type: 'triangle', to: 80 })),
     'receita:feita': () => chime([4, 7, 11, 16], 0.08),
@@ -97,7 +100,10 @@ export function createSound(game) {
     },
     update() {
       if (!ctx || muted) return;
-      rain.gain.setTargetAtTime((game.world.weather?.rain ?? 0) * 0.16, ctx.currentTime, 0.6);
+      // A neve quase não se ouve: é um sopro grave.
+      const { rain: wet, snow } = game.world.weather;
+      rain.gain.setTargetAtTime(wet * 0.16 + snow * 0.07, ctx.currentTime, 0.6);
+      rainTone.setTargetAtTime(snow > wet ? 320 : 1800, ctx.currentTime, 0.6);
       const phase = Math.floor(game.player.person.phase / Math.PI);
       if (phase !== stepPhase && game.player.speed > 0.8) tone(110 + Math.random() * 25, { length: 0.06, gain: 0.045, type: 'triangle', to: 60 });
       stepPhase = phase;

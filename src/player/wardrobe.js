@@ -418,7 +418,7 @@ const BAG = {
 };
 
 /** Chapéus que tapam o cimo da cabeça: o cabelo por baixo tem de baixar. */
-export const COVERS = new Set(['palha', 'gorro', 'bone', 'boina', 'cartola', 'bruxa', 'cozinha', 'vaqueiro', 'coco']);
+export const COVERS = new Set(['palha', 'gorro', 'bone', 'boina', 'cartola', 'bruxa', 'cozinha', 'vaqueiro', 'coco', 'natal']);
 
 const HAT = {
   palha(h, it) {
@@ -498,6 +498,13 @@ const HAT = {
     crown.computeVertexNormals();
     put(h, crown, fabric(it, 8, 3, DOUBLE));
     put(h, ring(0.186, 0.014), plain(it.color2), 0, 0.01);
+  },
+  natal(h, it) {
+    const fluff = plain(it.color2, 1);
+    put(h, new THREE.SphereGeometry(R * 1.13, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), fabric(it, 8, 4), 0, -0.03);
+    for (const [x, y, z, r] of [[0.03, 0.17, -0.02, 0.105], [0.085, 0.215, -0.03, 0.075], [0.145, 0.215, -0.03, 0.055], [0.19, 0.18, -0.025, 0.042]]) put(h, ball(r), plain(it.color), x, y, z);
+    put(h, ball(0.048), fluff, 0.22, 0.13, -0.02);
+    for (let i = 0; i < 16; i++) put(h, ball(0.042, 12, 9), fluff, Math.sin(i * 0.3927) * R * 1.1, -0.025, Math.cos(i * 0.3927) * R * 1.1);
   },
   coco(h, it) {
     put(h, new THREE.SphereGeometry(0.193, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.95, 1), fabric(it, 8, 4, DOUBLE), 0, -0.015);

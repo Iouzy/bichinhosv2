@@ -47,7 +47,7 @@ export const SLOTS = {
   socks: { name: 'Meias', options: { [none]: 'Nenhumas', curtas: 'Curtas', joelho: 'Pelo joelho', collants: 'Collants' } },
   gloves: { name: 'Luvas', options: { [none]: 'Nenhumas', curtas: 'Curtas', compridas: 'Compridas', pulseiras: 'Pulseiras' } },
   bag: { name: 'Malas', options: { [none]: 'Nenhuma', mao: 'Mala de mão', tiracolo: 'A tiracolo', cesto: 'Cestinho' } },
-  hat: { name: 'Chapéus', options: { [none]: 'Nenhum', palha: 'Palha', gorro: 'Gorro', bone: 'Boné', boina: 'Boina', cartola: 'Cartola', bruxa: 'Mago', cozinha: 'Cozinha', flores: 'Coroa de flores', laco: 'Laço', orelhas: 'Orelhas de gato', coroa: 'Coroa', vaqueiro: 'Vaqueiro', coco: 'Coco', coelho: 'Orelhas de coelho', tiara: 'Tiara', fones: 'Auscultadores' } },
+  hat: { name: 'Chapéus', options: { [none]: 'Nenhum', palha: 'Palha', gorro: 'Gorro', bone: 'Boné', boina: 'Boina', cartola: 'Cartola', bruxa: 'Mago', cozinha: 'Cozinha', flores: 'Coroa de flores', laco: 'Laço', orelhas: 'Orelhas de gato', coroa: 'Coroa', vaqueiro: 'Vaqueiro', coco: 'Coco', coelho: 'Orelhas de coelho', tiara: 'Tiara', fones: 'Auscultadores', natal: 'Gorro de Natal' } },
   glasses: { name: 'Óculos', options: { [none]: 'Nenhuns', redondos: 'Redondos', quadrados: 'Quadrados', sol: 'De sol', coracao: 'Corações' } },
   neck: { name: 'Pescoço', options: { [none]: 'Nada', cachecol: 'Cachecol', gravata: 'Gravata', laco: 'Laço', colar: 'Colar', lenco: 'Lenço' } },
   ears: { name: 'Brincos', options: { [none]: 'Nenhuns', perolas: 'Pérolas', argolas: 'Argolas', estrelas: 'Estrelas' } },
