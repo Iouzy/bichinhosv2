@@ -57,6 +57,7 @@ export function findActions(game) {
   }
 
   out.push(...game.rooms.actions(pos), ...game.garden.actions(pos));
+  if (!game.visit && near(pos, places.quadro, 2)) out.push({ id: 'quadro', label: 'Ler o quadro da ilha', icon: '📌', run: () => game.hud.openPanel('quadro') });
   if (near(pos, places.banca, places.banca.r + 1)) out.push({ id: 'loja', label: 'Ver a banca', icon: '🧺', run: () => game.hud.openPanel('banca') });
   if (near(pos, places.cais, places.cais.r + 1) || near(pos, places.lago, places.lago.r + 2.5)) out.push(...game.fishing.actions());
   out.push(...game.cinema.actions(pos), ...game.spots.actions(pos));

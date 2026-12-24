@@ -1,6 +1,8 @@
 import { canMake } from '../items/recipes.js';
 import { FIRESIDE } from '../quests/fireside.js';
 import { CONSTELLATIONS, STARS } from '../world/lanterns.js';
+import { EGGS, STAGES } from '../world/festivals.js';
+import { SEASON_DAYS } from '../world/seasons.js';
 import { SWING } from '../world/details.js';
 import { FULL } from '../world/roses.js';
 
@@ -31,6 +33,14 @@ const SEA_GIFTS = [['concha', 2], ['madeira', 3], ['peixe', 1], ['novelo', 1], [
 const PAW = { bond: 40, coins: 15, all: 150 }; // amizade que acende uma pedra
 const PUMPKIN = { days: 4, coins: 30, gifts: { sopa: 2, semente: 4 } };
 const STAR_BOND = 3;
+const EGG_COINS = 25;
+const BUILT = { bond: 4, coins: 40 }; // o castelo ou o iglu prontos
+const NEWS = [
+  'Chegou a primavera! Há cinco ovos de lã por dia, escondidos perto dos caminhos. 🥚',
+  'Chegou o verão! Na praia há boa areia para um castelo. 🏰',
+  'Chegou o outono! Há um monte de folhas ao pé das abóboras, mesmo bom para saltar. 🍂',
+  'Chegou o inverno! Entre a casa e a praça há neve que chegue para um iglu. ❄️',
+];
 const VIEW = { fogueira: 1.9, termas: 0.75, baloico: 1.2 }; // de que lado fica a câmara
 const NIGHT = { from: 19.5, to: 5 };
 
@@ -41,11 +51,12 @@ const nightOf = ({ hour, day }) => (hour < NIGHT.to ? day - 1 : day);
 /** O que se faz com os bichos na fogueira, no café, no jardim de rosas, no miradouro, nas termas, no baloiço e no barco. */
 export function createSpots(game) {
   const { save, bag, clock, animals, events, world } = game;
-  const state = (save.spots = { tales: [], night: null, snack: null, tastes: {}, roses: {}, watered: {}, lanterns: 0, lit: null, done: {}, paws: [], pumpkin: 0, ...save.spots });
+  const state = (save.spots = { tales: [], night: null, snack: null, tastes: {}, roses: {}, watered: {}, lanterns: 0, lit: null, done: {}, paws: [], pumpkin: 0, season: null, ...save.spots });
   for (const [species, stage] of Object.entries(state.roses)) world.roses.grow(species, stage, true);
   world.lanterns.setCount(state.lanterns);
   for (const species of state.paws) world.stones.light(species, true);
   world.pumpkin.grow(state.pumpkin, true);
+  const { festivals } = world;
   let rising = null; // a lanterna que ainda vai a caminho do céu
   const { pedras, praia, vizinho3, fogueira, termas, baloico, barco, lanternas } = world.places;
   let rest = null; // onde estás sentado: { id, t } e, no baloiço, a altura e a fase
@@ -155,6 +166,93 @@ export function createSpots(game) {
       game.notify(`Deu sopa para todos! 🍲 +${PUMPKIN.gifts.sopa}, 🌱 +${PUMPKIN.gifts.semente}, +${PUMPKIN.coins} 🪙`);
       events.emit('abobora', { stage: 0 });
     } }];
+  }
+
+  /** Cada estação começa do zero, e na primavera há ovos novos todos os dias. */
+  function turnSeason(now = false) {
+    const index = Math.floor((clock.day - 1) / SEASON_DAYS);
+    const { season } = state;
+    if (season?.index === index && season.day === clock.day && !now) return;
+    const same = season?.index === index;
+    state.season = { index, day: clock.day, eggs: season?.day === clock.day ? season.eggs : [], built: same ? season.built : 0 };
+    festivals.layEggs(clock.day, state.season.eggs);
+    festivals.castle.build(state.season.built, now);
+    festivals.igloo.build(state.season.built, now);
+    if (!same && !now) game.notify(NEWS[index % NEWS.length]);
+  }
+  turnSeason(true);
+
+  function seasonal(pos) {
+    const near = (p, r) => Math.hypot(p.x - pos.x, p.z - pos.z) < r;
+    switch (world.season.id) {
+      case 'primavera': {
+        const egg = festivals.eggs.find((e) => !e.found && near(e, 1.8));
+        return egg ? [{ id: 'ovo', label: 'Apanhar o ovo de lã', icon: '🥚', run: () => findEgg(egg) }] : [];
+      }
+      case 'verao':
+        return near(festivals.castle, 3.6) ? raise(festivals.castle, 'o castelo de areia', '🏰') : [];
+      case 'outono':
+        if (!near(festivals.leaves, 2) || state.done.folhas === clock.day) return [];
+        return [{ id: 'folhas', label: 'Saltar para as folhas', icon: '🍂', run: jumpIn }];
+      default:
+        return near(festivals.igloo, 3.8) ? raise(festivals.igloo, 'o iglu', '❄️') : [];
+    }
+  }
+
+  function findEgg(egg) {
+    egg.found = true;
+    state.season.eggs.push(egg.id);
+    const n = state.season.eggs.length;
+    game.player.face(egg);
+    game.player.play('apanhar');
+    if (n === EGGS) {
+      game.addCoins(EGG_COINS);
+      bag.add('novelo', 1);
+      for (const a of company()) closer(a, 2);
+      game.notify(`Encontraste os ${EGGS} ovos de hoje! +${EGG_COINS} 🪙 e um novelo 🧶`);
+    } else game.notify(`Ovo de lã ${n} de ${EGGS}. Os outros estão perto dos caminhos.`);
+    events.emit('ovo', { n });
+  }
+
+  /** Constrói-se uma parte por dia; a última é festa para todos. */
+  function raise(site, what, icon) {
+    const { season } = state;
+    if (season.built === STAGES || state.done.obra === clock.day) return [];
+    return [{ id: 'obra', label: season.built ? `Continuar ${what}` : `Começar ${what}`, icon, run: () => {
+      state.done.obra = clock.day;
+      season.built += 1;
+      site.build(season.built);
+      game.player.face(site);
+      game.player.play('apanhar');
+      const ready = season.built === STAGES;
+      const friends = company();
+      for (const a of friends) {
+        closer(a, ready ? BUILT.bond : 1);
+        comfort(a, 'diversao', 20);
+        if (ready) animals.effects.burst('coracao', a.body.above(), 8, { spread: 0.35 });
+      }
+      if (ready) game.addCoins(BUILT.coins);
+      game.notify(ready ? `Está pronto ${what}! Fica até ao fim da estação. +${BUILT.coins} 🪙` : `Está a ficar bonito ${what} (${season.built}/${STAGES}). Amanhã há mais.`);
+      events.emit('obra', { id: world.season.id, stage: season.built });
+    } }];
+  }
+
+  function jumpIn() {
+    const { player } = game;
+    state.done.folhas = clock.day;
+    player.position.x = festivals.leaves.x;
+    player.position.z = festivals.leaves.z;
+    player.position.y += 1.2;
+    player.play('acenar');
+    festivals.jump();
+    for (const a of company()) {
+      animals.fetch(a, 1.3);
+      a.body.play('saltar');
+      closer(a, 2);
+      comfort(a, 'diversao', 35);
+    }
+    game.notify('Folhas por todo o lado! 🍂');
+    events.emit('folhas', { friends: company().length });
   }
 
   /** Em noite de chuva de estrelas pede-se um desejo num sítio de onde se veja bem o céu. */
@@ -287,6 +385,7 @@ export function createSpots(game) {
   return {
     update(dt) {
       lookUp();
+      turnSeason();
       if (rest && !game.player.seat) leave();
       if (rest) {
         rest.t += dt;
@@ -306,15 +405,46 @@ export function createSpots(game) {
         if (near) return stone(near);
       }
       if (Math.hypot(world.pumpkin.x - pos.x, world.pumpkin.z - pos.z) < 2.7) return pumpkin();
-      const sky = wish(pos);
-      if (sky.length) return [...sky, ...nook(pos)];
-      return nook(pos);
+      // Na ilha de outra pessoa fica-se a gozar os sítios, sem mexer no que é dela.
+      if (game.visit) return nook(pos).filter((a) => ['fogueira', 'termas', 'baloico'].includes(a.id));
+      return [...wish(pos), ...seasonal(pos), ...nook(pos)];
     },
     /** O que se faz já sentado. */
     seated() {
       if (rest?.id === 'baloico' && rest.high < RIDE.most) return [{ id: 'balancar', label: 'Mais alto!', icon: '🌸', run: () => (rest.high = Math.min(RIDE.most, rest.high + 0.16)) }];
       if (rest?.id !== 'fogueira' || !isNight(clock) || state.night === nightOf(clock)) return [];
       return [{ id: 'historia', label: 'Ouvir a história desta noite', icon: '📖', run: tell }];
+    },
+    /** O que há hoje para fazer na ilha: `{ icon, text, place, done, later }`; `later` diz quando se pode. */
+    agenda() {
+      const { places } = world;
+      const today = (id) => state.done[id] === clock.day;
+      const night = isNight(clock);
+      const tonight = nightOf(clock);
+      const dry = world.roses.bushes.filter((b) => state.watered[b.species] !== clock.day && animals.list.some((a) => a.adopted && a.species === b.species));
+      const { built, eggs } = state.season;
+      const building = (site, what, icon) => ({ icon, text: built === STAGES ? `Está pronto ${what}` : `Construir ${what} (${built}/${STAGES})`, place: { x: site.x, z: site.z, r: 2 }, done: built === STAGES || today('obra') });
+      const season = {
+        primavera: () => ({ icon: '🥚', text: `Procurar ovos de lã (${eggs.length}/${EGGS})`, place: festivals.eggs.find((e) => !e.found), done: eggs.length === EGGS }),
+        verao: () => building(festivals.castle, 'o castelo de areia', '🏰'),
+        outono: () => ({ icon: '🍂', text: 'Saltar para o monte de folhas', place: { ...festivals.leaves, r: 1 }, done: today('folhas') }),
+        inverno: () => building(festivals.igloo, 'o iglu', '❄️'),
+      }[world.season.id]();
+      const list = [
+        season,
+        { icon: '🌹', text: 'Tratar das roseiras', place: places.roseiral, done: !dry.length },
+        { icon: '🥤', text: 'Lanchar um batido com os bichos', place: places.cafe, done: state.snack === clock.day },
+        { icon: '🌊', text: 'Ver o que o mar trouxe', place: barco, done: today('barco') },
+        { icon: '💎', text: 'Apanhar um cristal e pedir um desejo', place: places.gruta, done: save.crystalDay === clock.day && save.wishDay === clock.day },
+        { icon: '♨️', text: 'Tomar banho nas termas', place: termas, done: today('termas') },
+        { icon: '🌸', text: 'Andar de baloiço', place: baloico, done: today('baloico') },
+        { icon: '🎃', text: state.pumpkin === PUMPKIN.days ? 'Colher a abóbora gigante' : 'Regar a abóbora gigante', place: { x: world.pumpkin.x, z: world.pumpkin.z, r: 1.5 }, done: today('abobora') },
+        { icon: '🔥', text: 'Ouvir uma história à fogueira', place: fogueira, done: state.night === tonight, later: !night && 'à noite' },
+        { icon: '🏮', text: 'Lançar uma lanterna', place: lanternas, done: state.lit === tonight, later: !night && 'à noite' },
+        { icon: '🎬', text: 'Ver o filme ao luar', place: places.cinema, done: save.film === clock.day, later: !night && 'à noite' },
+      ];
+      if (world.weather.stars > 0.3) list.unshift({ icon: '🌠', text: 'Pedir um desejo às estrelas', place: lanternas, done: state.done.estrelas === tonight });
+      return list.map((it) => ({ later: false, ...it, place: { r: 1, ...it.place } }));
     },
     /** As histórias já ouvidas, para reler no diário. */
     tales: () => FIRESIDE.filter((t) => state.tales.includes(t.id)),

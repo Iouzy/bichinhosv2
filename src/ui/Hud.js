@@ -434,6 +434,23 @@ export class Hud {
     } })))];
   }
 
+  /** Tudo o que há para fazer hoje, e quem quiser é levado até lá pelo fio. */
+  panel_quadro() {
+    const { game } = this;
+    const list = game.spots.agenda().sort((a, b) => a.done - b.done || !!a.later - !!b.later);
+    const left = list.filter((it) => !it.done).length;
+    return ['Quadro da ilha', [
+      el('p', {}, left ? 'O que há para fazer hoje com os teus bichos. Nada foge: amanhã há outra vez.' : 'Hoje fizeste tudo o que a ilha tinha para dar. Amanhã há mais!'),
+      el('ul.lista', {}, list.map((it) => el('li', {}, el('span.grande', {}, it.icon),
+        el(it.done ? 'span.nome.cumprido' : 'span.nome', {}, el('b', {}, it.text), it.later && !it.done && el('small', {}, `Só ${it.later}`)),
+        it.done ? el('span', { 'aria-label': 'Feito' }, '✓') : button('Leva-me', () => {
+          game.guide = it.place;
+          this.closePanel();
+          this.toast('🧶 Segue o fio.');
+        }, 'botao', { 'aria-label': `Leva-me: ${it.text}` })))),
+    ]];
+  }
+
   panel_cafe() {
     const { bag, spots } = this.game;
     const tastes = spots.tastes();
@@ -595,7 +612,7 @@ export class Hud {
   panel_mapa() {
     const canvas = el('canvas.mapa', { width: 720, height: 720, role: 'img', 'aria-label': 'Mapa da ilha' });
     drawMap(canvas, this.game);
-    return ['Mapa', [canvas, el('p.legenda', {}, '🔴 tu · ⭐ próximo passo · 🐾 os teus bichos')]];
+    return ['Mapa', [canvas, !this.game.visit && button('📌 O que há para fazer hoje', () => this.openPanel('quadro')), el('p.legenda', {}, '🔴 tu · ⭐ próximo passo · 🐾 os teus bichos')]];
   }
 
   panel_opcoes() {
