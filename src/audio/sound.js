@@ -167,6 +167,7 @@ export function createSound(game) {
       const phase = Math.floor(game.player.person.phase / Math.PI);
       if (phase !== stepPhase && game.player.speed > 0.8) tone(110 + Math.random() * 25, { length: 0.06, gain: 0.045, type: 'triangle', to: 60 });
       stepPhase = phase;
+      if (game.homeCinema.live) return void (nextNote = ctx.currentTime + 1); // está a dar um filme
       const disc = TRACKS[track];
       if (disc.chords) {
         // Marca-se um pouco à frente, para o compasso não depender dos fotogramas.

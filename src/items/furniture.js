@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SCREEN } from '../core/homeCinema.js';
 
 /**
  * Móveis para a casa, pagos em moedas. `seat` é a altura do assento e `flat`
@@ -18,6 +19,7 @@ export const FURNITURE = {
   tapeteGato: { name: 'Tapete de gato', icon: '🐱', home: true, flat: true, cost: { moedas: 28 }, r: 0.9, text: 'Tem orelhas e tudo' },
   giradiscos: { name: 'Gira-discos', icon: '🎶', home: true, use: 'discos', cost: { moedas: 35 }, r: 0.45, text: 'Muda a música da ilha' },
   televisao: { name: 'Televisão antiga', icon: '📺', home: true, glow: true, cost: { moedas: 40 }, r: 0.5, text: 'Só dá filmes de gatinhos' },
+  cinemaCasa: { name: 'Cinema em casa', icon: '🎬', home: true, cost: { moedas: 60 }, r: 0.95, text: 'Um ecrã grande para verem filmes na Partilha' },
   telefone: { name: 'Telefone de disco', icon: '☎️', home: true, cost: { moedas: 22 }, r: 0.32, text: 'Na mesinha, com fio e tudo' },
   arcade: { name: 'Máquina de jogos', icon: '🕹️', home: true, glow: true, cost: { moedas: 70 }, r: 0.5, text: 'Uma moeda, uma vida' },
   neon: { name: 'Néon da lua', icon: '🌙', home: true, glow: true, cost: { moedas: 30 }, r: 0.4, text: 'Brilha à noite' },
@@ -188,6 +190,28 @@ export const BUILD_FURNITURE = {
       part(g, new THREE.SphereGeometry(0.018, 10, 8), CORAL, s * 0.175, 1.26, -0.05);
     }
     g.userData.glow = screen;
+  },
+  cinemaCasa(g) {
+    const { w, h, y } = SCREEN;
+    part(g, box(w + 0.16, h + 0.16, 0.07), DARK, 0, y, -0.05);
+    part(g, box(w + 0.04, h + 0.04, 0.02), '#15161c', 0, y, -0.012);
+    for (const s of [-1, 1]) {
+      part(g, pole(0.045, 0.045, y * 2 - 0.55, 14), '#e0ac3f', s * (w / 2 + 0.12), y - 0.26, -0.05);
+      part(g, new THREE.SphereGeometry(0.085, 16, 12), '#e0ac3f', s * (w / 2 + 0.12), y * 2 - 0.52, -0.05);
+      part(g, pole(0.07, 0.2, 0.06, 22), DARK, s * (w / 2 + 0.12), 0.03, -0.05);
+    }
+    // Móvel baixo, com as colunas de som
+    part(g, box(1.7, 0.4, 0.34), WOOD, 0, 0.3, -0.02);
+    for (const s of [-1, 1]) {
+      part(g, pole(0.03, 0.02, 0.1, 10), DARK, s * 0.7, 0.05, 0.02);
+      part(g, pole(0.13, 0.13, 0.03, 26).rotateX(Math.PI / 2), CREAM, s * 0.6, 0.3, 0.155);
+      part(g, pole(0.06, 0.06, 0.03, 20).rotateX(Math.PI / 2), CORAL, s * 0.6, 0.3, 0.17);
+    }
+    part(g, box(0.6, 0.1, 0.02), CREAM, 0, 0.36, 0.155);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: '#1d2350', toneMapped: false }));
+    screen.position.set(0, y, 0.004);
+    g.add(screen);
+    g.userData.screen = screen;
   },
   telefone(g) {
     part(g, pole(0.27, 0.26, 0.04, 28), WOOD, 0, 0.6);

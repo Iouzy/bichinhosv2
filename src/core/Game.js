@@ -19,6 +19,7 @@ import { createRooms } from './rooms.js';
 import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { createCinema } from './cinema.js';
+import { createHomeCinema } from './homeCinema.js';
 import { setDetail } from '../player/shapes.js';
 import { Hud } from '../ui/Hud.js';
 
@@ -59,6 +60,7 @@ export class Game {
     this.garden = createGarden(this);
     this.fishing = createFishing(this);
     this.cinema = createCinema(this);
+    this.homeCinema = createHomeCinema(this);
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
     this.quests = createQuests(this);
@@ -88,7 +90,7 @@ export class Game {
     this.renderer.setAnimationLoop((t) => {
       timer.update(t);
       this.step(Math.min(timer.getDelta(), 0.05));
-      this.renderer.render(this.scene, this.camera);
+      if (!this.homeCinema.open) this.renderer.render(this.scene, this.camera);
     });
   }
 
@@ -127,6 +129,8 @@ export class Game {
     this.decor.clearAround(this.hud.wardrobe ? this.player.position : null);
     if (this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
     else this.cam.update(dt, this.player.position, this.world);
+    this.homeCinema.update(dt);
+    this.homeCinema.aim(this.camera);
     this.sound.update(dt);
     this.actions = this.paused ? [] : findActions(this);
     this.hud.update(dt);
