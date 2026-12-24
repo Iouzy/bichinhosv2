@@ -41,14 +41,15 @@ export function createYarnTrail(game) {
     group,
     update(dt) {
       time += dt;
-      const goal = game.quests.now()?.target;
+      const goal = game.rooms.id ? null : game.quests.now()?.target;
       const p = game.player.position;
       const dist = goal ? Math.hypot(goal.x - p.x, goal.z - p.z) : 0;
       group.visible = dist > (goal?.r ?? 0) + 1.5;
-      if (!group.visible) return;
+      if (!group.visible) return game.world.setTrail?.();
       const dx = (goal.x - p.x) / dist;
       const dz = (goal.z - p.z) / dist;
       const end = Math.min(dist, REACH);
+      game.world.setTrail?.({ x: p.x, z: p.z }, { x: p.x + dx * end, z: p.z + dz * end });
       for (let i = 0; i < POINTS; i++) {
         const d = 0.9 + (i / (POINTS - 1)) * (end - 0.9);
         // A curva está presa ao sítio, não ao jogador, para o fio não escorregar pelo chão.

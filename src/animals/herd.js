@@ -1,0 +1,466 @@
+import * as THREE from 'three';
+import { Animal } from './Animal.js';
+import { SPECIES } from './species/index.js';
+import { Critter } from './life/Critter.js';
+import { createEffects } from './life/effects.js';
+import { createBowl, createYarn } from './life/props.js';
+import { WARDROBE, findOption, wool } from './wardrobe.js';
+import * as life from './life/needs.js';
+
+const MAX_PER_SPECIES = 3;
+/** Caminhas do canto dos bichos, dentro de casa. */
+const PET_BEDS = [{ x: 1004.25, z: 1.9 }, { x: 1002.7, z: 3.6 }, { x: 1004.3, z: 0.95 }];
+const YARN_COLORS = ['#e4572e', '#3d8bd4', '#8a5cc7', '#e0a526'];
+const STAGES = { cria: 'Cria', jovem: 'Jovem', adulto: 'Adulto' };
+const FOOD_ICONS = { racao: '🥣', cenoura: '🥕', milho: '🌽', maca: '🍎', peixe: '🐟', biscoito: '🍪', concha: '🐚', baga: '🫐', flor: '🌼', cogumelo: '🍄' };
+const FOOD_NAMES = { racao: 'ração', cenoura: 'cenouras', milho: 'milho', maca: 'maçãs', flor: 'flores', peixe: 'peixe', baga: 'bagas' };
+
+/** Todos os bichos da ilha: os que vivem contigo e os que ainda andam à solta. */
+export function createAnimals(game) {
+  return new Herd(game);
+}
+
+class Herd {
+  constructor(game) {
+    this.game = game;
+    this.group = new THREE.Group();
+    this.effects = createEffects();
+    this.group.add(this.effects.group);
+    this.saved = game.save.animals = life.normalise(game.save.animals, SPECIES);
+    this.list = [];
+    this.bowls = [];
+    this.yarns = [];
+    this.face = new THREE.Vector3();
+    this.heading = 0;
+    this.last = new THREE.Vector3().copy(game.player.position);
+    this.speed = 0;
+    const box = game.world.places.caixa;
+    // O cesto tem fundo: o gatinho senta-se à altura que o mundo indicar.
+    this.boxLift = Math.max(0, (box.y ?? 0) - game.world.heightAt(box.x, box.z)) + 0.22;
+
+    const away = game.save.lastSeen ? (Date.now() - game.save.lastSeen) / 3.6e6 : 0;
+    for (const state of this.saved.list) {
+      if (state.adopted && away > 0.02) life.drainAway(state, away);
+      this.spawn(state);
+    }
+    for (const habitat of this.habitats()) this.populate(habitat);
+    if (away > 1) this.list.filter((a) => a.adopted && a.state.follow).forEach((a, i) => this.welcome(a, i));
+
+    game.events.on('dormiu', () => this.slept());
+  }
+
+  habitats() { return this.game.world.habitats.filter((h) => SPECIES[h.species]); }
+
+  // ---- quem vive onde --------------------------------------------------------
+
+  spawn(state) {
+    const { world, player } = this.game;
+    const body = new Animal(SPECIES[state.species], { look: state.look, seed: hash(state.id), growth: state.growth });
+    state.look ??= Object.keys(body.species.looks)[0];
+    const habitat = this.habitats().find((h) => h.species === state.species);
+    const box = world.places.caixa;
+    const home = state.adopted || !habitat ? { ...(world.places.casa ?? box), r: 6 } : habitat;
+    const animal = new Critter(this, state, body, home);
+    if (!state.adopted && state.species === 'gatinho') {
+      animal.boxed = true;
+      animal.yaw = box.yaw ?? 0;
+      body.group.rotation.y = animal.yaw;
+      animal.place(box.x, box.z);
+      animal.position.y += this.boxLift;
+    } else if (state.adopted && state.follow) this.fetch(animal, 1.2 + this.list.length * 0.4);
+    else if (state.x !== null && this.room(state) === null && !world.isWater(state.x, state.z)) animal.place(state.x, state.z);
+    else this.dropNear(animal, home, home.r * 0.6);
+    // Quem anda à solta traz um pedacinho do fio perdido; em casa fica com um laço dessa cor.
+    state.wear ??= { pescoco: { id: state.adopted ? 'laco' : 'fio', color: wool(state.species) } };
+    for (const [slot, piece] of Object.entries(state.wear)) if (piece) body.wear(slot, piece.id, piece.color);
+    this.group.add(body.group);
+    this.list.push(animal);
+    return animal;
+  }
+
+  dropNear(animal, { x, z }, r) {
+    const { world } = this.game;
+    for (let i = 0; i < 30; i++) {
+      const a = Math.random() * Math.PI * 2, k = r * Math.sqrt(Math.random());
+      const at = new THREE.Vector3(x + Math.sin(a) * k, 0, z + Math.cos(a) * k);
+      if (world.isWater(at.x, at.z)) continue;
+      world.resolve(at, animal.body.radius + 0.1);
+      if (world.isWater(at.x, at.z)) continue;
+      return animal.place(at.x, at.z);
+    }
+    animal.place(x, z);
+  }
+
+  /** Há sempre um bicho por conhecer em cada habitat, até haver três de cada espécie. */
+  populate({ species }) {
+    const same = this.saved.list.filter((a) => a.species === species);
+    if (same.some((a) => !a.adopted) || same.length >= MAX_PER_SPECIES) return;
+    if ((this.saved.arrivals[species] ?? 0) > this.game.clock.day) return;
+    const looks = Object.keys(SPECIES[species].looks);
+    const free = looks.filter((l) => !same.some((a) => a.look === l));
+    const pool = free.length ? free : looks;
+    const state = life.newAnimal(species, `${species}-${this.saved.next++}`, pool[Math.floor(Math.random() * pool.length)]);
+    this.saved.list.push(state);
+    this.spawn(state);
+  }
+
+  /** Traz para perto quem ficou longe, por trás de ti para não se ver aparecer. */
+  fetch(animal, r = 5) {
+    const { player, cam } = this.game;
+    const a = cam ? cam.yaw + (Math.random() - 0.5) * 0.8 : this.heading + Math.PI;
+    // Dentro de casa há pouco espaço: aparece logo ao teu lado.
+    const k = this.room(player.position) ? 1.3 : r;
+    this.dropNear(animal, { x: player.position.x + Math.sin(a) * k, z: player.position.z + Math.cos(a) * k }, 0.8);
+    animal.body.group.rotation.y = animal.yaw = a + Math.PI;
+    animal.stop();
+  }
+
+  room(at) { return this.game.world.roomAt?.(at.x, at.z) ?? null; }
+
+  /** Quem anda contigo muda de sala ao mesmo tempo que tu. */
+  crossDoor() {
+    const now = this.room(this.game.player.position);
+    if (now === this.where) return;
+    const first = this.where === undefined;
+    this.where = now;
+    if (first && now === null) return;
+    const { rooms, places } = this.game.world;
+    for (const a of this.list) {
+      if (!a.adopted) continue;
+      // Os que ficam em casa andam no alpendre ou lá dentro, conforme onde estiveres.
+      if (!a.state.follow && now !== null && now !== 'casa') continue;
+      a.task?.bowl?.hide();
+      a.task?.yarn?.hide();
+      a.task = null; a.asleep = false; a.bed = null;
+      a.body.play('parado');
+      if (a.state.follow) { this.fetch(a, 1.6); continue; }
+      const at = now === 'casa' ? rooms.casa.spots.bichos : places.casa;
+      a.home = { x: at.x, z: at.z, r: now === 'casa' ? 1.2 : 6 };
+      this.dropNear(a, a.home, a.home.r * 0.6);
+      a.stop();
+    }
+  }
+
+  /** Um amigo livre por perto, para brincar. */
+  palFor(animal) {
+    return this.list.find((o) => o !== animal && o.adopted && !o.task && !o.asleep && !o.goal && !o.onWater() && o.position.distanceTo(animal.position) < 5) ?? null;
+  }
+
+  toyFor(animal) {
+    const near = (this.game.decor?.list ?? []).filter(({ item }) => (item.type === 'arranhador' || item.type === 'novelao') && Math.hypot(item.x - animal.position.x, item.z - animal.position.z) < 9);
+    const pick = near[Math.floor(Math.random() * near.length)];
+    return pick ? { ...pick.item, r: pick.r } : null;
+  }
+
+  chaseGame(a, b) {
+    const at = a.position.clone().lerp(b.position, 0.5), angle = Math.random() * 6;
+    a.begin('apanhada', { pal: b, lead: true, at, angle });
+    b.begin('apanhada', { pal: a, lead: false, at, angle: angle + 3 });
+  }
+
+  greet(a, b) {
+    a.begin('ola', { pal: b, lead: true });
+    b.begin('ola', { pal: a, lead: false });
+  }
+
+  bedFor(animal) {
+    const mine = this.list.filter((a) => a.adopted && (this.where === 'casa' || !a.state.follow)).indexOf(animal);
+    if (this.where === 'casa') return PET_BEDS[mine] ? { ...PET_BEDS[mine], lift: 0.1 } : null;
+    const spots = (this.game.decor?.list ?? []).map((d) => d.item).filter((i) => i.type === 'caminha').map((i) => ({ x: i.x, z: i.z, lift: 0.18 }));
+    if (spots[mine]) return spots[mine];
+    const bed = this.game.world.places.cama;
+    return bed && { x: bed.x + Math.sin(mine * 1.3 + 0.6) * 1.1, z: bed.z + Math.cos(mine * 1.3 + 0.6) * 1.1 };
+  }
+
+  // ---- interface para o jogo -------------------------------------------------
+
+  nearest(pos, r) {
+    let best = null, score = r;
+    for (const a of this.list) {
+      const d = Math.hypot(a.position.x - pos.x, a.position.z - pos.z);
+      // Quem ainda não vive contigo tem prioridade sobre quem te segue sempre.
+      const s = a.adopted ? d : d * (a.state.trust >= 100 ? 0.15 : 0.45);
+      if (d < r && s < score) { best = a; score = s; }
+    }
+    return best;
+  }
+
+  foodFor(animal) {
+    const { species } = animal.body;
+    return [species.food, ...species.treats].find((kind) => this.game.bag.count(kind) > 0) ?? null;
+  }
+
+  actions(animal) {
+    if (animal.boxed || (!animal.adopted && animal.state.trust >= 100)) return [{ id: 'adotar', label: animal.boxed ? 'Adotar o gatinho' : 'Convidar para viver contigo', icon: '🐾' }];
+    if (['comer', 'novelo', 'fugir'].includes(animal.task?.kind)) return [];
+    if (animal.curled) return [{ id: 'esperar', label: 'Esperar quietinho', icon: '🤫' }];
+    const food = this.foodFor(animal);
+    const eat = { id: 'comer', label: food ? 'Dar de comer' : 'Tem fome?', icon: FOOD_ICONS[food ?? animal.body.species.food] };
+    if (!animal.adopted) {
+      const wild = animal.species === 'cachorro' ? [{ id: 'brincar', label: 'Atirar um novelo', icon: '🧶' }, eat] : [eat];
+      if (animal.state.trust >= 45) wild.unshift({ id: 'festas', label: 'Fazer festas', icon: '💛' });
+      return wild;
+    }
+    const out = [{ id: 'festas', label: 'Fazer festas', icon: '💛' }, eat, { id: 'brincar', label: 'Brincar', icon: '🧶' }];
+    if (animal.state.needs.fome < 45 && food) out.unshift(...out.splice(1, 1));
+    out.push(animal.state.follow ? { id: 'ficar', label: 'Fica em casa', icon: '🏡' } : { id: 'seguir', label: 'Vem comigo', icon: '👣' });
+    return out;
+  }
+
+  act(animal, id) {
+    const { state, body } = animal;
+    const { events, player } = this.game;
+    switch (id) {
+      case 'adotar': {
+        const wasWild = !animal.boxed;
+        state.adopted = true; state.follow = true; animal.boxed = false; state.bond = Math.max(state.bond, 10);
+        animal.home = { ...this.game.world.places.casa, r: 6 };
+        if (wasWild) this.saved.arrivals[state.species] = this.game.clock.day + 1;
+        else {
+          // Salta do cesto para o teu lado.
+          const out = animal.position.clone().sub(player.position).setY(0).normalize();
+          animal.position.x = player.position.x + out.x * 0.75;
+          animal.position.z = player.position.z + out.z * 0.75;
+        }
+        this.wear(animal, 'pescoco', 'laco', wool(state.species));
+        animal.begin('festas');
+        body.setMood('apaixonado');
+        body.play('saltar');
+        this.effects.burst('coracao', body.above(), 9, { spread: 0.35, life: 1.8 });
+        events.emit('animal:adotado', { animal });
+        break;
+      }
+      case 'festas': {
+        if (!animal.asleep) { animal.begin('festas'); body.setMood('apaixonado'); body.play('festas'); }
+        this.effects.burst('coracao', body.above(), 4);
+        if (state.adopted) life.fill(state, 'carinho', 24);
+        else this.addTrust(animal, animal.lastPet && performance.now() - animal.lastPet < 8000 ? 2 : 12);
+        animal.lastPet = performance.now();
+        events.emit('animal:festas', { animal });
+        break;
+      }
+      case 'comer': this.feed(animal); break;
+      case 'brincar': {
+        if (state.needs.sono < 12) { this.game.notify(`${animal.name} está com muito sono para brincar.`); break; }
+        const yarn = this.freeYarn();
+        const from = player.position.clone().setY(player.position.y + 0.9);
+        const dir = animal.position.clone().sub(player.position);
+        yarn.throw(from, dir, 2.6);
+        animal.begin('novelo', { yarn, count: 0 });
+        body.setMood('feliz');
+        if (state.adopted) life.fill(state, 'diversao', this.game.bag.count('novelo') ? 45 : 32);
+        else this.addTrust(animal, animal.lastPlay && performance.now() - animal.lastPlay < 20000 ? 4 : 26);
+        animal.lastPlay = performance.now();
+        events.emit('animal:brincou', { animal });
+        break;
+      }
+      case 'esperar':
+        this.game.notify('Chiu… se ficares parado, o ouriço espreita.');
+        break;
+      case 'ficar':
+        state.follow = false;
+        animal.stop();
+        this.game.notify(`${animal.name} fica por casa.`);
+        break;
+      case 'seguir':
+        state.follow = true;
+        animal.wakeUp();
+        this.speak(animal);
+        break;
+      default:
+    }
+  }
+
+  feed(animal) {
+    const { state, body } = animal;
+    const { bag, events, world, player } = this.game;
+    const kind = this.foodFor(animal);
+    if (!kind) {
+      const wanted = body.species.food;
+      this.game.notify(`${animal.adopted ? animal.name : `O ${body.species.name.toLowerCase()}`} gosta de ${FOOD_NAMES[wanted]} ${FOOD_ICONS[wanted]}, mas não tens na mochila.`);
+      return;
+    }
+    bag.take(kind, 1);
+    const treat = kind !== body.species.food;
+    const bowl = this.freeBowl();
+    const dir = animal.position.clone().sub(player.position).setY(0);
+    const d = dir.length() || 1;
+    // Pousas a tigela à tua frente e o bicho vem até ela (o pato sai da água).
+    const reach = body.radius + 0.17 * body.group.scale.y;
+    const at = player.position.clone().addScaledVector(dir.divideScalar(d), Math.min(0.75, d * 0.5));
+    if (world.isWater(at.x, at.z)) at.copy(player.position).addScaledVector(dir, 0.3);
+    bowl.serve(kind, at, world.heightAt(at.x, at.z));
+    animal.begin('comer', { at, bowl, reach, done: () => {
+      this.effects.burst('coracao', body.above(), treat ? 6 : 3);
+      if (state.adopted) life.fill(state, 'fome', treat ? 32 : 48);
+      else this.addTrust(animal, treat ? 24 : 34);
+      if (state.adopted && treat) life.fill(state, 'carinho', 8);
+      events.emit('animal:comeu', { animal });
+    } });
+    body.setMood('feliz');
+  }
+
+  /** Vens acompanhado? */
+  company() {
+    const p = this.game.player.position;
+    return this.list.some((a) => a.adopted && Math.hypot(a.position.x - p.x, a.position.z - p.z) < 5);
+  }
+
+  addTrust(animal, amount) {
+    const before = animal.state.trust;
+    if (life.trust(animal.state, amount) <= 0) return;
+    this.game.events.emit('animal:confianca', { animal });
+    if (before < 100 && animal.state.trust >= 100) {
+      this.effects.burst('estrela', animal.body.above(), 8, { spread: 0.35, life: 1.6 });
+      this.game.notify(`Já confia em ti! Podes convidar o ${animal.body.species.name.toLowerCase()} para viver contigo.`);
+    }
+  }
+
+  view(animal) {
+    const { state, body } = animal;
+    return {
+      name: animal.name,
+      speciesName: body.species.name,
+      stage: STAGES[life.stage(state)],
+      bond: Math.round(state.bond),
+      trust: Math.round(state.trust),
+      wish: state.adopted ? null : life.WISHES[state.species] ?? null,
+      needs: Object.entries(life.NEEDS).map(([id, n]) => ({ id, label: n.label, icon: n.icon, value: Math.round(state.needs[id]) })),
+    };
+  }
+
+  /** Tudo o que há para vestir: [{ slot, name, options: [{ id, name, icon, tintable, color }] }]. */
+  wardrobe() { return WARDROBE; }
+
+  /** O que o bicho traz vestido: { cabeca, pescoco, corpo }, cada um com o id ou null. */
+  wearing(animal) { return Object.fromEntries(WARDROBE.map(({ slot }) => [slot, animal.state.wear?.[slot]?.id ?? null])); }
+
+  /** Cor escolhida para a peça vestida nesse sítio, ou null se for a de origem. */
+  wornColor(animal, slot) { return animal.state.wear?.[slot]?.color ?? null; }
+
+  wear(animal, slot, id = null, color = null) {
+    if (id && !findOption(slot, id)) return false;
+    (animal.state.wear ??= {})[slot] = id ? { id, color } : null;
+    animal.body.wear(slot, id, color);
+    this.game.events.emit('animal:vestiu', { animal, slot, id });
+    return true;
+  }
+
+  rename(animal, name) { animal.state.name = String(name).trim().slice(0, 16) || animal.state.name; }
+
+  // ---- sentimentos -----------------------------------------------------------
+
+  emote(animal, kind) {
+    this.effects.emit(kind, animal.body.above(), kind === 'zzz' ? { size: 0.2, life: 2.2, up: 0.25, spread: 0.06 } : { size: kind === 'espanto' ? 0.32 : 0.2, spread: 0.05 });
+  }
+
+  speak(animal) {
+    animal.body.play('falar');
+    this.effects.emit('nota', animal.body.above(), { size: 0.24, spread: 0.08 });
+    this.game.events.emit('animal:falou', { animal, species: animal.species, text: animal.body.species.sound });
+  }
+
+  scare(animal) {
+    const p = this.game.player.position;
+    const dir = animal.position.clone().sub(p).setY(0).normalize();
+    animal.body.play('assustar');
+    animal.body.setMood('assustado');
+    this.emote(animal, 'espanto');
+    life.trust(animal.state, -4);
+    animal.begin('fugir');
+    // Foge de ti, mas sem sair do sítio onde vive.
+    const h = animal.home;
+    const x = animal.position.x + dir.x * 4, z = animal.position.z + dir.z * 4;
+    const out = Math.hypot(x - h.x, z - h.z), k = out > h.r ? h.r / out : 1;
+    animal.go(h.x + (x - h.x) * k, h.z + (z - h.z) * k, { run: true, near: 0.4 });
+  }
+
+  welcome(animal, i) {
+    animal.begin('festas');
+    animal.body.play('saltar');
+    setTimeout(() => this.effects.burst('coracao', animal.body.above(), 6, { spread: 0.3 }), 600 + i * 250);
+  }
+
+  grew(animal) {
+    const stage = life.stage(animal.state);
+    this.effects.burst('estrela', animal.body.above(), 10, { spread: 0.4, life: 1.8 });
+    this.game.notify(stage === 'adulto' ? `${animal.name} já é adulto!` : `${animal.name} cresceu!`);
+    this.game.events.emit('animal:cresceu', { animal, stage });
+  }
+
+  slept() {
+    for (const a of this.list) if (a.adopted) { a.state.needs.sono = 100; a.wakeUp(); }
+    for (const h of this.habitats()) this.populate(h);
+  }
+
+  // ---- ciclo -----------------------------------------------------------------
+
+  freeBowl() { return this.free(this.bowls, createBowl, (b) => b.group); }
+
+  freeYarn() { return this.free(this.yarns, () => createYarn(YARN_COLORS[this.yarns.length % YARN_COLORS.length]), (y) => y.mesh); }
+
+  free(pool, create, object) {
+    let item = pool.find((i) => !object(i).visible);
+    if (!item) {
+      item = create();
+      pool.push(item);
+      this.group.add(object(item));
+    }
+    return item;
+  }
+
+  /** Afasta os bichos uns dos outros e de ti, sem empurrões bruscos. */
+  spread(animal, dt) {
+    const p = animal.position;
+    const push = (o, r) => {
+      const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+      if (d >= r || d < 1e-4) return;
+      const k = ((r - d) / d) * Math.min(1, dt * 7);
+      p.x += dx * k; p.z += dz * k;
+    };
+    for (const o of this.list) if (o !== animal && !o.boxed) push(o.position, animal.body.radius + o.body.radius);
+    push(this.game.player.position, animal.body.radius + 0.28);
+  }
+
+  update(dt) {
+    const { player, clock } = this.game;
+    const p = player.position;
+    const vx = p.x - this.last.x, vz = p.z - this.last.z;
+    const speed = dt ? Math.hypot(vx, vz) / dt : 0;
+    this.speed += (Math.min(speed, 8) - this.speed) * (1 - Math.exp(-10 * dt));
+    if (this.speed > 0.6 && speed > 0.1) {
+      const want = Math.atan2(vx, vz);
+      this.heading += Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) * (1 - Math.exp(-3 * dt));
+    }
+    this.last.copy(p);
+    this.face.set(p.x, p.y + 1.05, p.z);
+
+    this.crossDoor();
+
+    const night = clock.hour < 6 || clock.hour >= 21.5;
+    const followers = this.list.filter((a) => a.adopted && a.state.follow);
+    for (const a of this.list) {
+      const i = followers.indexOf(a), row = Math.floor(i / 3);
+      const slot = { r: 1.7 + row * 1.1, angle: ((i % 3) - (Math.min(3, followers.length - row * 3) - 1) / 2) * 0.75 };
+      a.update(dt, { night, player: p, playerSpeed: this.speed, slot });
+    }
+    for (const a of this.list) {
+      // Longe da vista não é preciso mexer o esqueleto todo.
+      const d = Math.hypot(a.position.x - p.x, a.position.z - p.z);
+      a.body.group.visible = d < 90;
+      if (d < 45) a.body.update(dt);
+    }
+    for (const y of this.yarns) y.update(dt, this.game.world);
+    this.effects.update(dt);
+    if (this.day !== clock.day) {
+      this.day = clock.day;
+      for (const h of this.habitats()) this.populate(h);
+    }
+  }
+}
+
+function hash(text) {
+  let h = 7;
+  for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h || 1;
+}

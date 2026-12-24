@@ -9,6 +9,7 @@ export function createSound(game) {
   let nextNote = 0;
   let stepPhase = 0;
   let last = 3;
+  let rain = null;
   let muted = !!game.save.muted;
 
   function unlock() {
@@ -24,6 +25,21 @@ export function createSound(game) {
       echo.connect(back).connect(echo);
       echo.connect(master);
       nextNote = ctx.currentTime + 1;
+      // Chuva: ruído filtrado, com o volume a seguir o tempo que faz
+      const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource();
+      source.buffer = noise;
+      source.loop = true;
+      const soft = ctx.createBiquadFilter();
+      soft.type = 'bandpass';
+      soft.frequency.value = 1800;
+      soft.Q.value = 0.4;
+      rain = ctx.createGain();
+      rain.gain.value = 0;
+      source.connect(soft).connect(rain).connect(master);
+      source.start();
     }
     if (ctx.state === 'suspended') ctx.resume();
   }
@@ -56,6 +72,9 @@ export function createSound(game) {
     'animal:brincou': () => chime([7, 12, 9, 14], 0.07),
     'animal:adotado': () => chime([0, 4, 7, 12, 16], 0.1),
     'decor:pos': () => [0, 0.12].forEach((at) => tone(150, { at, length: 0.09, gain: 0.2, type: 'triangle', to: 80 })),
+    'receita:feita': () => chime([4, 7, 11, 16], 0.08),
+    'casa:entrou': () => tone(130, { length: 0.16, gain: 0.18, type: 'triangle', to: 70 }),
+    'segredo': () => chime([12, 16, 19, 24], 0.07),
     'missao:passo': () => chime([7, 12]),
     'missao:capitulo': () => chime([0, 4, 7, 12, 7, 12, 16], 0.11),
     'horta:semeou': () => tone(160, { length: 0.12, to: 90 }),
@@ -78,6 +97,7 @@ export function createSound(game) {
     },
     update() {
       if (!ctx || muted) return;
+      rain.gain.setTargetAtTime((game.world.weather?.rain ?? 0) * 0.16, ctx.currentTime, 0.6);
       const phase = Math.floor(game.player.person.phase / Math.PI);
       if (phase !== stepPhase && game.player.speed > 0.8) tone(110 + Math.random() * 25, { length: 0.06, gain: 0.045, type: 'triangle', to: 60 });
       stepPhase = phase;

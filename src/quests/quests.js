@@ -1,6 +1,8 @@
-import { CHAPTERS, WOOL } from './story.js';
+import { CHAPTERS, NEW_WOOL, WOOL } from './story.js';
 
 export { CHAPTERS };
+
+const FIRST_ENDING = CHAPTERS.findIndex((c) => c.end) + 1;
 
 /** Desejos do dia: três por dia de jogo, sem castigo por não os cumprir. */
 export const WISHES = [
@@ -111,8 +113,8 @@ export function createQuests(game) {
       const c = CHAPTERS[i];
       return { title: c.title, pages: [...c.pages, ...(c.end && state.chapter > i ? c.end : [])].map(fill) };
     },
-    /** Os cinco pedaços do fio e quais já voltaram. */
-    wool: () => Object.entries(WOOL).map(([species, color]) => ({ species, color, found: game.animals.list.some((a) => a.adopted && a.species === species) })),
+    /** Os pedaços do fio e quais já voltaram; os três novos só contam depois do primeiro final. */
+    wool: () => Object.entries(state.chapter >= FIRST_ENDING ? { ...WOOL, ...NEW_WOOL } : WOOL).map(([species, color]) => ({ species, color, found: game.animals.list.some((a) => a.adopted && a.species === species) })),
     wishes() {
       newDay();
       return wishesFor(state.day).map((w) => ({ ...w, had: Math.min(w.n, state.wishes[w.id] ?? 0) }));

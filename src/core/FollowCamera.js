@@ -2,13 +2,15 @@ import * as THREE from 'three';
 
 const MIN_DIST = 3;
 const MAX_DIST = 18;
-const HEAD = 1.1; // altura para onde a câmara olha
+const MAX_INDOORS = 7.5;
+const HEAD = 1.25; // altura para onde a câmara olha
 
+const CROWDED = 2.6; // mais perto do que isto, a câmara sobe em vez de tapar tudo com a cabeça
 const CLEARANCE = 0.45; // metros entre a câmara e uma parede
 
 /**
  * Até onde se pode afastar a câmara de `from` para `to` (0 a 1) sem entrar num
- * obstáculo grande: `{ x, z, r | hw, hd, yaw, h }`, com `h` a altura do topo.
+ * obstáculo grande: `{ x, z, r | hw, hd, yaw, top }`, com `top` a altura do topo.
  */
 export function clearFraction(from, to, blocks) {
   let best = 1;
@@ -18,7 +20,7 @@ export function clearFraction(from, to, blocks) {
     if (Math.hypot(b.x - from.x, b.z - from.z) > reach + len + CLEARANCE) continue;
     const enter = b.r === undefined ? enterBox(from, to, b) : enterCircle(from, to, b);
     if (enter === null || enter >= best) continue;
-    if (from.y + (to.y - from.y) * enter < b.h) best = enter;
+    if (from.y + (to.y - from.y) * enter < b.top) best = enter;
   }
   return best;
 }
@@ -68,6 +70,7 @@ export class FollowCamera {
     this.pitch = 0.42;
     this.dist = 9;
     this.smoothDist = 9;
+    this.indoors = false;
     this.target = new THREE.Vector3();
     this.head = new THREE.Vector3();
     this.open = 1; // fração da distância que está livre
@@ -93,11 +96,33 @@ export class FollowCamera {
     this.dist = THREE.MathUtils.clamp(this.dist * factor, MIN_DIST, MAX_DIST);
   }
 
-  /** Põe-se à frente do jogador, para se ver a mudança de aspeto. */
-  lookAtFace(player) {
-    this.yaw = player.yaw;
-    this.pitch = 0.15;
-    this.dist = 4;
+  /** Retrato para o guarda-roupa: de frente, perto, e com a pessoa na parte livre do ecrã. */
+  portrait(dt, player, closeUp, world) {
+    if (!this.before) {
+      this.before = { yaw: this.yaw, pitch: this.pitch, dist: this.dist };
+      Object.assign(this, { yaw: player.yaw + 0.25, pitch: 0.08, dist: MIN_DIST });
+      this.zoomedIn = closeUp ? 1 : 0;
+    }
+    this.zoomedIn = THREE.MathUtils.damp(this.zoomedIn, closeUp ? 1 : 0, 6, dt);
+    const { height } = player.person;
+    const tall = this.camera.aspect < 1;
+    const dist = THREE.MathUtils.lerp(tall ? 4.6 : 3.3, tall ? 2 : 1.5, this.zoomedIn) * (this.dist / MIN_DIST);
+    const y = player.position.y + height * THREE.MathUtils.lerp(0.55, 0.86, this.zoomedIn);
+    const flat = Math.cos(this.pitch) * dist;
+    this.camera.position.set(player.position.x + Math.sin(this.yaw) * flat, y + Math.sin(this.pitch) * dist, player.position.z + Math.cos(this.yaw) * flat);
+    this.camera.position.y = Math.max(this.camera.position.y, world.heightAt(this.camera.position.x, this.camera.position.z) + 0.2);
+    this.camera.lookAt(player.position.x, y, player.position.z);
+    // A janela ocupa a direita (ou o fundo, ao alto): empurra-se a imagem para o outro lado.
+    const [w, h] = [innerWidth, innerHeight];
+    this.camera.setViewOffset(w, h, tall ? 0 : w * 0.19, tall ? h * 0.27 : 0, w, h);
+  }
+
+  /** Volta à câmara de jogo. */
+  release() {
+    if (!this.before) return;
+    Object.assign(this, this.before);
+    this.before = null;
+    this.camera.clearViewOffset();
   }
 
   /** Volta lenta à ilha, para o ecrã de título. */
@@ -113,7 +138,7 @@ export class FollowCamera {
 
   update(dt, pos, world) {
     this.target.lerp(pos, 1 - Math.exp(-dt * 9));
-    this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.dist, 8, dt);
+    this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.indoors ? Math.min(this.dist, MAX_INDOORS) : this.dist, 8, dt);
     const flat = Math.cos(this.pitch) * this.smoothDist;
     const c = this.camera.position;
     c.set(
@@ -121,12 +146,14 @@ export class FollowCamera {
       this.target.y + HEAD + Math.sin(this.pitch) * this.smoothDist,
       this.target.z + Math.cos(this.yaw) * flat,
     );
-    this.blocks ??= (world.colliders ?? []).filter((b) => b.h);
+    this.blocks ??= (world.colliders ?? []).map((b) => ({ ...b, top: b.y + b.h }));
     this.head.copy(this.target).setY(this.target.y + HEAD);
     const free = clearFraction(this.head, c, this.blocks);
     // Encolhe logo, para nunca se ver o interior; afasta-se com calma.
     this.open = free < this.open ? free : THREE.MathUtils.damp(this.open, free, 4, dt);
     c.lerpVectors(this.head, c, this.open);
+    const crowd = 1 - Math.min(1, c.distanceTo(this.head) / CROWDED);
+    c.y += crowd * 3.2;
     c.y = Math.max(c.y, world.heightAt(c.x, c.z) + 0.5, world.waterLevel + 0.5);
     this.camera.lookAt(this.target.x, this.target.y + HEAD, this.target.z);
   }

@@ -7,6 +7,7 @@ import { newSave, parseSave } from '../src/core/save.js';
 import { createBag } from '../src/items/items.js';
 import { FISH, bites, pickFish, recordFish } from '../src/items/fish.js';
 import { GROW_SECONDS, plotStage } from '../src/items/garden.js';
+import { DEFAULT_LOOK, normalizeLook, randomLook } from '../src/player/look.js';
 import { WOOL } from '../src/quests/story.js';
 import { clearFraction } from '../src/core/FollowCamera.js';
 import { CHAPTERS, createQuests, wishesFor } from '../src/quests/quests.js';
@@ -118,10 +119,27 @@ test('a câmara para antes de uma parede e passa por cima do que é baixo', () =
   const from = { x: 0, y: 1, z: 0 };
   const to = { x: 0, y: 3, z: 10 };
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
-  near(clearFraction(from, to, [{ x: 0, z: 6, r: 2, h: 5 }]), 0.355);
-  near(clearFraction(from, to, [{ x: 0, z: 6, hw: 3, hd: 2, yaw: 0, h: 5 }]), 0.355);
-  assert.equal(clearFraction(from, to, [{ x: 0, z: 6, r: 2, h: 1.5 }]), 1);
-  assert.equal(clearFraction(from, to, [{ x: 9, z: 6, r: 2, h: 5 }]), 1);
+  near(clearFraction(from, to, [{ x: 0, z: 6, r: 2, top: 5 }]), 0.355);
+  near(clearFraction(from, to, [{ x: 0, z: 6, hw: 3, hd: 2, yaw: 0, top: 5 }]), 0.355);
+  assert.equal(clearFraction(from, to, [{ x: 0, z: 6, r: 2, top: 1.5 }]), 1);
+  assert.equal(clearFraction(from, to, [{ x: 9, z: 6, r: 2, top: 5 }]), 1);
+});
+
+test('qualquer aspeto guardado fica completo e válido', () => {
+  assert.deepEqual(normalizeLook(null), DEFAULT_LOOK);
+  const odd = normalizeLook({ skin: 'azul', height: 9, hairStyle: 'toString', hat: { id: 'cartola', color: 7 }, top: 'camisa' });
+  assert.equal(odd.skin, DEFAULT_LOOK.skin);
+  assert.equal(odd.height, 1);
+  assert.equal(odd.hairStyle, DEFAULT_LOOK.hairStyle);
+  assert.equal(odd.hat.id, 'cartola');
+  assert.equal(odd.hat.color, DEFAULT_LOOK.hat.color);
+});
+
+test('a surpresa dá sempre um aspeto que se aguenta tal e qual', () => {
+  for (let i = 0; i < 300; i++) {
+    const look = randomLook();
+    assert.deepEqual(normalizeLook(look), look);
+  }
 });
 
 test('há três desejos diferentes por dia', () => {

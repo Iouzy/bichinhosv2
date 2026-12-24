@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { makeYarnBall } from '../quests/YarnTrail.js';
 
-/** Coisas que se constroem e se põem onde se quiser. `r` é o raio que ocupam. */
+/** Coisas que se constroem e se põem onde se quiser. `r` é o raio que ocupam e `special` o que só se faz na bancada do Xavier. */
 export const DECOR = {
   caminha: { name: 'Caminha fofa', icon: '🛏️', cost: { madeira: 3, flor: 3 }, r: 0.6, text: 'Para uma sesta ao sol' },
   arranhador: { name: 'Arranhador', icon: '🐾', cost: { madeira: 4 }, r: 0.45, text: 'As unhas agradecem' },
-  casota: { name: 'Casota', icon: '🏡', cost: { madeira: 8, concha: 2 }, r: 0.95, text: 'Um telhado só para bichos' },
+  casota: { name: 'Casota', icon: '🏡', special: true, cost: { madeira: 8, concha: 2 }, r: 0.95, text: 'Um telhado só para bichos' },
   banco: { name: 'Banco', icon: '🪑', cost: { madeira: 4 }, r: 0.75, text: 'Para ver o mar' },
-  lanterna: { name: 'Lanterna', icon: '🏮', cost: { madeira: 2, concha: 3 }, r: 0.3, text: 'Acende-se ao anoitecer' },
+  lanterna: { name: 'Lanterna', icon: '🏮', special: true, cost: { madeira: 2, concha: 3 }, r: 0.3, text: 'Acende-se ao anoitecer' },
   vaso: { name: 'Vaso de flores', icon: '🪴', cost: { flor: 5 }, r: 0.35, text: 'Cor à porta de casa' },
-  novelao: { name: 'Novelo gigante', icon: '🧶', cost: { novelo: 2, madeira: 2 }, r: 0.8, text: 'O orgulho da ilha' },
+  novelao: { name: 'Novelo gigante', icon: '🧶', special: true, cost: { novelo: 2, madeira: 2 }, r: 0.8, text: 'O orgulho da ilha' },
 };
 
 const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });

@@ -14,6 +14,7 @@ import { Player } from '../player/Player.js';
 import { createNeighbours } from '../people/neighbours.js';
 import { createQuests } from '../quests/quests.js';
 import { createYarnTrail } from '../quests/YarnTrail.js';
+import { createRooms } from './rooms.js';
 import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { Hud } from '../ui/Hud.js';
@@ -55,10 +56,14 @@ export class Game {
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
     this.quests = createQuests(this);
+    for (const id of this.save.secrets) this.world.findSecret(id);
+    this.warmWorld();
     this.trail = createYarnTrail(this);
     this.scene.add(this.trail.group);
     this.input = new Input(this.canvas, this);
     this.hud = new Hud(this.uiRoot, this);
+    this.rooms = createRooms(this);
+    this.rooms.restore();
     this.cam.reset(this.player.position, this.world.spawn.yaw + Math.PI);
 
     addEventListener('resize', () => this.resize());
@@ -84,7 +89,9 @@ export class Game {
   begin() {
     this.waiting = false;
     this.uiRoot.hidden = false;
-    this.cam.reset(this.player.position, this.player.yaw + Math.PI);
+    // Da primeira vez vê-se a casa e a caixa; depois, a câmara fica atrás.
+    const arriving = !this.save.lastSeen;
+    this.cam.reset(this.player.position, this.player.yaw + (arriving ? 0.45 : Math.PI));
     this.canvas.focus();
     this.hud.welcome();
   }
@@ -107,16 +114,22 @@ export class Game {
       this.fishing.update(dt);
       this.visitPlaces();
       this.trail.update(dt);
-    }
+    } else if (this.hud.wardrobe) this.player.person.animate(dt);
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
-    this.cam.update(dt, this.player.position, this.world);
+    if (this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
+    else this.cam.update(dt, this.player.position, this.world);
     this.sound.update(dt);
     this.actions = this.paused ? [] : findActions(this);
     this.hud.update(dt);
     this.sinceSave += dt;
-    const found = this.quests.wool().filter((w) => w.found).length;
-    this.world.setWarmth?.(found / 5);
+    this.warmWorld();
     if (this.sinceSave > SAVE_EVERY) this.persist();
+  }
+
+  /** A ilha ganha cor à medida que os cinco primeiros pedaços do fio voltam, e já não a perde. */
+  warmWorld() {
+    const first = this.quests.wool().slice(0, 5);
+    this.world.setWarmth(0.35 + 0.65 * (first.filter((w) => w.found).length / first.length));
   }
 
   visitPlaces() {

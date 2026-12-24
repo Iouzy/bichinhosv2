@@ -1,40 +1,19 @@
 import { ITEMS } from '../items/items.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
-import { DEFAULT_LOOK, HAIR_STYLES, HATS } from '../player/Person.js';
+import { RECIPES, canMake, make } from '../items/recipes.js';
+import { CLOTH_COLORS } from '../player/look.js';
 import { DECOR } from '../items/decor.js';
 import { FISH } from '../items/fish.js';
+import { button, el } from './dom.js';
 import { drawMap } from './map.js';
+import { Wardrobe } from './Wardrobe.js';
 
-/** Cria um elemento: `el('p.nota', { title }, filhos...)`. Texto entra sempre como texto. */
-export function el(spec, props = {}, ...kids) {
-  const [tag, ...classes] = spec.split('.');
-  const node = document.createElement(tag);
-  node.className = classes.join(' ');
-  for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
-    else if (k === 'style') node.style.cssText = v;
-    else if (k in node) node[k] = v;
-    else node.setAttribute(k, v);
-  }
-  node.append(...kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false));
-  return node;
-}
-
-const button = (label, onclick, cls = '', props = {}) => el(`button.${cls || 'botao'}`, { type: 'button', onclick, ...props }, label);
 const meter = (value, label) => el('div.fio', { role: 'meter', 'aria-label': label, 'aria-valuenow': Math.round(value), 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i', { style: `width:${value}%` }));
-
-const PALETTES = {
-  skin: ['Pele', ['#f6d2b8', '#e8b48c', '#c98d63', '#a86d47', '#8d5a3b', '#5f3a28']],
-  hair: ['Cabelo', ['#2a1b1a', '#5a2e23', '#7a3b1e', '#c67a35', '#ecc46b', '#d9d4cc', '#d8454c', '#4b7fb5']],
-  coat: ['Casaco', ['#ffb627', '#e4572e', '#d8454c', '#f28fa5', '#7b5ea7', '#27476e', '#2aa1a8', '#4b8f6b']],
-  trousers: ['Calças', ['#2b5a72', '#4a4157', '#6b4a35', '#4b8f6b', '#c8553d', '#f1e3c6']],
-  boots: ['Galochas e cachecol', ['#d8454c', '#e0a526', '#2aa1a8', '#1f2a38', '#7b5ea7', '#f1e3c6']],
-  hatColor: ['Cor do chapéu', ['#d8454c', '#e0a526', '#2aa1a8', '#27476e', '#7b5ea7', '#f28fa5']],
-};
 
 export class Hud {
   constructor(root, game) {
     this.game = game;
+    this.root = root;
     this.panel = null;
     this.actionKey = '';
     this.petKey = '';
@@ -48,16 +27,19 @@ export class Hud {
     this.pet = el('section.bicho', { hidden: true });
     this.actionsBox = el('div.acoes');
     this.toastBox = el('div.avisos', { role: 'status', 'aria-live': 'polite' });
+    this.bubble = el('div.balao', { hidden: true });
+    this.speech = null; // { animal, left }
     this.stick = el('div.manipulo', { hidden: true }, el('i'));
-    this.overlay = el('div.janela', { hidden: true, onclick: (e) => e.target === this.overlay && this.closePanel() });
+    this.overlay = el('div.janela', { hidden: true, onclick: (e) => e.target === this.overlay && !this.wardrobe && this.closePanel() });
     this.night = el('div.noite', { hidden: true }, 'Boa noite');
     const open = (id, icon, label, key) => button(icon, () => this.openPanel(id), 'redondo', { title: `${label} (${key})`, 'aria-label': label });
     root.append(
       el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest),
-      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
-      this.pet, this.actionsBox, this.toastBox, this.stick, this.overlay, this.night,
+      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
+      this.pet, this.actionsBox, this.toastBox, this.bubble, this.stick, this.overlay, this.night,
     );
 
+    game.events.on('animal:falou', ({ animal, text }) => this.say(animal, text));
     game.events.on('aviso', ({ text }) => this.toast(text));
     game.events.on('item:apanhado', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${ITEMS[kind].name.toLowerCase()}`));
     game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
@@ -65,12 +47,37 @@ export class Hud {
     game.events.on('animal:adotado', ({ animal }) => this.openPanel('nome', animal));
   }
 
-  /** Na primeira vez, explica como se joga. */
+  /** Na primeira vez, cria-se a personagem e explica-se como se joga. */
   welcome() {
     const { seen } = this.game.save;
     if (seen.ajuda) return;
+    if (!seen.aspeto) {
+      seen.aspeto = true;
+      this.openPanel('aspeto');
+      return;
+    }
     seen.ajuda = true;
     this.openPanel('ajuda');
+  }
+
+  /** Um balão por cima de um bicho. */
+  say(animal, text) {
+    this.bubble.textContent = text;
+    this.speech = { animal, left: 2.2 + text.length * 0.05 };
+  }
+
+  updateSpeech(dt) {
+    if (!this.speech) return;
+    this.speech.left -= dt;
+    const { camera } = this.game;
+    const { position } = this.speech.animal;
+    const p = position.clone();
+    p.y += 1.1;
+    const near = p.distanceTo(camera.position) < 22;
+    p.project(camera);
+    this.bubble.hidden = this.speech.left <= 0 || !near || p.z > 1 || !!this.panel;
+    this.bubble.style.transform = `translate(${Math.min(innerWidth - 150, Math.max(90, ((p.x + 1) / 2) * innerWidth))}px, ${((1 - p.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+    if (this.speech.left <= 0) this.speech = null;
   }
 
   toast(text) {
@@ -83,6 +90,7 @@ export class Hud {
 
   update(dt) {
     const { game } = this;
+    this.updateSpeech(dt);
     for (const t of this.toasts) if ((t.left -= dt) <= 0) t.node.remove();
     this.toasts = this.toasts.filter((t) => t.left > 0);
 
@@ -113,8 +121,9 @@ export class Hud {
   updateWool() {
     const wool = this.game.quests.wool();
     const n = wool.filter((w) => w.found).length;
-    if (n === this.woolCount) return;
-    this.woolCount = n;
+    const count = `${n}/${wool.length}`;
+    if (count === this.woolCount) return;
+    this.woolCount = count;
     this.wool.setAttribute('aria-label', `Pedaços do fio: ${n} de ${wool.length}`);
     this.wool.replaceChildren(...wool.map((w) => el('i', { style: w.found ? `background-color:${w.color}` : '' })));
   }
@@ -155,7 +164,7 @@ export class Hud {
   }
 
   petCard(animal, v) {
-    if (!animal.adopted) return [el('h3', {}, v.speciesName), el('div.linha', {}, el('span', {}, '🤝 Confiança'), meter(v.trust, 'Confiança'))];
+    if (!animal.adopted) return [el('h3', {}, v.speciesName), el('div.linha', {}, el('span', {}, '🤝 Confiança'), meter(v.trust, 'Confiança')), v.wish && el('p.vontade', {}, v.wish)];
     return [
       el('h3', {}, v.name, el('small', {}, v.stage)),
       el('div.coracoes', { 'aria-label': `Ligação: ${Math.round(v.bond)} em 100` }, Array.from({ length: 5 }, (_, i) => el(v.bond >= (i + 1) * 20 ? 'i.cheio' : 'i', {}, '♥'))),
@@ -174,6 +183,7 @@ export class Hud {
     const box = el('div.folha', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, el('header', {}, el('h2', {}, title), button('✕', () => this.closePanel(), 'fechar', { 'aria-label': 'Fechar' })), el('div.corpo', {}, body));
     this.overlay.replaceChildren(box);
     this.overlay.hidden = false;
+    this.root.classList.toggle('vestir', id === 'aspeto');
     (box.querySelector('[data-foco]') ?? box.querySelector('.fechar')).focus();
   }
 
@@ -185,12 +195,17 @@ export class Hud {
 
   closePanel() {
     if (!this.panel) return;
+    const { id } = this.panel;
     this.panel = null;
+    this.wardrobe = null;
+    this.root.classList.remove('vestir');
     this.overlay.hidden = true;
     this.overlay.replaceChildren();
     this.game.paused = false;
     this.game.persist();
     this.game.canvas.focus();
+    if (id === 'aspeto') this.game.cam.release();
+    if (!this.game.save.seen.ajuda) this.welcome();
   }
 
   panel_livro(story) {
@@ -254,17 +269,74 @@ export class Hud {
     ]];
   }
 
-  panel_oficina() {
-    const { decor, bag } = this.game;
-    return ['Oficina', [
-      el('p', {}, 'Constrói coisas para ti e para os teus bichos, e põe-nas onde quiseres.'),
-      el('ul.lista', {}, Object.entries(DECOR).map(([type, d]) => el('li', {},
-        el('span.grande', {}, d.icon),
-        el('span.nome', {}, el('b', {}, d.name), el('small', {}, d.text), el('span.custo', {}, Object.entries(d.cost).map(([k, n]) => el(bag.count(k) < n ? 'span.falta' : 'span', { title: ITEMS[k].name }, `${ITEMS[k].icon} ${bag.count(k)}/${n}`)))),
-        button('Fazer', () => {
-          this.closePanel();
-          decor.begin(type);
-        }, 'botao', { disabled: !decor.canPay(type), 'aria-label': `Fazer ${d.name}` })))),
+  /** Uma linha de uma lista de coisas que se fazem: o que é, quanto custa e o botão. */
+  craftRow({ icon, name, text, cost, able, run }) {
+    const { bag } = this.game;
+    return el('li', {},
+      el('span.grande', {}, icon),
+      el('span.nome', {}, el('b', {}, name), el('small', {}, text), el('span.custo', {}, Object.entries(cost).map(([k, n]) => el(bag.count(k) < n ? 'span.falta' : 'span', { title: ITEMS[k].name }, `${ITEMS[k].icon} ${bag.count(k)}/${n}`)))),
+      button('Fazer', run, 'botao', { disabled: !able, 'aria-label': `Fazer ${name}` }));
+  }
+
+  panel_oficina({ special = false } = {}) {
+    const { decor } = this.game;
+    return [special ? 'A bancada do Xavier' : 'Oficina', [
+      el('p', {}, special ? 'Aqui fazem-se as construções mais difíceis. Depois põe-nas onde quiseres.' : 'Constrói coisas e põe-nas onde quiseres, na ilha ou em casa. As mais difíceis fazem-se na bancada do Xavier.'),
+      el('ul.lista', {}, Object.entries(DECOR).filter(([, d]) => special || !d.special).map(([type, d]) => this.craftRow({ ...d, able: decor.canPay(type), run: () => {
+        this.closePanel();
+        decor.begin(type);
+      } }))),
+    ]];
+  }
+
+  panel_fazer({ place, title }) {
+    const { bag, events } = this.game;
+    return [title, el('ul.lista', {}, RECIPES[place].map((r) => this.craftRow({ icon: ITEMS[r.id].icon, name: `${ITEMS[r.id].name}${r.n > 1 ? ` × ${r.n}` : ''}`, text: r.text, cost: r.cost, able: canMake(bag, r), run: () => {
+      make(bag, r);
+      events.emit('receita:feita', { id: r.id, place });
+      this.refresh();
+    } })))];
+  }
+
+  panel_telescopio() {
+    const canvas = el('canvas.mapa', { width: 720, height: 720, role: 'img', 'aria-label': 'A ilha vista do farol, com os bichos por conhecer' });
+    drawMap(canvas, this.game, { wild: true });
+    const rain = this.game.world.weather?.rain ?? 0;
+    return ['Telescópio', [canvas, el('p.legenda', {}, `Aqui veem-se os bichos por conhecer. ${rain > 0.1 ? 'Está a chover, mas há de passar.' : 'O céu está bom.'}`)]];
+  }
+
+  fishList() {
+    const { fish } = this.game.save;
+    return el('ul.desejos', {}, Object.entries(FISH).map(([id, f]) => el('li', {}, fish[id]
+      ? `${f.name}: ${fish[id].n}× apanhado, o maior com ${fish[id].best} cm`
+      : `??? (${f.where.join(' ou ')}, ${f.hours[1] - f.hours[0] === 24 ? 'a qualquer hora' : `das ${f.hours[0]} às ${f.hours[1]} h`})`)));
+  }
+
+  panel_peixes() {
+    return ['O aquário do Tomé', [el('p', {}, 'O Tomé guarda aqui um retrato de cada peixe que encontras.'), this.fishList()]];
+  }
+
+  panel_vestirBicho(chosen = {}) {
+    const { animals } = this.game;
+    const mine = animals.list.filter((a) => a.adopted);
+    if (!mine.length) return ['Vestir os bichos', el('p', {}, 'Ainda não tens nenhum bicho a viver contigo.')];
+    const animal = mine.includes(chosen.animal) ? chosen.animal : mine[0];
+    const worn = animals.wearing(animal);
+    const redo = (data) => {
+      this.panel.data = data;
+      this.refresh();
+    };
+    const put = (slot, id, color = null) => {
+      animals.wear(animal, slot, id, color);
+      redo({ animal });
+    };
+    return ['Vestir os bichos', [
+      mine.length > 1 && el('fieldset', {}, mine.map((a) => button(a.name, () => redo({ animal: a }), a === animal ? 'botao.escolhido' : 'botao', { 'aria-pressed': String(a === animal) }))),
+      el('h3', {}, animal.name),
+      ...animals.wardrobe().flatMap(({ slot, name, options }) => [
+        el('fieldset', {}, el('legend', {}, name), button('Nada', () => put(slot, null), worn[slot] ? 'botao' : 'botao.escolhido'), options.map((o) => button(`${o.icon} ${o.name}`, () => put(slot, o.id), worn[slot] === o.id ? 'botao.escolhido' : 'botao', { 'aria-pressed': String(worn[slot] === o.id) }))),
+        worn[slot] && el('fieldset', { 'aria-label': `Cor: ${name}` }, CLOTH_COLORS.map((c) => button('', () => put(slot, worn[slot], c), animals.wornColor(animal, slot) === c ? 'cor.escolhido' : 'cor', { style: `background:${c}`, 'aria-label': `${name} ${c}` }))),
+      ]),
     ]];
   }
 
@@ -315,9 +387,9 @@ export class Hud {
       el('h3', {}, 'Desejos do dia'),
       el('ul.desejos', {}, quests.wishes().map((w) => el(w.had >= w.n ? 'li.cumprido' : 'li', {}, `${w.text} (${w.had}/${w.n})`))),
       el('h3', {}, `Peixes (${Object.keys(FISH).filter((id) => fish[id]).length}/${Object.keys(FISH).length})`),
-      el('ul.desejos', {}, Object.entries(FISH).map(([id, f]) => el('li', {}, fish[id]
-        ? `${f.name}: ${fish[id].n}× apanhado, o maior com ${fish[id].best} cm`
-        : `??? (${f.where.join(' ou ')}, ${f.hours[1] - f.hours[0] === 24 ? 'a qualquer hora' : `das ${f.hours[0]} às ${f.hours[1]} h`})`))),
+      this.fishList(),
+      el('h3', {}, `Novelinhos dourados (${this.game.save.secrets.length}/${this.game.world.secrets.length})`),
+      el('p', {}, 'Estão bem escondidos, nos recantos mais bonitos da ilha.'),
       el('h3', {}, 'História'),
       el('ol.historia', {}, quests.chapters().map((c, i) => el('li', {}, c.done || c.current ? button(`${c.title}${c.done ? ' ✓' : ''}`, () => this.openPanel('livro', { ...quests.pagesOf(i), at: 0 }), 'ligacao') : '…'))),
     ]];
@@ -336,7 +408,6 @@ export class Hud {
       this.refresh();
     };
     return ['Opções', el('div.opcoes', {},
-      button('Mudar de aspeto', () => this.openPanel('aspeto')),
       button(`Som: ${game.sound.muted ? 'desligado' : 'ligado'}`, again(() => game.sound.toggle())),
       button(`Gráficos: ${game.quality === 'alta' ? 'bonitos' : 'rápidos'}`, again(() => game.setQuality(game.quality === 'alta' ? 'baixa' : 'alta'))),
       button('Como se joga', () => this.openPanel('ajuda')),
@@ -344,34 +415,36 @@ export class Hud {
   }
 
   panel_aspeto() {
-    const { game } = this;
-    const look = { ...DEFAULT_LOOK, ...game.save.look };
-    const set = (k, v) => () => {
-      game.player.setLook({ ...look, [k]: v });
-      this.refresh();
-    };
-    const options = (k, title, map) => el('fieldset', {}, el('legend', {}, title), Object.entries(map).map(([id, name]) => button(name, set(k, id), look[k] === id ? 'botao.escolhido' : 'botao', { 'aria-pressed': String(look[k] === id) })));
-    const colours = (k) => el('fieldset', {}, el('legend', {}, PALETTES[k][0]), PALETTES[k][1].map((c) => button('', set(k, c), look[k] === c ? 'cor.escolhido' : 'cor', { style: `background:${c}`, 'aria-label': `${PALETTES[k][0]} ${c}`, 'aria-pressed': String(look[k] === c) })));
-    game.cam.lookAtFace(game.player);
-    return ['Aspeto', el('div.aspeto', {}, options('hairStyle', 'Penteado', HAIR_STYLES), options('hat', 'Chapéu', HATS), ...Object.keys(PALETTES).filter((k) => k !== 'hatColor' || look.hat !== 'nenhum').map(colours))];
+    const { player } = this.game;
+    this.wardrobe = new Wardrobe(this.game, () => this.closePanel());
+    player.play('vaidade');
+    return ['Guarda-roupa', this.wardrobe.node];
   }
 
-  /** Dormir: escurece, avança até às 7 h e tudo cresce entretanto. */
-  sleep() {
+  /** Escurece, faz `change` às escuras e volta a clarear. */
+  fade(change, { text = '', ms = 700 } = {}) {
     const { game } = this;
     if (game.paused) return;
     game.paused = true;
+    game.input.clear();
+    this.night.textContent = text;
+    this.night.style.animationDuration = `${ms}ms`;
     this.night.hidden = false;
+    setTimeout(change, ms * 0.5);
     setTimeout(() => {
+      this.night.hidden = true;
+      game.paused = false;
+    }, ms);
+  }
+
+  /** Dormir: avança até às 7 h e tudo cresce entretanto. */
+  sleep() {
+    const { game } = this;
+    this.fade(() => {
       game.clock.skip((31 - game.clock.hour) % 24 || 24);
       game.garden.grow(Infinity);
       game.events.emit('dormiu', {});
       game.persist();
-    }, 1100);
-    setTimeout(() => {
-      this.night.hidden = true;
-      game.paused = false;
-    }, 2300);
+    }, { text: 'Boa noite', ms: 2300 });
   }
 }
-
