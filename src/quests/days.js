@@ -1,6 +1,6 @@
 import { ITEMS } from '../items/items.js';
 import { LETTERS, POSTCARDS } from './letters.js';
-import { WISHES } from './quests.js';
+import { WISHES, same } from './quests.js';
 
 const KNOT_COINS = 6;
 const CARD = 7; // visitas para encher um cartão
@@ -74,7 +74,7 @@ export function createDays(game, { today = localDay } = {}) {
   game.events.on('*', (data, name) => {
     if (!open() || letter) return;
     for (const k of plan()) {
-      if (k.done || k.event !== name) continue;
+      if (k.done || k.event !== same(name)) continue;
       if (k.n > 1 && ++state.n < k.n) continue;
       state.tied[k.id] = true;
       game.addCoins(KNOT_COINS);

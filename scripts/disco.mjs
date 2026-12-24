@@ -47,5 +47,5 @@ for (let step = 0; step * track.beat < total; step++) {
   for (const h of hits) put(HITS[h][0], at, HITS[h][1], HITS[h][2]);
 }
 const peak = mix.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-console.log(id, 'pico no jogo', (peak * 0.8).toFixed(2));
+console.log(id, 'pico no jogo', (peak * 1.4).toFixed(2));
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', '-', '-af', `loudnorm=I=-16:TP=-1.5,afade=t=out:st=${total}:d=4`, '-ar', '44100', '-b:a', '128k', out], { input: Buffer.from(mix.buffer), maxBuffer: 1 << 26 });

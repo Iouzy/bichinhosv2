@@ -2,7 +2,7 @@ import { TRACKS, playStep } from './music.js';
 import { createSampler } from './sampler.js';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // pentatónica maior
-const VOLUME = 0.8;
+const VOLUME = 1.4;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 /** Ambientes gravados e a duração do ciclo de cada um, em segundos (ver scripts/sons.mjs). */
@@ -85,6 +85,7 @@ export function createSound(game) {
     'animal:festas': ({ animal }) => (play(['pano1', 'pano2'], { gain: 0.2 }), effects['animal:falou'](animal ?? {})),
     'animal:comeu': () => play(['comer1', 'comer2', 'comer3'], { gain: 0.35 }),
     'animal:brincou': () => chime([7, 12, 9, 14], 0.07),
+    'animal:jogo': () => chime([7, 9, 12, 16, 19], 0.07),
     'animal:truque': () => chime([9, 14, 12, 19], 0.06),
     'animal:adotado': () => chime([0, 4, 7, 12, 16], 0.1),
     'animal:nasceu': () => chime([0, 7, 12, 16, 19], 0.12),

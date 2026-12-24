@@ -47,7 +47,7 @@ export class Hud {
     game.events.on('item:apanhado', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${ITEMS[kind].name.toLowerCase()}`));
     game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
     game.events.on('missao:capitulo', ({ title, reward }) => this.toast(`Capítulo «${title}» completo! +${reward} 🪙`));
-    game.events.on('animal:adotado', ({ animal }) => this.openPanel('nome', animal));
+    for (const name of ['animal:adotado', 'animal:nasceu']) game.events.on(name, ({ animal }) => this.openPanel('nome', animal));
   }
 
   /** Na primeira vez, cria-se a personagem e explica-se como se joga. */
