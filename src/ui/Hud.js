@@ -44,9 +44,9 @@ export class Hud {
     this.night = el('div.noite', { hidden: true }, 'Boa noite');
     const open = (id, icon, label, key) => button(icon, () => this.openPanel(id), 'redondo', { title: `${label} (${key})`, 'aria-label': label });
     root.append(
-      el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest),
+      el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest, this.pet),
       el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('visitas', '👥', 'Visitas', 'V'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
-      this.pet, this.actionsBox, this.toastBox, this.bubble, this.stick, this.overlay, this.night,
+      this.actionsBox, this.toastBox, this.bubble, this.stick, this.overlay, this.night,
     );
 
     game.events.on('animal:falou', ({ animal, text }) => this.say(animal, text));
@@ -143,7 +143,9 @@ export class Hud {
 
   /** Abre o que houver por contar: a caixa do dia, uma carta ou a página seguinte da história. */
   tellStory() {
-    const { days } = this.game;
+    const { days, visits } = this.game;
+    const together = visits.duo.takePage();
+    if (together) return this.openPanel('livro', { ...together, at: 0 });
     const box = days.greet();
     if (box) return this.openPanel('regresso', box);
     const letter = days.takeLetter();
@@ -160,30 +162,39 @@ export class Hud {
     const knots = days.open() ? days.plan() : [];
     const missing = this.game.quests.missing();
     const waiting = missing > 0 && `A história continua daqui a ${missing} ${missing === 1 ? 'carta' : 'cartas'}.`;
-    const key = JSON.stringify([q, knots, missing]);
+    const duo = this.game.visits.duo.now();
+    const key = JSON.stringify([q, knots, missing, duo]);
     if (key === this.questKey) return;
     this.questKey = key;
-    if (q) {
+    if (duo) {
+      this.quest.replaceChildren(el('h2', {}, 'Dois fios'), ...this.duoTasks(duo));
+    } else if (q) {
       this.quest.replaceChildren(
         el('h2', {}, q.title),
         el('p', {}, q.text, q.of > 1 ? ` (${q.n}/${q.of})` : ''),
         el('div.pontos', { 'aria-label': `Passo ${q.step + 1} de ${q.steps}` }, Array.from({ length: q.steps }, (_, i) => el(i < q.step ? 'i.feito' : i === q.step ? 'i.agora' : 'i'))),
       );
     } else {
-      this.quest.replaceChildren(el('h2', {}, 'Os três nós de hoje'), ...knots.map((k) => el(k.done ? 'p.cumprido' : 'p', {}, `${k.icon} ${k.text}`, k.n > 1 ? ` (${Math.min(k.had, k.n)}/${k.n})` : '')), waiting && el('p.cargo', {}, waiting));
+      this.quest.replaceChildren(el('h2', {}, 'Os três nós de hoje'), ...knots.map((k) => el(k.done ? 'p.cumprido' : 'p', {}, `${k.icon} ${k.text}`, k.n > 1 ? ` (${Math.min(k.had, k.n)}/${k.n})` : '')), ...(waiting ? [el('p.cargo', {}, waiting)] : []));
     }
-    if (q && knots.length) {
+    if ((q || duo) && knots.length) {
       const n = knots.filter((k) => k.done).length;
       this.quest.append(button(['Hoje', ...knots.map((k) => el(k.done ? 'span.no.dado' : 'span.no', { 'aria-hidden': 'true' }, k.icon))], () => this.openPanel('hoje'), 'nos', { 'aria-label': `Os três nós de hoje: ${n} de 3` }));
     }
   }
 
+  /** As tarefas do capítulo a dois. */
+  duoTasks({ title, tasks }) {
+    return [el('p.cargo', {}, `A dois: ${title}`), ...tasks.map((t) => el(t.done ? 'p.cumprido' : 'p', {}, `${t.icon} ${t.text}`))];
+  }
+
   updateVisit() {
     const { visits, visit } = this.game;
-    const key = visits.people().map((p) => p.name).join();
+    const duo = visits.duo.now();
+    const key = JSON.stringify([visits.people().map((p) => p.name), duo]);
     if (key === this.questKey) return;
     this.questKey = key;
-    this.quest.replaceChildren(el('h2', {}, `Ilha de ${visit.owner}`), el('p', {}, key ? 'Passeia, conversa e faz festas aos bichos. O que apanhares vai contigo.' : `À espera de ${visit.owner}…`), button('Voltar para casa', () => this.game.goHome(), 'nos'));
+    this.quest.replaceChildren(el('h2', {}, `Ilha de ${visit.owner}`), ...(duo ? this.duoTasks(duo) : []), ...(duo ? [] : [el('p', {}, visits.people().length ? 'Passeia, conversa e faz festas aos bichos. O que apanhares vai contigo.' : `À espera de ${visit.owner}…`)]), button('Voltar para casa', () => this.game.goHome(), 'nos'));
   }
 
   updatePet() {
@@ -565,7 +576,7 @@ export class Hud {
   }
 
   panel_diario() {
-    const { quests, days, animals, neighbours, spots, save: { fish } } = this.game;
+    const { quests, days, animals, neighbours, visits, spots, save: { fish } } = this.game;
     const mine = animals.list.filter((a) => a.adopted);
     return ['Diário', [
       el('h3', {}, 'Os meus bichos'),
@@ -581,6 +592,10 @@ export class Hud {
         el('ul.historia', {}, neighbours.tales().map((t) => el('li', {}, button(`${t.who}: ${t.title}`, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao')))),
       ],
       button('📔 Abrir o álbum de fotografias', () => this.openPanel('album')),
+      visits.duo.told().length > 0 && [
+        el('h3', {}, `Dois fios (${visits.duo.told().length}/${visits.duo.total})`),
+        el('ol.historia', {}, visits.duo.told().map((t) => el('li', {}, button(t.title, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao')))),
+      ],
       el('h3', {}, `Histórias da fogueira (${spots.tales().length}/${FIRESIDE.length})`),
       spots.tales().length
         ? el('ul.historia', {}, spots.tales().map((t) => el('li', {}, button(t.title, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao'))))
