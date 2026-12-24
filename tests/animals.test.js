@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as life from '../src/animals/life/needs.js';
 import { SPECIES } from '../src/animals/species/index.js';
+import { WARDROBE, wool } from '../src/animals/wardrobe.js';
 import { Body } from '../src/animals/sdf.js';
 import { expandBones } from '../src/animals/rig.js';
 import { ITEMS } from '../src/items/items.js';
@@ -64,3 +65,12 @@ for (const [id, s] of Object.entries(SPECIES)) {
     assert.ok(Math.abs(floor) < 0.012, `os pés estão a ${floor} do chão`);
   });
 }
+
+test('o guarda-roupa tem três sítios, sem ids repetidos, e a lã uma cor por espécie', () => {
+  assert.deepEqual(WARDROBE.map((s) => s.slot), ['cabeca', 'pescoco', 'corpo']);
+  for (const { slot, options } of WARDROBE) {
+    assert.equal(new Set(options.map((o) => o.id)).size, options.length, slot);
+    for (const o of options) assert.ok(o.name && o.icon && /^#[0-9a-f]{6}$/.test(o.color), o.id);
+  }
+  assert.equal(new Set(Object.keys(SPECIES).map(wool)).size, Object.keys(SPECIES).length);
+});
