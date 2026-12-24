@@ -153,3 +153,14 @@ test('no cinema há lugares virados para o ecrã e o filme só passa de noite', 
   world.update(0.1, { hour: 23, playerPos });
   assert.equal(world.cinema.playing, true);
 });
+
+test('à volta da fogueira os troncos ficam virados para o lume e fora de obstáculos', () => {
+  const { fogueira } = world.places;
+  assert.equal(fogueira.seats.length, 8);
+  for (const seat of fogueira.seats) {
+    const pos = world.resolve({ x: seat.x, z: seat.z }, 0.3);
+    assert.ok(Math.hypot(pos.x - seat.x, pos.z - seat.z) < 0.01);
+    const facing = Math.sin(seat.yaw) * (fogueira.x - seat.x) + Math.cos(seat.yaw) * (fogueira.z - seat.z);
+    assert.ok(facing > 1.5);
+  }
+});

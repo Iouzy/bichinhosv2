@@ -158,6 +158,17 @@ function sack(b, x, z, s = 1, color = '#e6d3ad') {
   b.add(new THREE.TorusGeometry(0.1 * s, 0.025, 6, 16).rotateX(Math.PI / 2), '#c2574a', { x, y: 0.58 * s, z });
 }
 
+/** Caixa de música luminosa, encostada a uma parede. */
+function jukebox(b, x) {
+  b.box(1.35, 1.5, 0.7, '#a52f48', { x, y: 0.76, z: 0.42, radius: 0.12 });
+  b.add(new THREE.CylinderGeometry(0.67, 0.67, 0.7, 26, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), '#a52f48', { x, y: 1.5, z: 0.42 });
+  for (const [r, color] of [[0.58, '#ff9ec4'], [0.48, '#ffd27d'], [0.38, '#8fe0d6']]) b.add(new THREE.TorusGeometry(r, 0.035, 6, 26, Math.PI), color, { x, y: 1.5, z: 0.79, glow: true });
+  b.box(0.75, 0.42, 0.04, '#ffe9c4', { x, y: 1.34, z: 0.79, glow: true });
+  for (const s of [-1, 1]) for (const [y, color] of [[0.35, '#ff9ec4'], [0.72, '#ffd27d'], [1.09, '#8fe0d6']]) b.box(0.09, 0.32, 0.05, color, { x: x + s * 0.55, y, z: 0.79, glow: true });
+  for (let i = 0; i < 8; i++) b.box(0.08, 0.05, 0.05, i % 2 ? '#fff3dc' : '#8fd3c4', { x: x - 0.35 + i * 0.1, y: 1.03, z: 0.8 });
+  for (let i = 0; i < 5; i++) b.box(0.7, 0.04, 0.03, '#e0b04e', { x, y: 0.25 + i * 0.13, z: 0.79 });
+}
+
 /** Móvel tapado com um lençol. */
 function sheet(b, { x = 0, z = 0, w, h, d }) {
   b.box(w, h, d, '#cfc8c4', { x, y: h / 2, z, radius: 0.18, top: '#f1ece6' });
@@ -589,14 +600,7 @@ const ROOMS = {
         b.tube([[1.0, 0.85, 0.3], [1.1, 1.2, 0.22], [1.0, 1.42, 0.35]], 0.035, '#e0b04e');
         b.add(new THREE.LatheGeometry([[0.04, 0], [0.08, 0.16], [0.17, 0.32], [0.36, 0.42]].map(([r, y]) => new THREE.Vector2(r, y)), 22), '#c98f35', { x: 1.0, y: 1.4, z: 0.33, rx: 1.0, top: '#ffe08a' });
         for (let i = 0; i < 9; i++) b.box(0.035, 0.4, 0.4, ['#d9485f', '#4d8f9c', '#e8c27a', '#f2a7b5', '#4a3a55'][i % 5], { x: 1.42 + i * 0.055, y: 0.94, z: 0.42, rz: -0.08 });
-        // Caixa de música luminosa.
-        b.box(1.35, 1.5, 0.7, '#a52f48', { x: -1.7, y: 0.76, z: 0.42, radius: 0.12 });
-        b.add(new THREE.CylinderGeometry(0.67, 0.67, 0.7, 26, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), '#a52f48', { x: -1.7, y: 1.5, z: 0.42 });
-        for (const [r, color] of [[0.58, '#ff9ec4'], [0.48, '#ffd27d'], [0.38, '#8fe0d6']]) b.add(new THREE.TorusGeometry(r, 0.035, 6, 26, Math.PI), color, { x: -1.7, y: 1.5, z: 0.79, glow: true });
-        b.box(0.75, 0.42, 0.04, '#ffe9c4', { x: -1.7, y: 1.34, z: 0.79, glow: true });
-        for (const s of [-1, 1]) for (const [y, color] of [[0.35, '#ff9ec4'], [0.72, '#ffd27d'], [1.09, '#8fe0d6']]) b.box(0.09, 0.32, 0.05, color, { x: -1.7 + s * 0.55, y, z: 0.79, glow: true });
-        for (let i = 0; i < 8; i++) b.box(0.08, 0.05, 0.05, i % 2 ? '#fff3dc' : '#8fd3c4', { x: -2.05 + i * 0.1, y: 1.03, z: 0.8 });
-        for (let i = 0; i < 5; i++) b.box(0.7, 0.04, 0.03, '#e0b04e', { x: -1.7, y: 0.25 + i * 0.13, z: 0.79 });
+        jukebox(b, -1.7);
         // Discos na parede.
         for (const [x, y, color] of [[0.3, 2.3, '#d9485f'], [1.0, 2.45, '#ffd27d'], [1.7, 2.3, '#8fd3c4']]) {
           b.add(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 28).rotateX(Math.PI / 2), '#33272f', { x, y, z: 0.03 });
@@ -670,6 +674,79 @@ const ROOMS = {
       block(2.9, 2.6, 0.3);
     },
   },
+
+  cafe: {
+    name: 'Café da Maré', shape: { hw: 4.8, hd: 3.9 }, wall: ['#8fd6cc', '#e2f6ee'], floor: '#f3ddc3', door: '#f2705f', lamp: '#ffd9b0',
+    owner: { x: 0, z: -2.75, yaw: 0 },
+    spots: { balcao: { x: 0, z: -0.35, yaw: Math.PI }, caixamusica: { x: 3.3, z: -1.9, yaw: WEST } },
+    against: [[NORTH, 0, 0.25, 1.9, 0.25], [EAST, -1.9, 0.42, 0.75, 0.42], [WEST, 0.9, 1.1, 1.5, 1.05], [EAST, 1.3, 1.1, 1.4, 1.05]],
+    furnish({ wall, inside, block }) {
+      const booth = (b, x, color) => {
+        for (const side of [-1, 1]) {
+          b.box(0.5, 0.42, 1.7, '#fff6e6', { x: x + side * 1.12, y: 0.22, z: 0.95 });
+          b.box(0.52, 0.16, 1.7, color, { x: x + side * 1.12, y: 0.48, z: 0.95, radius: 0.07 });
+          for (let i = 0; i < 4; i++) b.box(0.18, 0.75, 0.42, color, { x: x + side * 1.36, y: 0.85, z: 0.32 + i * 0.425, radius: 0.08 });
+        }
+        b.box(1.15, 0.07, 1.5, CREAM, { x, y: 0.76, z: 0.9 });
+        b.box(1.19, 0.05, 1.54, '#dfe6ea', { x, y: 0.74, z: 0.9 });
+        b.cylinder(0.06, 0.06, 0.74, '#dfe6ea', { x, y: 0.37, z: 0.9, sides: 10 });
+        // Um batido com duas palhinhas.
+        b.cylinder(0.11, 0.07, 0.3, '#ffb3c7', { x, y: 0.95, z: 1.0, sides: 16 });
+        b.ball(0.11, '#ffffff', { x, y: 1.12, z: 1.0, s: [1, 0.7, 1], sides: 12 });
+        b.ball(0.04, '#d9304f', { x, y: 1.22, z: 1.0, sides: 8 });
+        for (const side of [-1, 1]) b.cylinder(0.012, 0.012, 0.3, '#f2705f', { x: x + side * 0.05, y: 1.2, z: 1.0, rz: -side * 0.3, sides: 6 });
+      };
+      wall(NORTH, (b) => {
+        // Prateleiras com copos, xaropes e uma máquina de batidos.
+        b.box(3.8, 0.85, 0.5, '#f2705f', { y: 0.42, z: 0.26 });
+        b.box(3.9, 0.07, 0.56, CREAM, { y: 0.88, z: 0.28 });
+        for (const y of [1.45, 1.95]) b.box(3.4, 0.05, 0.32, '#dfe6ea', { y, z: 0.18 });
+        for (let i = 0; i < 11; i++) b.cylinder(0.075, 0.05, 0.2, ['#ffb3c7', '#ffe08a', '#a9e6dd', '#d7c2f2'][i % 4], { x: -1.5 + i * 0.3, y: 1.58, z: 0.18, sides: 12 });
+        for (let i = 0; i < 8; i++) {
+          b.cylinder(0.07, 0.08, 0.26, ['#d9304f', '#f08a1f', '#6b45e0', '#3f9a5a'][i % 4], { x: -1.4 + i * 0.4, y: 2.11, z: 0.18, sides: 12 });
+          b.cylinder(0.03, 0.03, 0.09, CREAM, { x: -1.4 + i * 0.4, y: 2.28, z: 0.18, sides: 8 });
+        }
+        for (const x of [-1.1, -0.65]) {
+          b.box(0.3, 0.08, 0.34, '#8fd3c4', { x, y: 0.95, z: 0.3 });
+          b.box(0.12, 0.55, 0.12, '#8fd3c4', { x, y: 1.18, z: 0.2 });
+          b.box(0.22, 0.16, 0.34, '#8fd3c4', { x, y: 1.4, z: 0.32, radius: 0.06 });
+          b.cylinder(0.08, 0.06, 0.26, '#dfe6ea', { x, y: 1.12, z: 0.4, sides: 14 });
+        }
+        // Bolo debaixo de uma campânula.
+        b.cylinder(0.28, 0.2, 0.06, '#dfe6ea', { x: 0.7, y: 0.98, z: 0.3 });
+        b.cylinder(0.21, 0.21, 0.16, '#ffb3c7', { x: 0.7, y: 1.09, z: 0.3, top: CREAM });
+        for (let i = 0; i < 6; i++) b.ball(0.035, '#d9304f', { x: 0.7 + Math.cos(i * 1.047) * 0.15, y: 1.2, z: 0.3 + Math.sin(i * 1.047) * 0.15, sides: 8 });
+        // Néon: uma onda e um coração.
+        b.tube(Array.from({ length: 13 }, (_, i) => [-1.1 + i * 0.185, 2.62 + Math.sin(i * 1.05) * 0.11, 0.08]), 0.03, '#5fe0e8', { glow: true, sides: 6 });
+        b.add(heart(0.17), '#ff7fa8', { x: 1.5, y: 2.62, z: 0.08, glow: true });
+        for (const [x, color] of [[-3.4, '#ffd27d'], [3.4, '#ffb3c7']]) frame(b, { x, y: 1.9, w: 0.95, h: 1.15, color, mark: (px, py, z) => {
+          b.cylinder(0.16, 0.1, 0.44, x < 0 ? '#f2705f' : '#7fd1c7', { x: px, y: py - 0.16, z, s: [1, 1, 0.1], sides: 16 });
+          b.add(new THREE.CircleGeometry(0.17, 16), '#ffffff', { x: px, y: py + 0.12, z: z + 0.01, s: [1, 0.8, 1] });
+          b.add(new THREE.CircleGeometry(0.05, 12), '#d9304f', { x: px, y: py + 0.29, z: z + 0.015 });
+        } });
+      });
+      wall(WEST, (b) => { booth(b, 0.9, '#f2705f'); roundWindow(b, { x: 0.9, y: 1.95, r: 0.55 }); roundWindow(b, { x: -1.9, y: 1.95, r: 0.45 }); });
+      wall(EAST, (b) => { booth(b, 1.3, '#4db8ad'); roundWindow(b, { x: 1.3, y: 1.95, r: 0.55 }); jukebox(b, -1.9); });
+      inside((b) => {
+        for (let i = 0; i < 12; i++) for (let j = 0; j < 9; j++) b.box(0.78, 0.012, 0.78, (i + j) % 2 ? '#fff6e6' : '#5fb8b0', { x: (i - 5.5) * 0.78, y: 0.008, z: (j - 4) * 0.78 });
+        // Balcão com frisos cromados e bancos altos.
+        b.box(4.0, 0.95, 0.6, '#f2705f', { y: 0.48, z: -1.6, radius: 0.12 });
+        for (let i = 0; i < 9; i++) b.box(0.05, 0.75, 0.03, '#dfe6ea', { x: -1.7 + i * 0.425, y: 0.48, z: -1.29 });
+        b.box(4.25, 0.09, 0.85, CREAM, { y: 1.0, z: -1.55 });
+        b.box(4.3, 0.05, 0.9, '#dfe6ea', { y: 0.95, z: -1.55 });
+        for (const x of [-1.5, -0.75, 0.75, 1.5]) {
+          b.cylinder(0.23, 0.21, 0.12, '#4db8ad', { x, y: 0.66, z: -0.85, sides: 20 });
+          b.cylinder(0.045, 0.045, 0.62, '#dfe6ea', { x, y: 0.31, z: -0.85, sides: 10 });
+          b.cylinder(0.2, 0.22, 0.04, '#dfe6ea', { x, y: 0.03, z: -0.85, sides: 18 });
+        }
+        b.cylinder(0.1, 0.07, 0.26, '#c9a27a', { x: 1.2, y: 1.18, z: -1.5, sides: 14 });
+        b.ball(0.1, '#ffffff', { x: 1.2, y: 1.33, z: -1.5, s: [1, 0.7, 1], sides: 10 });
+        b.box(0.34, 0.24, 0.3, '#dfe6ea', { x: -1.3, y: 1.16, z: -1.5 });
+      });
+      for (const x of [-1.7, -0.85, 0, 0.85, 1.7]) block(x, -1.6, 0.46);
+      for (const x of [-1.5, -0.75, 0.75, 1.5]) block(x, -0.85, 0.22);
+    },
+  },
 };
 
 /** Casa, orientação da porta e distância do centro a que se fica diante dela. */
@@ -680,6 +757,7 @@ const OUTSIDE = {
   farol: [PLACES.farol, -2.2, 3.1],
   toco: [PLACES.toco, 0.5, 3.5],
   moinho: [PLACES.moinho, 0.35, 3.3],
+  cafe: [PLACES.cafe, PLACES.cafe.yaw, 2.5],
   gruta: [PLACES.gruta, PLACES.gruta.yaw, 1],
   loja: [PLACES.loja, PLACES.loja.yaw, 2.5],
 };

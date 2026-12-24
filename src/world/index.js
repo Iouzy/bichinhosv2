@@ -17,6 +17,7 @@ import { createRain, weatherAt } from './weather.js';
 import { createDetails, createFestive, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
 import { createVintage } from './vintage.js';
+import { createBeach } from './beach.js';
 import { createCave } from './cave.js';
 import { createWoodlife } from './woodlife.js';
 import { createPhysics } from './physics.js';
@@ -46,6 +47,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const festive = createFestive(terrain, colliders);
   const vintage = createVintage(terrain, colliders, buildings.lamps);
   const cave = createCave(terrain, createRng(SEED + 8), colliders, decks, buildings.lamps);
+  const beach = createBeach(terrain, createRng(SEED + 9), colliders, buildings.lamps, buildings.smoke);
   const ground = terrain.createMesh();
   const flora = createFlora(terrain, rng, colliders);
   const pickups = createPickups(terrain, flora, rng);
@@ -58,7 +60,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rain = createRain(rng);
   group.add(island, interiors.group);
   island.add(
-    details.group, festive.group, vintage.group, cave.group,
+    details.group, festive.group, vintage.group, cave.group, beach.group,
     fauna.group, rain.mesh,
     sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
@@ -78,6 +80,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
     grass.setDensity(level === 'baixa' ? 0.24 : 1);
     details.setReach(level === 'baixa' ? 42 : 85);
+    beach.setReach(level === 'baixa' ? 60 : 130);
     vintage.setReach(level === 'baixa' ? 60 : 110);
     pickups.setShadows(level !== 'baixa');
     woodlife.setShadows(level !== 'baixa');
@@ -116,6 +119,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('horta', 'Horta', PLACES.horta),
       from('lago', 'Lagoa dos Nenúfares', PLACES.lagoa, 18),
       from('bosque', 'Pinhal dos Cogumelos', PLACES.clareira),
+      from('cafe', 'Café da Maré', PLACES.cafe, 5, PLACES.cafe.yaw),
+      { ...from('fogueira', 'Fogueira da Praia', PLACES.fogueira, 4), seats: beach.seats },
       from('praia', 'Praia', PLACES.praia),
       spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
       from('gruta', 'Gruta dos Cristais', PLACES.gruta, 2.5, PLACES.gruta.yaw),
@@ -190,6 +195,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     sky.mesh.position.set(playerPos.x, 0, playerPos.z);
     water.uniforms.uTime.value = elapsed;
     water.uniforms.uBrightness.value = 1 - light.night * 0.72;
+    water.uniforms.uNight.value = light.night;
     water.uniforms.uFogNear.value = scene.fog.near;
     water.uniforms.uFogFar.value = scene.fog.far;
 
@@ -243,6 +249,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
     details.update(light.night, anchor);
     cave.update(light.night);
+    beach.update(elapsed, light.night, wet, playerPos);
     vintage.update(elapsed, light.night, Math.min(1, light.sunPower * 0.4 + 0.25), playerPos);
     secrets.update(elapsed, playerPos);
     fauna.update(dt, elapsed, (1 - light.night) * (1 - wet) * (1 - season.winter), playerPos);
