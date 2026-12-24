@@ -91,7 +91,7 @@ export class Critter {
 
     if (this.boxed) this.stayInBox(dt, d, player);
     else if (this.task) this.doTask(dt, player);
-    else {
+    else if (this.herd.menu?.animal !== this) {
       this.wait -= dt;
       this.think -= dt;
       if (this.think <= 0) {
@@ -135,7 +135,8 @@ export class Critter {
     if (state.follow) {
       // O lugar de cada um é atrás de ti, em meia-lua, para não se atropelarem.
       const a = this.herd.heading + PI + slot.angle;
-      const x = player.x + sin(a) * slot.r, z = player.z + cos(a) * slot.r;
+      let x = player.x + sin(a) * slot.r, z = player.z + cos(a) * slot.r;
+      if (!body.species.swims && this.water(x, z)) ({ x, z } = this.herd.shore(x, z, body.radius) ?? player);
       const off = hypot(x - this.position.x, z - this.position.z);
       if (d > 28) return this.herd.fetch(this);
       if (playerSpeed > 0.8 ? off > 0.5 && d > 1.3 : d > slot.r + 1.8) {
@@ -292,6 +293,7 @@ export class Critter {
       case 'novelo': this.chase(dt); break;
       case 'apanhada': this.tag(dt); break;
       case 'ola': this.sayHello(dt); break;
+      case 'truque': this.showTrick(dt, player); break;
       case 'fugir':
         if (!this.goal || task.t > 4) {
           this.task = null;
@@ -301,6 +303,26 @@ export class Critter {
         break;
       default: this.task = null;
     }
+  }
+
+  /** Faz o truque virado para ti; quando ainda está a aprender, às vezes baralha-se. */
+  showTrick(dt, player) {
+    const { task, body } = this;
+    this.stop();
+    if (task.t < 0) return;
+    if (!task.shown) {
+      this.turnTo(player, dt);
+      if (task.t < 0.45) return;
+      task.shown = true; task.t = 0;
+      body.play('parado');
+      body.play(task.ok ? task.trick.pose : pickOne(['cocar', 'cheirar', 'falar']));
+      return;
+    }
+    if (task.t < (task.ok ? task.trick.hold : 2)) return;
+    this.task = null;
+    this.wait = 3;
+    body.play('parado');
+    task.done?.();
   }
 
   /** Um foge e o outro corre atrás; a meio trocam. */
@@ -378,8 +400,17 @@ export class Critter {
   }
 
   move(dt) {
-    const { position: p, body, goal } = this;
+    const { position: p, body } = this;
     const { species } = body;
+    // Quem não nada e foi parar à água volta logo para terra.
+    const wet = !species.swims && !this.boxed && this.water(p.x, p.z);
+    if (wet) {
+      this.rescue ??= this.herd.shore(p.x, p.z, body.radius) ?? this.game.player.position.clone();
+      this.soaked = (this.soaked ?? 0) + dt;
+      if (this.soaked > 5) this.place(this.rescue.x, this.rescue.z);
+      else if (this.goal?.x !== this.rescue.x || this.goal.z !== this.rescue.z) this.go(this.rescue.x, this.rescue.z, { run: true, near: 0.1 });
+    } else { this.rescue = null; this.soaked = 0; }
+    const { goal } = this;
     let speed = 0;
     if (goal) {
       const dx = goal.x - p.x, dz = goal.z - p.z, d = hypot(dx, dz);
@@ -426,7 +457,8 @@ export class Critter {
     if (swim && body.action !== 'nadar' && !this.task?.eating) body.play('nadar');
     else if (!swim && body.action === 'nadar') body.play('parado');
 
-    const y = this.ground(p.x, p.z) + (this.boxed ? this.herd.boxLift : this.asleep ? this.bed?.lift ?? 0 : 0);
+    let y = this.ground(p.x, p.z) + (this.boxed ? this.herd.boxLift : this.asleep ? this.bed?.lift ?? 0 : 0);
+    if (wet) y = max(y, (this.game.world.surfaceAt?.(p.x, p.z) ?? this.game.world.waterLevel) - body.radius * 0.4);
     p.y += (y - p.y) * (1 - exp(-16 * dt));
     const g = body.group, ahead = 0.3;
     g.rotation.y += angle(this.yaw - g.rotation.y) * (1 - exp(-14 * dt));

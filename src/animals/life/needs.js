@@ -105,5 +105,5 @@ export function normalise(raw, species, random = Math.random) {
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => Number.isFinite(o?.[k])).map((k) => [k, o[k]]));
 
 export function newAnimal(species, id, look, random = Math.random) {
-  return { id, species, look, name: null, adopted: false, wear: null, met: false, trust: 0, bond: 0, growth: 0.25 + random() * 0.4, follow: true, needs: newNeeds(), x: null, z: null };
+  return { id, species, look, name: null, adopted: false, wear: null, met: false, trust: 0, bond: 0, growth: 0.25 + random() * 0.4, follow: true, tricks: {}, needs: newNeeds(), x: null, z: null };
 }

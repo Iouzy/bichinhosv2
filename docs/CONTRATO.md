@@ -45,10 +45,11 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `actions(animal)` devolve `[{ id, label, icon }]`; `act(animal, idDaAcao)`
 - `view(animal)` devolve `{ name, speciesName, stage, needs: [{ id, label, icon, value }], bond, trust }`
 - `rename(animal, nome)`, `update(dt)`
+- `tricks(animal)` devolve `[{ id, name, icon, bond, progress, known, ready, talent }]`; `trick(animal, id)` ensina ou pede esse truque. Os botões `truques`, `truque:<id>`, `mais` e `voltar` já fazem isto sem ecrã próprio.
 
 ## Eventos
 
-`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `decor:pos` (`{ type }`), `dormiu`, `pedido` (`{ id }`), `aviso` (`{ text }`).
+`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `animal:truque` (`{ animal, trick, learned }`), `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `decor:pos` (`{ type }`), `dormiu`, `pedido` (`{ id }`), `aviso` (`{ text }`).
 
 ## Regras do jogo
 

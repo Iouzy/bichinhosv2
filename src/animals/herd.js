@@ -6,6 +6,7 @@ import { createEffects } from './life/effects.js';
 import { createBowl, createYarn } from './life/props.js';
 import { WARDROBE, findOption, wool } from './wardrobe.js';
 import * as life from './life/needs.js';
+import * as school from './life/tricks.js';
 
 const MAX_PER_SPECIES = 3;
 /** Caminhas do canto dos bichos, dentro de casa. */
@@ -88,7 +89,25 @@ class Herd {
       if (world.isWater(at.x, at.z)) continue;
       return animal.place(at.x, at.z);
     }
-    animal.place(x, z);
+    const dry = this.shore(x, z, animal.body.radius) ?? this.game.player.position;
+    animal.place(dry.x, dry.z);
+  }
+
+  /** O sítio seco mais perto, com uma folga para as patas não ficarem à beirinha. */
+  shore(x, z, margin = 0.2) {
+    const { world } = this.game;
+    const dry = (a, b) => !world.isWater(a, b);
+    const at = new THREE.Vector3();
+    for (let r = 0; r < 14; r += 0.4) {
+      const n = r ? Math.max(8, Math.ceil(r * 5)) : 1;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        at.set(x + Math.sin(a) * r, 0, z + Math.cos(a) * r);
+        world.resolve(at, margin);
+        if (dry(at.x, at.z) && dry(at.x + margin, at.z) && dry(at.x - margin, at.z) && dry(at.x, at.z + margin) && dry(at.x, at.z - margin)) return { x: at.x, z: at.z };
+      }
+    }
+    return null;
   }
 
   /** Há sempre um bicho por conhecer em cada habitat, até haver três de cada espécie. */
@@ -143,7 +162,7 @@ class Herd {
 
   /** Um amigo livre por perto, para brincar. */
   palFor(animal) {
-    return this.list.find((o) => o !== animal && o.adopted && !o.task && !o.asleep && !o.goal && !o.onWater() && o.position.distanceTo(animal.position) < 5) ?? null;
+    return this.list.find((o) => o !== animal && o.adopted && !o.task && !o.asleep && !o.goal && !o.onWater() && o.body.action === o.body.resting && o.position.distanceTo(animal.position) < 5) ?? null;
   }
 
   toyFor(animal) {
@@ -175,6 +194,9 @@ class Herd {
   // ---- interface para o jogo -------------------------------------------------
 
   nearest(pos, r) {
+    // Durante os truques, os outros bichos à volta não te roubam a atenção.
+    const pupil = this.menu?.animal;
+    if (pupil && Math.hypot(pupil.position.x - pos.x, pupil.position.z - pos.z) < r) return pupil;
     let best = null, score = r;
     for (const a of this.list) {
       const d = Math.hypot(a.position.x - pos.x, a.position.z - pos.z);
@@ -194,6 +216,7 @@ class Herd {
     if (animal.boxed || (!animal.adopted && animal.state.trust >= 100)) return [{ id: 'adotar', label: animal.boxed ? 'Adotar o gatinho' : 'Convidar para viver contigo', icon: '🐾' }];
     if (['comer', 'novelo', 'fugir'].includes(animal.task?.kind)) return [];
     if (animal.curled) return [{ id: 'esperar', label: 'Esperar quietinho', icon: '🤫' }];
+    if (this.menu?.animal === animal) return this.trickMenu(animal);
     const food = this.foodFor(animal);
     const eat = { id: 'comer', label: food ? 'Dar de comer' : 'Tem fome?', icon: FOOD_ICONS[food ?? animal.body.species.food] };
     if (!animal.adopted) {
@@ -203,11 +226,59 @@ class Herd {
     }
     const out = [{ id: 'festas', label: 'Fazer festas', icon: '💛' }, eat, { id: 'brincar', label: 'Brincar', icon: '🧶' }];
     if (animal.state.needs.fome < 45 && food) out.unshift(...out.splice(1, 1));
+    out.push({ id: 'truques', label: 'Truques', icon: '🎓' });
     out.push(animal.state.follow ? { id: 'ficar', label: 'Fica em casa', icon: '🏡' } : { id: 'seguir', label: 'Vem comigo', icon: '👣' });
     return out;
   }
 
+  /** Botões dos truques: a lição seguinte, os que já sabe e a saída, sempre cinco no máximo. */
+  trickMenu(animal) {
+    const lesson = school.nextLesson(animal.state);
+    const items = [
+      ...(lesson ? [{ id: `truque:${lesson.id}`, label: `Ensinar ${lesson.lesson}`, icon: lesson.icon }] : []),
+      ...school.TRICKS.filter((t) => school.knows(animal.state, t.id)).map((t) => ({ id: `truque:${t.id}`, label: t.name, icon: t.icon })),
+    ];
+    const back = { id: 'voltar', label: 'Voltar', icon: '↩️' };
+    if (items.length <= 4) return [...items, back];
+    const pages = Math.ceil(items.length / 3), page = this.menu.page % pages;
+    return [...items.slice(page * 3, page * 3 + 3), { id: 'mais', label: 'Mais truques', icon: '➡️' }, back];
+  }
+
+  /** Tudo o que o bicho sabe ou pode aprender: [{ id, name, icon, bond, progress, known, ready }]. */
+  tricks(animal) {
+    return school.TRICKS.map((t) => ({
+      id: t.id, name: t.name, icon: t.icon, bond: t.bond, talent: school.TALENT[animal.species] === t.id,
+      progress: school.progress(animal.state, t.id), known: school.knows(animal.state, t.id), ready: school.ready(animal.state, t),
+    }));
+  }
+
+  /** Pede ou ensina um truque. Quem estiver por perto e também o souber faz ao mesmo tempo. */
+  trick(animal, id) {
+    const { state, body } = animal;
+    const trick = school.findTrick(id);
+    if (!trick || !state.adopted || animal.task?.kind === 'truque') return false;
+    if (!school.knows(state, id) && !school.ready(state, trick)) return false;
+    if (state.needs.sono < 12) { this.game.notify(`${animal.name} está com muito sono para truques.`); return false; }
+    if (animal.onWater()) { this.game.notify(`${animal.name} só faz truques em terra.`); return false; }
+    const { ok, learned } = school.practise(state, id);
+    animal.begin('truque', { trick, ok, done: () => {
+      if (!ok) { this.emote(animal, 'espanto'); return; }
+      this.effects.burst(learned ? 'estrela' : 'coracao', body.above(), learned ? 10 : 3, { spread: 0.35, life: 1.6 });
+      if (learned) this.game.notify(`${animal.name} aprendeu ${trick.lesson}!`);
+      this.game.events.emit('animal:truque', { animal, trick: id, learned });
+    } });
+    body.setMood('feliz');
+    life.fill(state, 'diversao', 8);
+    state.needs.sono = Math.max(8, state.needs.sono - 1.5);
+    if (!ok || learned) return true;
+    const chorus = this.list.filter((o) => o !== animal && o.adopted && !o.task && !o.asleep && !o.onWater()
+      && school.knows(o.state, id) && o.position.distanceTo(animal.position) < 5);
+    chorus.forEach((o, i) => { o.begin('truque', { trick, ok: true }); o.task.t = -0.18 * (i + 1); o.body.setMood('feliz'); });
+    return true;
+  }
+
   act(animal, id) {
+    if (id.startsWith('truque:')) { this.menu && (this.menu.idle = 0); this.trick(animal, id.slice(7)); return; }
     const { state, body } = animal;
     const { events, player } = this.game;
     switch (id) {
@@ -257,6 +328,9 @@ class Herd {
       case 'esperar':
         this.game.notify('Chiu… se ficares parado, o ouriço espreita.');
         break;
+      case 'truques': this.menu = { animal, page: 0, idle: 0 }; animal.wakeUp(); animal.stop(); break;
+      case 'mais': this.menu.page++; this.menu.idle = 0; break;
+      case 'voltar': this.menu = null; break;
       case 'ficar':
         state.follow = false;
         animal.stop();
@@ -422,6 +496,15 @@ class Herd {
     push(this.game.player.position, animal.body.radius + 0.28);
   }
 
+  /** A lição acaba quando te afastas ou ficas muito tempo sem pedir nada. */
+  lessons(dt) {
+    if (!this.menu) return;
+    const { animal } = this.menu, p = this.game.player.position;
+    this.menu.idle += dt;
+    if (this.menu.idle > 20 || Math.hypot(animal.position.x - p.x, animal.position.z - p.z) > 2.6) this.menu = null;
+    else if (!animal.task) { animal.stop(); animal.wait = Math.max(animal.wait, 0.5); animal.turnTo(p, dt); }
+  }
+
   update(dt) {
     const { player, clock } = this.game;
     const p = player.position;
@@ -436,6 +519,7 @@ class Herd {
     this.face.set(p.x, p.y + 1.05, p.z);
 
     this.crossDoor();
+    this.lessons(dt);
 
     const night = clock.hour < 6 || clock.hour >= 21.5;
     const followers = this.list.filter((a) => a.adopted && a.state.follow);

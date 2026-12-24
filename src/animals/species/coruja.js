@@ -76,5 +76,7 @@ export default {
     bosque: { name: 'Bosque', base: '#a5764f', shade: '#875a3a', belly: '#f8e6c8', feather: '#c08a58', disc: '#fdf0da', wing: '#855837', tuft: '#6d452c', beak: '#f2a22f', blush: '#f0957c', eyes: ['#ffc83d', '#e88b1e'], line: '#4c2f22' },
     neve: { name: 'Neve', base: '#fbf8f3', shade: '#e3ddd6', belly: '#ffffff', feather: '#b9b2b4', disc: '#ffffff', wing: '#e8e2dc', tuft: '#a29aa0', beak: '#e8a544', blush: '#f5b2aa', eyes: ['#ffe05a', '#e8a81f'], line: '#5e5058' },
     crepusculo: { name: 'Crepúsculo', base: '#7a74b8', shade: '#5f589e', belly: '#f0e6f7', feather: '#a497d4', disc: '#fbf3fb', wing: '#554e94', tuft: '#423b7c', beak: '#f7a94a', blush: '#e893b6', eyes: ['#7fe0d0', '#2f9c98'], line: '#3a3460' },
+    cereja: { name: 'Flor de cerejeira', base: '#eeb0bb', shade: '#dc93a2', belly: '#fff3ee', feather: '#e59aa9', disc: '#fff8f4', wing: '#d07f93', tuft: '#b0607a', beak: '#f2a23a', blush: '#f58c9c', eyes: ['#8fd06a', '#43883c'], line: '#6e3c4c' },
+    musgo: { name: 'Musgo', base: '#8d9a66', shade: '#707e4c', belly: '#f4efcf', feather: '#adb77f', disc: '#fbf7e2', wing: '#66743f', tuft: '#4d5a2f', beak: '#eea433', blush: '#ee9d80', eyes: ['#ffb94a', '#d97a1e'], line: '#3c4527' },
   },
 };
