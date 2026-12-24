@@ -4,8 +4,8 @@ const friend = (species) => ({ species, done: (g) => adopted(g, species) });
 /** Os cinco pedaços do fio, pela ordem da história, com a cor de cada um. */
 export const WOOL = { gatinho: '#f2545b', coelho: '#ffc53d', pato: '#3f8fd6', ourico: '#f08a3c', cachorro: '#46a758' };
 
-/** Os três fios novos, que só aparecem depois de o novelo estar inteiro. */
-export const NEW_WOOL = { ovelha: '#a259d9', lontra: '#25b8b0', coruja: '#f06aa8' };
+/** Os cinco fios novos, que só aparecem depois de o novelo estar inteiro. */
+export const NEW_WOOL = { ovelha: '#a259d9', lontra: '#25b8b0', coruja: '#f06aa8', raposa: '#fff1d6', tartaruga: '#9a5b32' };
 
 /**
  * A história. `pages` conta-se ao abrir o capítulo. Cada passo espera por um
@@ -131,9 +131,28 @@ export const CHAPTERS = [
     ],
   },
   {
-    title: 'Oito cores',
+    title: 'Pegadas de veludo',
+    reward: 60,
+    pages: ['De manhã há pegadas à volta da casa. Dão uma volta, param à porta e vão-se embora.', 'Alguém quer entrar e não sabe como se pede. As raposas têm fama de espertas, e quem tem fama às vezes tem vergonha.'],
+    steps: [
+      { text: 'Pergunta à Íris pelas pegadas', event: 'conversa', match: { id: 'iris' }, place: 'loja', says: 'Pegadas pequeninas, em linha reta? Isso é uma raposa. Leva-me os botões e deixa-me bagas em troca. Paga sempre. Diz-lhe que a porta está aberta.' },
+      { text: 'Encontra a raposa e ganha a confiança dela', event: 'animal:confianca', ...friend('raposa') },
+      { text: 'Volta à raposa até ela querer vir contigo', event: 'animal:adotado', ...friend('raposa') },
+    ],
+  },
+  {
+    title: 'Quem chega por último',
+    reward: 65,
+    pages: ['Na noite da tempestade, um bicho partiu logo que ouviu o fio estalar. Ainda vem a caminho.', 'Não está atrasado. Está a chegar à sua velocidade, com a casa às costas e um fio castanho preso à carapaça.'],
+    steps: [
+      { text: 'Encontra a tartaruga e ganha a confiança dela', event: 'animal:confianca', ...friend('tartaruga') },
+      { text: 'Volta à tartaruga até ela querer vir contigo', event: 'animal:adotado', ...friend('tartaruga') },
+    ],
+  },
+  {
+    title: 'Dez cores',
     reward: 80,
-    pages: ['Roxo, turquesa e cor-de-rosa. O novelo nunca tinha tido estas cores.', 'Leva toda a gente à praça. Há uma festa à espera.'],
+    pages: ['Roxo, turquesa, cor-de-rosa, creme e castanho. O novelo nunca tinha tido estas cores.', 'Leva toda a gente à praça. Há uma festa à espera.'],
     steps: [{ text: 'Volta ao Novelo Gigante com todos os teus amigos', event: 'lugar', match: { id: 'praca' }, place: 'praca' }],
     end: ['A corujinha contou os bichos, um a um. Desta vez não faltava ninguém.', 'E o novelo, que era do tamanho de uma casa, ficou do tamanho de uma família.'],
   },

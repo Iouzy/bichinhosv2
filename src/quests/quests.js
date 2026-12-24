@@ -114,7 +114,7 @@ export function createQuests(game) {
       const c = CHAPTERS[i];
       return { title: c.title, pages: [...c.pages, ...(c.end && state.chapter > i ? c.end : [])].map(fill) };
     },
-    /** Os pedaços do fio e quais já voltaram; os três novos só contam depois do primeiro final. */
+    /** Os pedaços do fio e quais já voltaram; os novos só contam depois do primeiro final. */
     wool: () => Object.entries(state.chapter >= FIRST_ENDING ? { ...WOOL, ...NEW_WOOL } : WOOL).map(([species, color]) => ({ species, color, found: game.animals.list.some((a) => a.adopted && a.species === species) })),
     wishes() {
       newDay();
