@@ -106,14 +106,15 @@ export class FollowCamera {
     this.zoomedIn = THREE.MathUtils.damp(this.zoomedIn, closeUp ? 1 : 0, 6, dt);
     const { height } = player.person;
     const tall = this.camera.aspect < 1;
-    const dist = THREE.MathUtils.lerp(tall ? 4.2 : 3.3, tall ? 1.9 : 1.5, this.zoomedIn) * (this.dist / MIN_DIST);
+    const dist = THREE.MathUtils.lerp(tall ? 4.6 : 3.3, tall ? 2 : 1.5, this.zoomedIn) * (this.dist / MIN_DIST);
     const y = player.position.y + height * THREE.MathUtils.lerp(0.55, 0.86, this.zoomedIn);
     const flat = Math.cos(this.pitch) * dist;
     this.camera.position.set(player.position.x + Math.sin(this.yaw) * flat, y + Math.sin(this.pitch) * dist, player.position.z + Math.cos(this.yaw) * flat);
     this.camera.position.y = Math.max(this.camera.position.y, world.heightAt(this.camera.position.x, this.camera.position.z) + 0.2);
     this.camera.lookAt(player.position.x, y, player.position.z);
     // A janela ocupa a direita (ou o fundo, ao alto): empurra-se a imagem para o outro lado.
-    this.camera.setViewOffset(1000, 1000, tall ? 0 : 190, tall ? 260 : 0, 1000, 1000);
+    const [w, h] = [innerWidth, innerHeight];
+    this.camera.setViewOffset(w, h, tall ? 0 : w * 0.19, tall ? h * 0.27 : 0, w, h);
   }
 
   /** Volta à câmara de jogo. */

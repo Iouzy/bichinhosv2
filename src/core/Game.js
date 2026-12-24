@@ -56,6 +56,7 @@ export class Game {
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
     this.quests = createQuests(this);
+    for (const id of this.save.secrets) this.world.findSecret(id);
     this.warmWorld();
     this.trail = createYarnTrail(this);
     this.scene.add(this.trail.group);

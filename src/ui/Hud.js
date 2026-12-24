@@ -387,6 +387,8 @@ export class Hud {
       el('ul.desejos', {}, quests.wishes().map((w) => el(w.had >= w.n ? 'li.cumprido' : 'li', {}, `${w.text} (${w.had}/${w.n})`))),
       el('h3', {}, `Peixes (${Object.keys(FISH).filter((id) => fish[id]).length}/${Object.keys(FISH).length})`),
       this.fishList(),
+      el('h3', {}, `Novelinhos dourados (${this.game.save.secrets.length}/${this.game.world.secrets.length})`),
+      el('p', {}, 'Estão bem escondidos, nos recantos mais bonitos da ilha.'),
       el('h3', {}, 'História'),
       el('ol.historia', {}, quests.chapters().map((c, i) => el('li', {}, c.done || c.current ? button(`${c.title}${c.done ? ' ✓' : ''}`, () => this.openPanel('livro', { ...quests.pagesOf(i), at: 0 }), 'ligacao') : '…'))),
     ]];

@@ -21,6 +21,19 @@ export function findActions(game) {
   // Os teus bichos andam sempre atrás de ti: o que o sítio oferece vem antes deles.
   if (animal && !animal.adopted) out.push(...care);
 
+  const secret = world.secrets.find((s) => !s.found && near(pos, s, 1.8) && Math.abs(s.y - pos.y) < 3);
+  if (secret) out.push({ id: 'segredo', label: 'Apanhar o novelinho dourado', icon: '✨', run: () => {
+    if (!world.findSecret(secret.id)) return;
+    player.face(secret);
+    player.play('apanhar');
+    game.save.secrets.push(secret.id);
+    const n = game.save.secrets.length;
+    const all = n === world.secrets.length;
+    game.addCoins(all ? 100 : 8);
+    game.notify(all ? 'Encontraste todos os novelinhos dourados! +100 🪙' : `Novelinho dourado ${n} de ${world.secrets.length}. +8 🪙`);
+    game.events.emit('segredo', { n, all });
+  } });
+
   const neighbour = game.neighbours.nearest(pos, 2);
   if (neighbour) out.push({ id: 'conversar', label: `Falar com ${neighbour.name}`, icon: '💬', run: () => game.hud.openPanel('conversa', neighbour) });
 
