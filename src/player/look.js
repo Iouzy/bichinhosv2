@@ -39,12 +39,15 @@ export const TINTS = {
 const none = 'nenhum';
 /** Peças de roupa por lugar. */
 export const SLOTS = {
-  top: { name: 'Parte de cima', options: { tshirt: 'T-shirt', manga: 'Camisola', camisa: 'Camisa', alcas: 'Alças', gola: 'Gola alta' } },
-  bottom: { name: 'Parte de baixo', options: { calcas: 'Calças', largas: 'Calças largas', calcoes: 'Calções', saia: 'Saia curta', saiaMidi: 'Saia rodada', saiaLonga: 'Saia comprida' } },
-  dress: { name: 'Vestidos e macacões', options: { [none]: 'Nenhum', curto: 'Vestido curto', rodado: 'Vestido rodado', comprido: 'Vestido comprido', baile: 'Vestido de baile', jardineiras: 'Jardineiras' } },
+  top: { name: 'Parte de cima', options: { tshirt: 'T-shirt', manga: 'Camisola', camisa: 'Camisa', alcas: 'Alças', gola: 'Gola alta', capuz: 'Camisola com capuz', curtinho: 'Top curto' } },
+  bottom: { name: 'Parte de baixo', options: { calcas: 'Calças', largas: 'Calças largas', calcoes: 'Calções', saia: 'Saia curta', saiaMidi: 'Saia rodada', saiaLonga: 'Saia comprida', justas: 'Leggings', tutu: 'Tutu', kilt: 'Kilt' } },
+  dress: { name: 'Vestidos e macacões', options: { [none]: 'Nenhum', curto: 'Vestido curto', rodado: 'Vestido rodado', comprido: 'Vestido comprido', baile: 'Vestido de baile', sereia: 'Vestido sereia', folhos: 'Vestido de folhos', quimono: 'Quimono', macacao: 'Macacão', jardineiras: 'Jardineiras' } },
   coat: { name: 'Casacos', options: { [none]: 'Nenhum', casaco: 'Casaco', gabardina: 'Gabardina', colete: 'Colete', blazer: 'Blazer' } },
-  shoes: { name: 'Calçado', options: { tenis: 'Ténis', galochas: 'Galochas', botas: 'Botas', saltos: 'Saltos altos', cunha: 'Botins de salto', sabrinas: 'Sabrinas', sapatos: 'Sapatos', sandalias: 'Sandálias', descalco: 'Pés descalços' } },
-  hat: { name: 'Chapéus', options: { [none]: 'Nenhum', palha: 'Palha', gorro: 'Gorro', bone: 'Boné', boina: 'Boina', cartola: 'Cartola', bruxa: 'Mago', cozinha: 'Cozinha', flores: 'Coroa de flores', laco: 'Laço', orelhas: 'Orelhas de gato', coroa: 'Coroa' } },
+  shoes: { name: 'Calçado', options: { tenis: 'Ténis', galochas: 'Galochas', botas: 'Botas', saltos: 'Saltos altos', cunha: 'Botins de salto', sabrinas: 'Sabrinas', sapatos: 'Sapatos', sandalias: 'Sandálias', plataformas: 'Plataformas', altas: 'Botas altas', pantufas: 'Pantufas de coelho', descalco: 'Pés descalços' } },
+  socks: { name: 'Meias', options: { [none]: 'Nenhumas', curtas: 'Curtas', joelho: 'Pelo joelho', collants: 'Collants' } },
+  gloves: { name: 'Luvas', options: { [none]: 'Nenhumas', curtas: 'Curtas', compridas: 'Compridas', pulseiras: 'Pulseiras' } },
+  bag: { name: 'Malas', options: { [none]: 'Nenhuma', mao: 'Mala de mão', tiracolo: 'A tiracolo', cesto: 'Cestinho' } },
+  hat: { name: 'Chapéus', options: { [none]: 'Nenhum', palha: 'Palha', gorro: 'Gorro', bone: 'Boné', boina: 'Boina', cartola: 'Cartola', bruxa: 'Mago', cozinha: 'Cozinha', flores: 'Coroa de flores', laco: 'Laço', orelhas: 'Orelhas de gato', coroa: 'Coroa', vaqueiro: 'Vaqueiro', coco: 'Coco', coelho: 'Orelhas de coelho', tiara: 'Tiara', fones: 'Auscultadores' } },
   glasses: { name: 'Óculos', options: { [none]: 'Nenhuns', redondos: 'Redondos', quadrados: 'Quadrados', sol: 'De sol', coracao: 'Corações' } },
   neck: { name: 'Pescoço', options: { [none]: 'Nada', cachecol: 'Cachecol', gravata: 'Gravata', laco: 'Laço', colar: 'Colar', lenco: 'Lenço' } },
   ears: { name: 'Brincos', options: { [none]: 'Nenhuns', perolas: 'Pérolas', argolas: 'Argolas', estrelas: 'Estrelas' } },
@@ -53,7 +56,7 @@ export const SLOTS = {
 
 export const PATTERNS = { liso: 'Liso', riscas: 'Riscas', bolinhas: 'Bolinhas', xadrez: 'Xadrez', flores: 'Flores', coracoes: 'Corações', estrelas: 'Estrelas' };
 /** Lugares onde o padrão se vê. */
-export const PATTERNED = ['top', 'bottom', 'dress', 'coat', 'hat', 'neck', 'back'];
+export const PATTERNED = ['top', 'bottom', 'dress', 'coat', 'hat', 'neck', 'back', 'socks'];
 export const CLOTH_COLORS = ['#fff4e2', '#ffb627', '#f08a3c', '#e4572e', '#d8454c', '#f28fa5', '#c74b8b', '#7b5ea7', '#27476e', '#3f8fd6', '#2aa1a8', '#4b8f6b', '#a5c94f', '#8a5a3a', '#8f979c', '#24262e'];
 
 const wear = (id, color = '#fff4e2', color2 = '#fff4e2', pattern = 'liso') => ({ id, color, color2, pattern });
@@ -63,6 +66,7 @@ const BASE = {
   lips: '#e4637a', lashes: false, cheeks: true, freckles: false, lipstick: false,
   top: wear('tshirt', '#ffb627'), bottom: wear('calcas', '#27476e'), dress: wear(none, '#f28fa5'), coat: wear(none, '#2aa1a8'),
   shoes: wear('tenis', '#fff4e2', '#d8454c'), hat: wear(none, '#e8c56f', '#d8454c'), glasses: wear(none, '#24262e'), neck: wear(none, '#d8454c'), ears: wear(none, '#ffc94d'), back: wear(none, '#4b8f6b'),
+  socks: wear(none, '#fff4e2', '#d8454c'), gloves: wear(none, '#fff4e2', '#ffb627'), bag: wear(none, '#8a5a3a', '#ffb627'),
 };
 for (const [k, s] of Object.entries(SHAPES)) BASE[k] = s.def;
 
@@ -112,7 +116,7 @@ export function randomLook(random = Math.random) {
   look.beard = chance(0.3) ? look.beard : 'nenhuma';
   for (const k of Object.keys(TOGGLES)) look[k] = chance(0.4);
   for (const k of Object.keys(TINTS)) look[k] = pick(TINTS[k].colors);
-  const often = { dress: 0.3, coat: 0.3, hat: 0.45, glasses: 0.25, neck: 0.35, ears: 0.3, back: 0.2 };
+  const often = { dress: 0.3, coat: 0.3, hat: 0.45, glasses: 0.25, neck: 0.35, ears: 0.3, back: 0.2, socks: 0.4, gloves: 0.2, bag: 0.25 };
   for (const k of Object.keys(SLOTS)) {
     const id = k in often && !chance(often[k]) ? none : pick(Object.keys(SLOTS[k].options));
     look[k] = wear(id, pick(CLOTH_COLORS), pick(CLOTH_COLORS), PATTERNED.includes(k) && chance(0.4) ? pick(Object.keys(PATTERNS)) : 'liso');

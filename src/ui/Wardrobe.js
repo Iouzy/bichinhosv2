@@ -7,9 +7,9 @@ const TABS = {
   cabelo: { name: 'Cabelo', icon: '💇', parts: ['hairStyle', 'fringe', 'hair'] },
   roupa: { name: 'Roupa', icon: '👕', parts: ['top', 'bottom', 'coat'] },
   vestidos: { name: 'Vestidos', icon: '👗', parts: ['dress'] },
-  sapatos: { name: 'Calçado', icon: '👠', parts: ['shoes'] },
+  sapatos: { name: 'Calçado', icon: '👠', parts: ['shoes', 'socks'] },
   chapeus: { name: 'Chapéus', icon: '🎩', parts: ['hat'] },
-  extras: { name: 'Extras', icon: '👓', parts: ['glasses', 'ears', 'neck', 'back'] },
+  extras: { name: 'Extras', icon: '👓', parts: ['glasses', 'ears', 'neck', 'bag', 'gloves', 'back'] },
   conjuntos: { name: 'Conjuntos', icon: '💾', parts: ['outfits'] },
 };
 const CLOSE_UP = new Set(['cara', 'cabelo', 'chapeus']); // separadores em que a câmara vai à cara
