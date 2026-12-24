@@ -202,12 +202,12 @@ class Herd {
     const { rooms, places } = this.game.world;
     for (const a of this.list) {
       if (!a.adopted) continue;
-      // Os que ficam em casa andam no alpendre ou lá dentro, conforme onde estiveres.
+      // Quem não anda contigo está na sua casinha da aldeia, ou lá dentro de casa quando tu lá estás.
       if (!a.state.follow && now !== null && now !== 'casa') continue;
       a.quit();
       if (a.state.follow) { this.fetch(a, 1.6); continue; }
-      const at = now === 'casa' ? rooms.casa.spots.bichos : places.casa;
-      a.home = { x: at.x, z: at.z, r: now === 'casa' ? 1.2 : 6 };
+      const at = rooms.casa.spots.bichos;
+      a.home = now === 'casa' ? { x: at.x, z: at.z, r: 1.2 } : this.game.spots?.homeOf?.(a) ?? { x: places.casa.x, z: places.casa.z, r: 6 };
       this.dropNear(a, a.home, a.home.r * 0.6);
       a.stop();
     }
@@ -276,6 +276,8 @@ class Herd {
     if (item?.type === 'caminha') return { item, x: item.x, z: item.z, near: 0.65 + animal.body.radius, lift: 0.18 };
     // Na casota dorme com o focinho à porta.
     if (item) return { item, x: item.x + Math.sin(item.yaw) * 0.66, z: item.z + Math.cos(item.yaw) * 0.66, door: { x: item.x + Math.sin(item.yaw) * 1.5, z: item.z + Math.cos(item.yaw) * 1.5 }, yaw: item.yaw, near: 0.35, lift: 0.02 };
+    const own = !animal.state.follow && this.game.spots?.bedOf?.(animal);
+    if (own && Math.hypot(own.x - animal.position.x, own.z - animal.position.z) < 12) return own;
     const beside = this.besideFriend(animal);
     if (beside) return beside;
     if (animal.state.follow) return null;
@@ -321,7 +323,7 @@ class Herd {
     const out = [{ id: 'festas', label: hug ? 'Dar um abraço' : 'Fazer festas', icon: hug ? '🤗' : '💛' }, eat, { id: 'brincar', label: 'Brincar', icon: '🧶' }];
     if (animal.state.needs.fome < 45 && food) out.unshift(...out.splice(1, 1));
     out.push({ id: 'truques', label: 'Truques', icon: '🎓' });
-    out.push(animal.state.follow ? { id: 'ficar', label: 'Fica em casa', icon: '🏡' } : { id: 'seguir', label: 'Vem comigo', icon: '👣' });
+    out.push(animal.state.follow ? { id: 'ficar', label: this.game.spots?.homeOf?.(animal) ? 'Vai para a casinha' : 'Fica em casa', icon: '🏡' } : { id: 'seguir', label: 'Vem comigo', icon: '👣' });
     return out;
   }
 
@@ -493,7 +495,7 @@ class Herd {
       case 'ficar':
         state.follow = false;
         animal.stop();
-        this.game.notify(`${animal.name} fica por casa.`);
+        this.game.notify(this.game.spots?.homeOf?.(animal) ? `${animal.name} vai para a sua casinha da aldeia. 🏡` : `${animal.name} fica por casa.`);
         break;
       case 'seguir':
         state.follow = true;
