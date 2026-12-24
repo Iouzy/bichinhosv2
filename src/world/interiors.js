@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { yarnBall } from './buildings.js';
 import { heart } from './vintage.js';
+import { crystals, GEMS } from './cave.js';
+import { rockGeometry } from './flora.js';
+import { createRng } from './noise.js';
 import { PLACES } from './layout.js';
 import { solidMaterial } from './materials.js';
 
@@ -612,6 +615,54 @@ const ROOMS = {
       block(-2.6, 2.9, 0.6);
     },
   },
+
+  gruta: {
+    name: 'Gruta dos Cristais', cave: true, shape: { r: 4.8 }, wall: ['#4a4468', '#8a80b8'], floor: '#6d6788', door: '#8ff5e0', lamp: '#a8ecff',
+    owner: null,
+    spots: { desejo: { x: 0, z: 1.1, yaw: Math.PI }, cristais: { x: 2.7, z: 0.9, yaw: 1.9 } },
+    against: [[NORTH, 0, 0.5, 1.2, 0.5], [-1.45, 0, 0.75, 0.9, 0.55], [1.5, 0, 0.5, 0.8, 0.45]],
+    furnish({ wall, inside, block, spin }) {
+      wall(NORTH, (b) => {
+        crystals(b, { x: 0, z: 0.6, s: 2.8, colors: [GEMS[0], GEMS[2]], count: 9 });
+        crystals(b, { x: 0, z: 0.25, s: 1.5, colors: [['#8ff5e0', '#ffffff']], count: 5, glow: true });
+      });
+      wall(-1.45, (b) => {
+        crystals(b, { x: -0.3, z: 0.75, s: 2.2, colors: [GEMS[1], GEMS[3]], count: 8 });
+        crystals(b, { x: 0.65, z: 0.65, s: 1.5, colors: GEMS, count: 6 });
+        crystals(b, { x: 0.1, z: 0.4, s: 1.0, colors: [['#ff9ed8', '#ffffff']], count: 4, glow: true });
+      });
+      wall(1.5, (b) => {
+        // Cogumelos de luz numa prateleira de pedra.
+        b.box(1.7, 0.4, 0.8, '#5a5478', { y: 0.18, z: 0.4, radius: 0.14, top: '#8a80b8' });
+        for (const [x, h, r] of [[-0.5, 0.55, 0.26], [0, 0.85, 0.34], [0.5, 0.45, 0.2]]) {
+          b.lathe([[r * 0.35, 0.3], [r * 0.25, 0.3 + h * 0.6], [r * 0.3, 0.3 + h]], '#efe7da', { x, z: 0.4, sides: 12 });
+          b.lathe([[r * 0.3, 0.26 + h], [r, 0.26 + h], [r * 0.75, 0.4 + h], [0.01, 0.5 + h]], '#5fd6cf', { x, z: 0.4, sides: 18, top: '#d5fff6', glow: true });
+        }
+      });
+      for (const [yaw, gem, s] of [[0.75, 3, 0.9], [-0.7, 2, 1], [2.3, 0, 0.8], [-2.3, 1, 0.8]]) wall(yaw, (b) => crystals(b, { x: 0.3, y: 1.3, z: 0.3, s: s * 1.4, colors: [GEMS[gem]], count: 5 }));
+      inside((b, at) => {
+        // Lago dos desejos, com pedras à volta e moedas no fundo.
+        b.cylinder(1.5, 1.5, 0.03, '#2fb5bd', { y: 0.04, z: -0.9, sides: 36, glow: true });
+        b.cylinder(1.05, 1.05, 0.03, '#5fd9d6', { y: 0.05, z: -0.9, sides: 36, glow: true });
+        const rng = createRng(77);
+        for (let i = 0; i < 17; i++) {
+          const a = (i / 17) * Math.PI * 2;
+          b.add(rockGeometry(rng, '#ffffff', '#ffffff'), '#5a5478', { x: Math.cos(a) * 1.62, y: 0.08, z: -0.9 + Math.sin(a) * 1.62, s: 0.23 + (i % 3) * 0.05, ry: i, top: '#a49bcb' });
+        }
+        for (let i = 0; i < 9; i++) b.cylinder(0.06, 0.06, 0.012, '#ffd84a', { x: Math.cos(i * 2.4) * 0.38 * Math.sqrt(i), y: 0.075, z: -0.9 + Math.sin(i * 2.4) * 0.38 * Math.sqrt(i), sides: 12, glow: true });
+        // Uma estrela a rodar devagar por cima da água.
+        const star = new Builder();
+        const shape = new THREE.Shape();
+        for (let i = 0; i < 10; i++) shape[i ? 'lineTo' : 'moveTo'](Math.sin((i / 5) * Math.PI) * (i % 2 ? 0.14 : 0.3), Math.cos((i / 5) * Math.PI) * (i % 2 ? 0.14 : 0.3));
+        star.add(new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }).translate(0, 0, -0.035), '#ffe08a', { top: '#fff8d8', glow: true });
+        spin(at, star, [0, 1.35, -0.9], 0.7, 'y');
+        for (const [x, z, s] of [[-2.9, 2.2, 0.6], [2.9, 2.6, 0.5]]) crystals(b, { x, z, s, colors: GEMS, count: 5 });
+      });
+      block(0, -0.9, 1.75);
+      block(-2.9, 2.2, 0.35);
+      block(2.9, 2.6, 0.3);
+    },
+  },
 };
 
 /** Casa, orientação da porta e distância do centro a que se fica diante dela. */
@@ -622,6 +673,7 @@ const OUTSIDE = {
   farol: [PLACES.farol, -2.2, 3.1],
   toco: [PLACES.toco, 0.5, 3.5],
   moinho: [PLACES.moinho, 0.35, 3.3],
+  gruta: [PLACES.gruta, PLACES.gruta.yaw, 1],
   loja: [PLACES.loja, PLACES.loja.yaw, 2.5],
 };
 
@@ -689,6 +741,17 @@ export function createInteriors() {
         finish(b, holder);
       };
       const panel = (width) => (b) => {
+        if (def.cave) {
+          // Parede de pedra: blocos redondos encostados uns aos outros.
+          const rng = createRng(Math.round(width * 100));
+          b.box(width, HEIGHT, 0.12, def.wall[0], { y: HEIGHT / 2, z: -0.06, top: def.wall[1] });
+          for (let i = 0; i < 9; i++) {
+            const lift = Math.floor(i / 3);
+            const shade = new THREE.Color(def.wall[0]).lerp(new THREE.Color(def.wall[1]), lift * 0.3 + rng() * 0.15);
+            b.add(rockGeometry(rng, '#ffffff', '#ffffff'), shade, { x: ((i % 3) - 1) * width * 0.34 + (lift % 2) * 0.15, y: 0.45 + lift * 1.02, z: -0.05, s: [0.52 + rng() * 0.15, 0.85, 0.3 + rng() * 0.12], ry: rng() * 0.6, top: def.wall[1] });
+          }
+          return;
+        }
         b.box(width, HEIGHT, 0.12, def.wall[0], { y: HEIGHT / 2, z: -0.06, top: def.wall[1] });
         if (def.style) wallpaper(b, width, def.style);
         b.box(width, 0.2, 0.18, WOOD_DARK, { y: 0.1, z: -0.03 });
@@ -704,7 +767,12 @@ export function createInteriors() {
         wall(WEST, panel(shape.hd * 2));
         wall(EAST, panel(shape.hd * 2));
       }
-      wall(Math.PI, (b) => {
+      if (def.cave) wall(Math.PI, (b) => {
+        // Saída: do outro lado cai a água.
+        b.add(new THREE.CircleGeometry(1.1, 28), '#58c3d6', { y: 1.05, z: 0.42, top: '#e8ffff', glow: true });
+        b.add(new THREE.TorusGeometry(1.15, 0.2, 7, 22), def.wall[0], { y: 1.05, z: 0.42, top: def.wall[1] });
+      });
+      else wall(Math.PI, (b) => {
         b.add(new THREE.CylinderGeometry(1.08, 1.08, 0.08, 30).rotateX(Math.PI / 2), def.door, { y: 1.15, z: 0.05 });
         b.add(new THREE.TorusGeometry(1.08, 0.12, 10, 30), WOOD_DARK, { y: 1.15, z: 0.07 });
         b.ball(0.07, '#f2c14e', { x: -0.7, y: 1.15, z: 0.15 });
@@ -712,7 +780,14 @@ export function createInteriors() {
 
       const floor = new Builder();
       const planks = Math.ceil(((round ? shape.r : shape.hw) * 2) / 0.5);
-      for (let i = 0; i < planks; i++) {
+      if (def.cave) {
+        floor.cylinder(shape.r, shape.r, 0.1, def.floor, { y: -0.05, sides: 32 });
+        for (let i = 0; i < 38; i++) {
+          const r = shape.r * 0.93 * Math.sqrt((i + 0.5) / 38);
+          floor.cylinder(0.42, 0.45, 0.03, new THREE.Color(def.floor).multiplyScalar(1.08 + (i % 4) * 0.05), { x: Math.cos(i * 2.4) * r, y: 0.012, z: Math.sin(i * 2.4) * r, sides: 8, ry: i });
+        }
+      }
+      for (let i = 0; i < (def.cave ? 0 : planks); i++) {
         const width = round ? shape.r : shape.hw;
         const x = -width + (i + 0.5) * ((width * 2) / planks);
         const half = round ? Math.sqrt(Math.max(0.3, (shape.r + 0.1) ** 2 - x * x)) : shape.hd;
@@ -721,7 +796,7 @@ export function createInteriors() {
       }
       if (round) floor.cylinder(shape.r + 0.15, shape.r + 0.15, 0.1, WOOD_DARK, { y: -0.13, sides: 16, ry: Math.PI / 16 });
       else floor.box(shape.hw * 2 + 0.24, 0.1, shape.hd * 2 + 0.24, WOOD_DARK, { y: -0.13 });
-      floor.box(1.5, 0.04, 0.8, '#e4a853', { y: 0.02, z: south - 0.6 });
+      floor.box(1.5, 0.04, 0.8, def.cave ? '#8a80b8' : '#e4a853', { y: 0.02, z: south - 0.6 });
       finish(floor, root);
 
       def.furnish({

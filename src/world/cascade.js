@@ -6,7 +6,7 @@ import { solidMaterial } from './materials.js';
 
 /** Fita de água que desce a encosta até ao poço onde nasce o rio. */
 export function createCascade(terrain, rng, colliders) {
-  const { cascata, montanha } = PLACES;
+  const { cascata, gruta, montanha } = PLACES;
   const length = Math.hypot(montanha.x - cascata.x, montanha.z - cascata.z);
   const dir = [(montanha.x - cascata.x) / length, (montanha.z - cascata.z) / length];
   const side = [-dir[1], dir[0]];
@@ -76,8 +76,12 @@ export function createCascade(terrain, rng, colliders) {
     const s = (i % 2 ? 1 : -1) * (1.9 - t * 0.6 + rng() ** 2 * 1.8);
     const [px, pz] = [x + side[0] * s, z + side[1] * s];
     const r = 0.35 + rng() * 0.75;
-    b.add(rockGeometry(rng, '#ffffff', '#ffffff'), '#6d6a76', {
-      x: px, y: terrain.groundHeightAt(px, pz) - r * 0.15, z: pz, s: [r * 1.2, r, r * 1.1], ry: rng() * 6, rz: rng() - 0.5, top: '#aaa5a8',
+    const stone = rockGeometry(rng, '#ffffff', '#ffffff');
+    const [ry, rz] = [rng() * 6, rng() - 0.5];
+    // Nenhuma pedra tapa a entrada da gruta.
+    if (Math.hypot(px - gruta.x - Math.sin(gruta.yaw), pz - gruta.z - Math.cos(gruta.yaw)) < 2.3 + r) continue;
+    b.add(stone, '#6d6a76', {
+      x: px, y: terrain.groundHeightAt(px, pz) - r * 0.15, z: pz, s: [r * 1.2, r, r * 1.1], ry, rz, top: '#aaa5a8',
     });
     colliders.push({ x: px, z: pz, r: r * 0.9 });
   }

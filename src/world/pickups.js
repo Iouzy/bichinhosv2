@@ -107,6 +107,9 @@ export function createPickups(terrain, flora, rng) {
   return {
     group,
     list,
+    setShadows(on) {
+      for (const mesh of Object.values(meshes)) mesh.castShadow = on;
+    },
     /** Apanha; devolve o tipo, ou null se já não estiver lá. */
     take(id) {
       const item = list.find((p) => p.id === id);
