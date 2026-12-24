@@ -13,6 +13,7 @@ export function findActions(game) {
   if (player.seat) return [...game.homeCinema.actions(pos), ...game.spots.seated(), { id: 'levantar', label: 'Levantar', icon: '🧍', run: () => player.stand() }];
   const out = [];
 
+  if (game.spots.dancing) return game.spots.actions(pos);
   const animal = animals.nearest(pos, 2.2);
   const care = animal ? animals.actions(animal).map((a) => ({ ...a, run: () => {
     player.face(animal.position);

@@ -34,6 +34,8 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `places.fogueira.seats`: igual, à volta do lume. `src/core/spots.js` trata da fogueira e do café e emite `fogueira` (`{ id, friends }`) e `batido` (`{ id, friends }`)
 - `places.termas.seats` e `places.baloico.seats`: igual; `swing.rotation.x` é o ângulo do baloiço. O `spots.js` emite `termas`, `baloico` (`{ friends }`) e `barco` (`{ kind, n }`), uma vez por dia cada
 - `stones.list` e `stones.light(species, now)`; `pumpkin.grow(0..4, now)`; `weather.stars` (0 a 1) em noite de chuva de estrelas. O `spots.js` emite `pedra` (`{ species, n }`), `abobora` (`{ stage }`) e `estrelas` (`{ friends }`)
+- `rainbow.end` (`{ x, z, here, taken }`), `rainbow.land(day, hue, taken)` e `rainbow.paint(n, now)`: a ponta do arco-íris e as bandeirinhas da praça. O `spots.js` emite `arcoiris` (`{ n }`)
+- `dancefloor.tileAt(pos)`, `center(i)` e `flash(i)`: a pista de dança. O `src/core/dance.js` emite `pista:nota` (`{ tile, step }`) por cada mosaico que acende e `danca` (`{ rounds, friends }`) uma vez por dia
 - `festivals`: `eggs` na primavera, `castle` no verão, `leaves` no outono e `igloo` no inverno. O `spots.js` emite `ovo` (`{ n }`), `obra` (`{ id, stage }`) e `folhas` (`{ friends }`)
 - `src/core/photos.js` trata das fotografias e emite `foto` (`{ id, friends }`). As imagens ficam em `localStorage`, à parte da gravação
 - `roses.bushes` (`[{ species, x, y, z, stage }]`) e `roses.grow(species, 0..5, now)`; `lanterns.launch(pos)`, `lanterns.flying` e `lanterns.setCount(n)`. O `spots.js` emite `roseira` (`{ species, stage }`), `lanterna` (`{ n, friends }`) e `constelacao` (`{ id }`)

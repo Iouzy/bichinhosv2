@@ -5,6 +5,7 @@ import { createClock } from '../src/core/clock.js';
 import { newSave } from '../src/core/save.js';
 import { FAVOURITES, SHAKES, createSpots } from '../src/core/spots.js';
 import { ITEMS, createBag } from '../src/items/items.js';
+import { walk } from '../src/core/dance.js';
 import { starfall } from '../src/world/weather.js';
 import { STARS } from '../src/world/lanterns.js';
 import { FIRESIDE } from '../src/quests/fireside.js';
@@ -16,7 +17,7 @@ function visit(species = 'gatinho') {
   const pet = { species, name: 'Mimi', adopted: true, body: { above: () => null }, state: { follow: true, bond: 10, needs: { fome: 20, carinho: 20, diversao: 20, sono: 50 } } };
   const player = { position: { x: 0, y: 0, z: 0 }, object: { rotation: { x: 0 } }, yaw: 0, seat: null, play() {}, face() {}, sit({ x, z, seat }) { this.seat = seat; this.position = { x, y: 0, z }; } };
   const seen = [];
-  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { season: { id: 'verao' }, festivals: { eggs: [0, 1, 2, 3, 4].map((id) => ({ id, x: 500, z: id * 5, found: false })), castle: { x: 600, z: 0, build() {} }, igloo: { x: 700, z: 0, build() {} }, leaves: { x: 800, z: 0 }, layEggs() {}, jump() {} }, places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0, r: 4 }, roseiral: { x: 50, z: 0, r: 8 }, cafe: { x: 900, z: 0, r: 5 }, gruta: { x: 950, z: 0, r: 3 }, cinema: { x: 990, z: 0, r: 8 }, praia: { x: 300, z: 0, r: 5 }, vizinho3: { x: 400, z: 0, r: 3 }, pedras: { x: 200, z: 0, r: 5 }, barco: { x: -90, z: 0 }, termas: { seats: [{ x: 0, z: 90, yaw: 0, y: -0.1 }] }, baloico: { seats: [{ x: 0, z: -90, yaw: 0, y: 0.6 }] } }, weather: { stars: 0, rainbow: 0 }, rainbow: { end: { x: 1200, z: 0, r: 1, here: false }, paint() {}, land() { this.end.here = true; } }, pumpkin: { x: 0, z: 300, grow() {} }, stones: { list: [{ species, x: 204, z: 0 }], light() {} }, swing: { rotation: { x: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
+  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { season: { id: 'verao' }, festivals: { eggs: [0, 1, 2, 3, 4].map((id) => ({ id, x: 500, z: id * 5, found: false })), castle: { x: 600, z: 0, build() {} }, igloo: { x: 700, z: 0, build() {} }, leaves: { x: 800, z: 0 }, layEggs() {}, jump() {} }, places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0, r: 4 }, roseiral: { x: 50, z: 0, r: 8 }, cafe: { x: 900, z: 0, r: 5 }, gruta: { x: 950, z: 0, r: 3 }, cinema: { x: 990, z: 0, r: 8 }, pista: { x: 1500, z: 0, r: 5 }, praia: { x: 300, z: 0, r: 5 }, vizinho3: { x: 400, z: 0, r: 3 }, pedras: { x: 200, z: 0, r: 5 }, barco: { x: -90, z: 0 }, termas: { seats: [{ x: 0, z: 90, yaw: 0, y: -0.1 }] }, baloico: { seats: [{ x: 0, z: -90, yaw: 0, y: 0.6 }] } }, weather: { stars: 0, rainbow: 0 }, dancefloor: { center: (i) => ({ x: 1500 + (i % 3) - 1, z: Math.floor(i / 3) - 1 }), tileAt: (p) => Math.round(p.z + 1) * 3 + Math.round(p.x - 1499), flash() {} }, rainbow: { end: { x: 1200, z: 0, r: 1, here: false }, paint() {}, land() { this.end.here = true; } }, pumpkin: { x: 0, z: 300, grow() {} }, stones: { list: [{ species, x: 204, z: 0 }], light() {} }, swing: { rotation: { x: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
   return { game, pet, seen, spots: createSpots(game) };
 }
 
@@ -223,4 +224,47 @@ test('cada arco-íris dá uma cor, e só uma vez por dia', () => {
   }
   assert.equal(game.save.coins, 10 + 6 * 20 + 150);
   assert.equal(pet.state.bond, 10 + 6 * 3 + 9);
+});
+
+test('o caminho da dança vai sempre para o mosaico do lado e nunca volta logo atrás', () => {
+  for (let n = 0; n < 60; n++) {
+    const path = [4, ...walk(4, 9)];
+    path.slice(1).forEach((t, i) => {
+      const from = path[i];
+      assert.equal(Math.abs((t % 3) - (from % 3)) + Math.abs(Math.floor(t / 3) - Math.floor(from / 3)), 1);
+      assert.notEqual(t, path[i - 1]);
+    });
+  }
+});
+
+test('repetir três voltas na pista conta uma vez por dia, e à terceira falha acaba', () => {
+  const { game, pet, spots } = visit();
+  const shown = [];
+  game.events.on('pista:nota', ({ tile }) => shown.push(tile));
+  pet.begin = () => (pet.task = {});
+  pet.body.setMood = () => {};
+  const { player } = game;
+  const wait = (s) => { for (let t = 0; t < s; t += 0.1) spots.update(0.1); };
+  const step = (tile) => { Object.assign(player.position, game.world.dancefloor.center(tile)); spots.update(0.1); };
+  Object.assign(player.position, { x: 1500, z: 2 });
+  spots.actions(player.position)[0].run();
+  assert.equal(spots.dancing, true);
+  for (let round = 0; round < 3; round++) {
+    shown.length = 0;
+    wait(7);
+    assert.equal(shown.length, 3 + round);
+    [...shown].forEach(step);
+  }
+  assert.equal(game.save.coins, 35);
+  assert.equal(pet.state.bond, 13);
+  for (let miss = 0; miss < 3; miss++) {
+    shown.length = 0;
+    const back = Math.round(player.position.z + 1) * 3 + Math.round(player.position.x - 1499);
+    wait(8);
+    const wrong = [0, 1, 2, 3, 4, 5, 6, 7, 8].find((t) => t !== shown[0] && t !== back);
+    step(wrong);
+    step(back);
+  }
+  assert.equal(spots.dancing, false);
+  assert.equal(game.save.spots.dance, 3);
 });

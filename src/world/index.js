@@ -19,6 +19,7 @@ import { createInteriors } from './interiors.js';
 import { createVintage } from './vintage.js';
 import { createBeach } from './beach.js';
 import { createRoses } from './roses.js';
+import { createDancefloor } from './dancefloor.js';
 import { createFestivals } from './festivals.js';
 import { createRainbow } from './rainbow.js';
 import { createLanterns } from './lanterns.js';
@@ -50,6 +51,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const details = createDetails(terrain, rng, colliders, buildings.smoke);
   const festive = createFestive(terrain, colliders);
   const vintage = createVintage(terrain, colliders, buildings.lamps);
+  const dancefloor = createDancefloor(terrain, colliders, decks);
   const cave = createCave(terrain, createRng(SEED + 8), colliders, decks, buildings.lamps);
   const beach = createBeach(terrain, createRng(SEED + 9), colliders, buildings.lamps, buildings.smoke);
   const roses = createRoses(terrain, createRng(SEED + 10), colliders, buildings.lamps);
@@ -66,7 +68,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rain = createRain(rng);
   group.add(island, interiors.group);
   island.add(
-    details.group, festive.group, vintage.group, cave.group, beach.group,
+    details.group, festive.group, dancefloor.group, vintage.group, cave.group, beach.group,
     roses.group, lanterns.group, lanterns.heavens,
     fauna.group, rain.mesh,
     sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
@@ -137,6 +139,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('praia', 'Praia', PLACES.praia),
       spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
       from('roseiral', 'Jardim das Rosas', PLACES.roseiral, 7),
+      from('pista', 'Pista de Dança', PLACES.pista),
       from('lanternas', 'Miradouro das Lanternas', PLACES.lanternas),
       from('gruta', 'Gruta dos Cristais', PLACES.gruta, 2.5, PLACES.gruta.yaw),
       from('cascata', 'Cascata', PLACES.cascata, 9),
@@ -264,6 +267,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
+    dancefloor.update(dt, light.night, playerPos);
     festivals.update(dt, season.id, playerPos);
     rainbow.update(dt, weather.rainbow, playerPos, 1 - light.night);
     details.update(dt, elapsed, light.night, anchor);
@@ -310,6 +314,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     /** O que só há numa estação: `eggs`, `castle`, `leaves` e `igloo`. */
     festivals,
     rainbow,
+    dancefloor,
     pumpkin: details.pumpkin,
     /** Roseiras, uma por espécie: `bushes` e `grow(species, 0..5, now)`. */
     roses,

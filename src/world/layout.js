@@ -32,6 +32,7 @@ export const PLACES = {
   loja: { x: 21, z: 36, r: 5, yaw: 0.5 },
   roseiral: { x: -2, z: -28, r: 8 },
   lanternas: { x: -21, z: 67, r: 4.5 },
+  pista: { x: 18.5, z: 54.5, r: 4.6, yaw: 0.5 },
 };
 
 export const BIOMES = {
@@ -64,6 +65,8 @@ export const PATHS = [
   [[-18, 2], [-28, 14], [-32, 25], [-46, 26], [-64, 22]],
   // Casa, loja da mala e cinema ao ar livre.
   [[2, 24], [12, 35], [22.5, 40.5], [29, 49], [35, 50]],
+  // Da praia ao cinema, pela pista de dança.
+  [[8, 57], [14, 57.5], [22, 53.5], [29, 50]],
   // Desvio para o café da praia.
   [[8, 58], [3, 65], [-4, 67.5]],
   // Do café ao miradouro das lanternas.
@@ -88,6 +91,7 @@ export const BARE = [
   [PLACES.loja.x, PLACES.loja.z, 2.3, 2.1],
   [PLACES.cafe.x, PLACES.cafe.z + 0.4, 3.1, 1.9],
   [PLACES.roseiral.x, PLACES.roseiral.z, 2, 2],
+  [PLACES.pista.x, PLACES.pista.z, 3.3, 3.3],
 ];
 
 /** Sítios onde o chão é alisado para lá caber alguma coisa: [sítio, altura]. */
@@ -107,4 +111,5 @@ export const FLAT = [
   [PLACES.cafe, 2.1],
   [PLACES.roseiral, 2.8],
   [PLACES.lanternas, 1.5],
+  [PLACES.pista, 2.3],
 ];
