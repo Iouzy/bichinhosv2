@@ -103,7 +103,7 @@ export class Critter {
     }
 
     // Se foste para longe de repente, larga o que estava a fazer e vai ter contigo.
-    if (state.adopted && state.follow && this.task && d > 28) { this.quit(); this.herd.fetch(this); }
+    if (state.adopted && state.follow && this.task && d > (this.task.kind === 'esconder' ? 60 : 28)) { this.quit(); this.herd.fetch(this); }
 
     if (this.boxed) this.stayInBox(dt, d, player);
     else if (this.task) this.doTask(dt, player, playerSpeed);
@@ -354,6 +354,7 @@ export class Critter {
       case 'apanhada': this.tag(dt); break;
       case 'ola': this.sayHello(dt); break;
       case 'cama': this.toBed(player, playerSpeed); break;
+      case 'esconder': this.hideOut(dt, player); break;
       case 'companhia': this.keepCompany(player, playerSpeed); break;
       case 'regresso': this.comeBack(player); break;
       case 'prenda': this.bringGift(player); break;
@@ -367,6 +368,42 @@ export class Critter {
         break;
       default: this.task = null;
     }
+  }
+
+  /** Escondido, muito quieto. De vez em quando não resiste a dar sinal. */
+  hideOut(dt, player) {
+    const { task, body, herd } = this;
+    const d = flat(player, this.position);
+    if (!task.hidden) {
+      if (!task.ran) { task.ran = true; this.go(task.at.x, task.at.z, { run: true, near: 0.25 }); return; }
+      if (this.goal && task.t < 8) return;
+      this.stop();
+      task.hidden = true; task.t = 0; task.hint = 7; task.band = null;
+      body.play('sentar');
+      return;
+    }
+    body.lookAt(d < 6 ? herd.face : null);
+    if (d < 1.9) {
+      this.task = null;
+      this.wait = 3;
+      body.play('parado');
+      body.play('saltar');
+      herd.found(this, task.t);
+      return;
+    }
+    if (task.t > 90) {
+      herd.found(this, null);
+      this.begin('regresso', { delay: 0 });
+      return;
+    }
+    task.hint -= dt;
+    if (task.hint > 0) return;
+    task.hint = 6;
+    herd.speak(this);
+    body.play('sentar');
+    const band = d < 5 ? 'Quente, quente! 🔥' : d < 10 ? 'Morno… 🌤️' : 'Frio, frio… ❄️';
+    if (band !== task.band) this.game.notify(band);
+    task.band = band;
   }
 
   /** Encosta-se e fica a ver a paisagem contigo, até te levantares. */

@@ -54,7 +54,7 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 
 ## Eventos
 
-`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `animal:truque` (`{ animal, trick, learned }`), `animal:prenda` (`{ animal, kind }`), `animal:feitio` (`{ animal, nature }`), `animal:amigos` (`{ animal, other }`), `animal:pedido` (`{ animal, id }`), `animal:nivel` (`{ animal, level, name }`), `animal:memoria` (`{ animal, kind }`), `animal:nasceu` (`{ animal, parents }`), `animais:regresso`, `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `decor:pos` (`{ type }`), `dormiu`, `pedido` (`{ id }`), `aviso` (`{ text }`).
+`animal:adotado`, `animal:festas`, `animal:comeu`, `animal:brincou`, `animal:confianca`, `animal:cresceu` (com `{ animal }`), `animal:truque` (`{ animal, trick, learned }`), `animal:prenda` (`{ animal, kind }`), `animal:feitio` (`{ animal, nature }`), `animal:amigos` (`{ animal, other }`), `animal:pedido` (`{ animal, id }`), `animal:nivel` (`{ animal, level, name }`), `animal:memoria` (`{ animal, kind }`), `animal:nasceu` (`{ animal, parents }`), `animal:jogo` (`{ animal, game: 'escondidas', seconds }`, ao encontrar o bicho escondido), `animais:regresso`, `item:apanhado` (`{ kind, n }`), `item:vendido`, `lugar` (`{ id }`), `conversa` (`{ id }`), `horta:colheu`, `peixe:apanhado`, `decor:pos` (`{ type }`), `dormiu`, `pedido` (`{ id }`), `aviso` (`{ text }`).
 
 ## Regras do jogo
 

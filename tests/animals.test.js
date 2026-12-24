@@ -109,7 +109,8 @@ test('os truques aprendem-se com treino, e o talento poupa lições', () => {
     assert.deepEqual(school.practise(a, id, () => 1), { ok: true, learned: false }, 'depois de aprender nunca falha');
     return n;
   };
-  assert.equal(lessons('gatinho', 'senta'), 4);
+  assert.equal(lessons('gatinho', 'senta'), 2);
+  assert.equal(lessons('gatinho', 'deita'), 4);
   assert.equal(lessons('gatinho', 'pirueta'), 2);
 });
 
@@ -229,4 +230,15 @@ test('a cria sai aos pais em todas as espécies', () => {
   assert.equal(back.litters.length, 1);
   assert.equal(back.request.day, 3);
   assert.deepEqual(back.list[2].look, baby.look);
+});
+
+test('insistir em festas a um bicho já cheio de mimo quase não conta', () => {
+  const a = pet('a', { bond: 0 });
+  a.needs.carinho = 100;
+  for (let i = 0; i < 60; i++) life.fill(a, 'carinho', 24);
+  assert.ok(a.bond < 8, `${a.bond}`);
+  a.needs.carinho = 20;
+  const before = a.bond;
+  life.fill(a, 'carinho', 24);
+  assert.ok(a.bond - before > 3);
 });

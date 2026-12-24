@@ -40,11 +40,11 @@ export function drainAway(state, hours) {
   state.needs.sono = clamp(state.needs.sono + h * 25);
 }
 
-/** Enche uma necessidade. A amizade sobe mais quando o bicho precisava mesmo. */
+/** Enche uma necessidade. A amizade sobe quando o bicho precisava mesmo; insistir quando já está cheio quase não conta. */
 export function fill(state, id, amount) {
   const lacking = 1 - state.needs[id] / 100;
   state.needs[id] = clamp(state.needs[id] + amount);
-  state.bond = clamp(state.bond + 0.6 + 3 * lacking);
+  state.bond = clamp(state.bond + 0.1 + 4.4 * lacking);
 }
 
 export function lowest(state) {
