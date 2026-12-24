@@ -78,5 +78,9 @@ export function createGrass(terrain, rng, count = 42000) {
   mesh.name = 'relva';
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
-  return { mesh, update: (position) => uniforms.uCenter.value.copy(position) };
+  return {
+    mesh,
+    setDensity: (share) => (geometry.instanceCount = Math.round(count * share)),
+    update: (position) => uniforms.uCenter.value.copy(position),
+  };
 }

@@ -56,7 +56,7 @@ export class Builder {
 
   box(w, h, d, color, options = {}) {
     const radius = Math.min(options.radius ?? 0.06, w / 2.01, h / 2.01, d / 2.01);
-    return this.add(new RoundedBoxGeometry(w, h, d, 2, radius), color, options);
+    return this.add(new RoundedBoxGeometry(w, h, d, 1, radius), color, options);
   }
 
   cylinder(top, bottom, h, color, options = {}) {

@@ -236,7 +236,6 @@ export function createTerrain(seed) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'terreno';
     mesh.receiveShadow = true;
-    mesh.castShadow = true;
     return mesh;
   }
 

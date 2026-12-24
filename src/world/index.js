@@ -11,6 +11,8 @@ import { createBuildings } from './buildings.js';
 import { createCascade } from './cascade.js';
 import { createPickups } from './pickups.js';
 import { createAmbience } from './ambience.js';
+import { createFauna } from './fauna.js';
+import { createRain, weatherAt } from './weather.js';
 import { createPhysics } from './physics.js';
 import { wind } from './materials.js';
 
@@ -18,10 +20,11 @@ const SHADOW_REACH = 34;
 const SHADOW_SIZE = 2048;
 
 const SEED = 2412;
+const GRAY = new THREE.Color('#93a5b5');
 const WHITE = new THREE.Color('#ffffff');
 
 /** A Ilha do Novelo. Ver docs/CONTRATO.md. */
-export function createWorld({ scene, quality }) {
+export function createWorld({ scene, quality, events, clock }) {
   const rng = createRng(SEED);
   const colliders = [];
   const decks = [];
@@ -35,10 +38,13 @@ export function createWorld({ scene, quality }) {
   const buildings = createBuildings(terrain, rng, colliders, decks);
   const flora = createFlora(terrain, rng, colliders);
   const pickups = createPickups(terrain, flora, rng);
-  const grass = createGrass(terrain, rng, quality === 'baixa' ? 14000 : 42000);
+  const grass = createGrass(terrain, rng);
   const cascade = createCascade(terrain, rng, colliders);
   const ambience = createAmbience(rng, buildings.smoke);
+  const fauna = createFauna(terrain, rng);
+  const rain = createRain(rng);
   group.add(
+    fauna.group, rain.mesh,
     sky.mesh, terrain.createMesh(), ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
   );
@@ -51,6 +57,17 @@ export function createWorld({ scene, quality }) {
   sun.shadow.bias = -0.0006;
   const ambient = new THREE.HemisphereLight('#ffffff', '#ffffff', 1);
   group.add(sun, sun.target, ambient);
+
+  function setQuality(level) {
+    const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
+    grass.setDensity(level === 'baixa' ? 0.35 : 1);
+    if (sun.shadow.mapSize.x === size) return;
+    sun.shadow.mapSize.set(size, size);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }
+  setQuality(quality);
+  events?.on('qualidade', (change) => setQuality(change.quality));
 
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
@@ -90,6 +107,7 @@ export function createWorld({ scene, quality }) {
     { species: 'cachorro', x: 20, z: 68, r: 7 },
   ];
 
+  const weather = { rain: 0, rainbow: 0 };
   let elapsed = 0;
   const anchor = new THREE.Vector3();
   const right = new THREE.Vector3();
@@ -98,6 +116,17 @@ export function createWorld({ scene, quality }) {
   function update(dt, { hour = 10, playerPos = places.casa } = {}) {
     elapsed += dt;
     sampleDaylight(hour / 24, light);
+    Object.assign(weather, weatherAt(clock?.day ?? 0, hour));
+    // Com chuva o céu fica cinzento, o sol esconde-se e vê-se menos ao longe.
+    const gray = GRAY.clone().multiplyScalar(1 - light.night * 0.82);
+    light.top.lerp(gray, weather.rain * 0.6);
+    light.horizon.lerp(gray, weather.rain * 0.55);
+    light.sunPower *= 1 - weather.rain * 0.7;
+    wind.uWind.value = 1 + weather.rain * 0.9;
+    sky.uniforms.uCloudiness.value = 0.35 + weather.rain * 0.6;
+    sky.uniforms.uRainbow.value = weather.rainbow;
+    scene.fog.near = 60 - weather.rain * 35;
+    scene.fog.far = 340 - weather.rain * 160;
     wind.uTime.value = elapsed;
     wind.uDay.value = 1 - light.night * 0.85;
     sky.uniforms.uTime.value = elapsed;
@@ -116,7 +145,7 @@ export function createWorld({ scene, quality }) {
     ambient.intensity = light.ambient;
 
     // A sombra acompanha quem joga em passos de um texel, para as bordas não tremerem.
-    const texel = (SHADOW_REACH * 2) / SHADOW_SIZE;
+    const texel = (SHADOW_REACH * 2) / sun.shadow.mapSize.x;
     right.set(0, 1, 0).cross(light.lightDirection).normalize();
     up.copy(light.lightDirection).cross(right);
     const a = playerPos.x * right.x + playerPos.z * right.z;
@@ -127,9 +156,12 @@ export function createWorld({ scene, quality }) {
     sun.position.copy(anchor).addScaledVector(light.lightDirection, 80);
 
     grass.update(playerPos);
+    flora.update(anchor);
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos);
     ambience.update(dt, elapsed, light.night, playerPos);
+    fauna.update(dt, elapsed, (1 - light.night) * (1 - weather.rain), playerPos);
+    rain.update(elapsed, weather.rain, light.night, playerPos);
     pickups.update(dt);
   }
   update(0);
@@ -147,6 +179,7 @@ export function createWorld({ scene, quality }) {
     pickups: pickups.list,
     take: pickups.take,
     light,
+    weather,
     update,
   };
 }

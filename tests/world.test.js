@@ -60,3 +60,12 @@ test('o que se apanha desaparece e volta a nascer', () => {
 test('há de tudo para apanhar', () => {
   for (const kind of ['baga', 'madeira', 'flor', 'concha', 'cogumelo']) assert.ok(world.pickups.filter((p) => p.kind === kind).length >= 8, kind);
 });
+
+test('há dias de chuva e arco-íris, mas o primeiro dia começa com sol', async () => {
+  const { weatherAt } = await import('../src/world/weather.js');
+  for (let hour = 0; hour < 24; hour += 0.5) assert.equal(weatherAt(1, hour).rain, 0);
+  const all = Array.from({ length: 24 * 40 }, (_, h) => weatherAt(Math.floor(h / 24), h % 24));
+  const wet = all.filter((w) => w.rain > 0.5).length / all.length;
+  assert.ok(wet > 0.05 && wet < 0.3, `chove ${wet}`);
+  assert.ok(all.some((w) => w.rainbow > 0.5));
+});

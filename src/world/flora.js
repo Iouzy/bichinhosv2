@@ -3,6 +3,7 @@ import { BIOMES, PLACES, WORLD_SIZE } from './layout.js';
 import { merge, paint } from './builder.js';
 import { leafTexture, plantMaterial, solidMaterial } from './materials.js';
 
+const ZONE = 44;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Copa feita de cartões com folhas, espalhados à superfície de umas bolas. */
@@ -214,25 +215,35 @@ export function createFlora(terrain, rng, colliders) {
   };
 
   const dummy = new THREE.Object3D();
-  const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08 } = {}) => {
-    if (!spots.length) return;
-    const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
+  const small = []; // plantas miúdas, que ao longe nem se veem
+  const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08, reach = Infinity } = {}) => {
+    // Por zonas, para não se desenhar o que está fora da vista.
+    const zones = new Map();
+    for (const spot of spots) {
+      const id = `${Math.floor(spot.x / ZONE)},${Math.floor(spot.z / ZONE)}`;
+      if (!zones.has(id)) zones.set(id, []);
+      zones.get(id).push(spot);
+    }
     const shade = new THREE.Color();
-    spots.forEach((spot, i) => {
-      dummy.position.set(spot.x, spot.y - sink, spot.z);
-      dummy.rotation.set(0, spot.turn, 0);
-      dummy.scale.setScalar(spot.s);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      if (colors) {
-        const pick = Math.floor(rng() * colors.length);
-        mesh.setColorAt(i, shade.copy(colors[pick]).lerp(colors[(pick + 1) % colors.length], rng() * 0.5));
-      }
-    });
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
+    for (const members of zones.values()) {
+      const mesh = new THREE.InstancedMesh(geometry, material, members.length);
+      members.forEach((spot, i) => {
+        dummy.position.set(spot.x, spot.y - sink, spot.z);
+        dummy.rotation.set(0, spot.turn, 0);
+        dummy.scale.setScalar(spot.s);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        if (colors) {
+          const pick = Math.floor(rng() * colors.length);
+          mesh.setColorAt(i, shade.copy(colors[pick]).lerp(colors[(pick + 1) % colors.length], rng() * 0.5));
+        }
+      });
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      if (reach < Infinity) small.push({ mesh, reach, sphere: mesh.boundingSphere });
+      group.add(mesh);
+    }
   };
 
   const trunk = (...args) => merge([
@@ -300,7 +311,7 @@ export function createFlora(terrain, rng, colliders) {
   ];
   for (const [geometry, colors, phase] of kinds) {
     const spots = scatter(1.5, (s) => patchy(s, phase) && meadow(s) && free(s.x, s.z, 0.1) && rng() < 0.75);
-    plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { colors, shadow: false, sink: 0.02 });
+    plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { colors, shadow: false, sink: 0.02, reach: 55 });
   }
 
   // Alfazema em filas, à volta do moinho.
@@ -328,7 +339,7 @@ export function createFlora(terrain, rng, colliders) {
       return i % 2 ? stem : merge([stem, paint(lean(new THREE.CapsuleGeometry(0.045, 0.2, 3, 6).translate(0, h * 0.92, 0)), '#7a4d2f')]);
     }),
   );
-  plant(reed, petals, scatter(1.3, (s) => s.y > 0.45 && s.y < 1.15 && riverDistance(s.x, s.z) < 4 && pathDistance(s.x, s.z) > 2 && rng() < 0.4, lake), { shadow: false });
+  plant(reed, petals, scatter(1.3, (s) => s.y > 0.45 && s.y < 1.15 && riverDistance(s.x, s.z) < 4 && pathDistance(s.x, s.z) > 2 && rng() < 0.4, lake), { shadow: false, reach: 70 });
   const pads = scatter(1.8, (s) => riverDistance(s.x, s.z) < -1 && rng() < 0.38, { ...lake, r: 12 });
   const pad = paint(new THREE.CircleGeometry(0.42, 18, 0.25, 5.8).rotateX(-Math.PI / 2), '#4f9d56');
   const lily = merge(
@@ -342,7 +353,11 @@ export function createFlora(terrain, rng, colliders) {
   plant(merge([pad]), solidDouble(), floating, { shadow: false, sink: 0 });
   plant(lily, solidDouble(), floating.filter((_, i) => i % 3 === 0), { shadow: false, sink: -0.01 });
 
-  return { group, scatter, free, spots: { oaks, pines, cherries, maples } };
+  function update(position) {
+    for (const { mesh, reach, sphere } of small) mesh.visible = sphere.center.distanceTo(position) - sphere.radius < reach;
+  }
+
+  return { group, update, scatter, free, spots: { oaks, pines, cherries, maples } };
 }
 
 function solidDouble() {
