@@ -40,6 +40,7 @@ test('todos os caminhos se fazem a pé, pontes incluídas', () => {
   for (const place of Object.values(world.places)) assert.ok(reachable(place.x, place.z, place.r + 1), place.id);
   for (const h of world.habitats) assert.ok(reachable(h.x, h.z, 2), h.species);
   for (const d of world.doors) if (!d.inside) assert.ok(reachable(d.x, d.z, 0.7), d.id);
+  for (const s of world.secrets) assert.ok(reachable(s.x, s.z, 1.3), s.id);
   for (const p of world.pickups) assert.ok(reachable(p.x, p.z, 1.6), p.id);
 });
 

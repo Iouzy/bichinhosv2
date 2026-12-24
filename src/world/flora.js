@@ -8,7 +8,7 @@ const LIMB_SIDES = 6;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Copa feita de cartões com folhas, espalhados à superfície de umas bolas. */
-function canopy(rng, canopies, blobs, cards, size) {
+export function canopy(rng, canopies, blobs, cards, size) {
   const positions = [];
   const normals = [];
   const uvs = [];

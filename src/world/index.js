@@ -13,6 +13,7 @@ import { createPickups } from './pickups.js';
 import { createAmbience } from './ambience.js';
 import { createFauna } from './fauna.js';
 import { createRain, weatherAt } from './weather.js';
+import { createDetails, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
 import { createPhysics } from './physics.js';
 import { vivid, wind } from './materials.js';
@@ -37,6 +38,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const sky = createSky(light);
   const water = createWater(terrain, light);
   const buildings = createBuildings(terrain, rng, colliders, decks);
+  const details = createDetails(terrain, rng, colliders, buildings.smoke);
   const flora = createFlora(terrain, rng, colliders);
   const pickups = createPickups(terrain, flora, rng);
   const grass = createGrass(terrain, rng);
@@ -48,6 +50,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rain = createRain(rng);
   group.add(island, interiors.group);
   island.add(
+    details.group,
     fauna.group, rain.mesh,
     sky.mesh, terrain.createMesh(), ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
@@ -66,6 +69,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   function setQuality(level) {
     const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
     grass.setDensity(level === 'baixa' ? 0.3 : 1);
+    details.setReach(level === 'baixa' ? 42 : 85);
     flora.setDetail(level === 'baixa' ? 0.55 : 1);
     shadowReach = level === 'baixa' ? 20 : 34;
     Object.assign(sun.shadow.camera, { left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach });
@@ -81,6 +85,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
   const physics = createPhysics(terrain, colliders, decks, interiors);
+  const secrets = createSecrets(physics.heightAt);
+  island.add(secrets.mesh);
   const spot = (id, name, x, z, r, yaw = 0) => ({ id, name, x, z, r, y: physics.heightAt(x, z), yaw });
   const from = (id, name, place, r = place.r, yaw = 0) => spot(id, name, place.x, place.z, r, yaw);
   const { casa } = PLACES;
@@ -100,6 +106,12 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
       from('cascata', 'Cascata', PLACES.cascata, 9),
       from('moinho', 'Moinho da Alfazema', PLACES.moinho, 9),
+      from('baloico', 'Baloiço das Cerejeiras', PLACES.baloico, 4),
+      from('aboboras', 'Canteiro das Abóboras', PLACES.aboboras, 4),
+      from('barco', 'Barco Encalhado', PLACES.barco, 4),
+      from('termas', 'Termas', PLACES.termas, 4),
+      from('pedras', 'Pedras das Orelhas', PLACES.pedras, 5),
+      from('arvore', 'Casa na Árvore', PLACES.arvore, 4),
       spot('cerejeiras', 'Cerejal', 57, 14, 16),
       spot('outono', 'Bosque do Outono', -62, 22, 16),
       from('vizinho1', 'Casa-cogumelo', PLACES.vizinho1, 5, 1.9),
@@ -114,6 +126,9 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     { species: 'pato', x: -30, z: 32, r: 6 },
     { species: 'ourico', x: -60, z: 17, r: 6 },
     { species: 'cachorro', x: 20, z: 68, r: 7 },
+    { species: 'ovelha', x: 10, z: -46, r: 6 },
+    { species: 'lontra', x: 26, z: 14, r: 6 },
+    { species: 'coruja', x: -58, z: -42, r: 6 },
   ];
 
   const weather = { rain: 0, rainbow: 0 };
@@ -186,6 +201,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos);
+    details.update(light.night, anchor);
+    secrets.update(elapsed, playerPos);
     fauna.update(dt, elapsed, (1 - light.night) * (1 - weather.rain), playerPos);
     rain.update(elapsed, weather.rain, light.night, playerPos);
     pickups.update(dt, playerPos);
@@ -210,6 +227,9 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     habitats,
     pickups: pickups.list,
     take: pickups.take,
+    /** Novelinhos dourados: `findSecret(id)` esconde-o de vez; devolve false se já estava encontrado. */
+    secrets: secrets.list,
+    findSecret: secrets.find,
     light,
     weather,
     /** O que é alto demais para a câmara atravessar: círculos com o topo em `y + h`. */
