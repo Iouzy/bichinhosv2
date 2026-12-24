@@ -23,18 +23,29 @@ import { createSpots } from './spots.js';
 import { createPhotos } from './photos.js';
 import { createHomeCinema } from './homeCinema.js';
 import { setDetail } from '../player/shapes.js';
+import { bringHome, createVisits } from '../net/visits.js';
 import { Hud } from '../ui/Hud.js';
 
 const SAVE_EVERY = 10; // segundos
+
+/** Volta a abrir a página com outros parâmetros; `null` tira-os. */
+function travel(changes) {
+  const params = new URLSearchParams(location.search);
+  for (const [k, v] of Object.entries(changes)) v === null ? params.delete(k) : params.set(k, v);
+  location.search = params;
+}
 const DETAIL = { alta: 1, baixa: 0.6 }; // das pessoas
 
 export class Game {
-  constructor(canvas, uiRoot, { save, cloud = null }) {
+  /** `visit` é a ilha de outra pessoa (ver net/visits.js), e `own` a gravação de quem visita. */
+  constructor(canvas, uiRoot, { save, cloud = null, visit = null, own = null }) {
     const params = new URLSearchParams(location.search);
     this.canvas = canvas;
     this.uiRoot = uiRoot;
     this.save = save;
     this.cloud = cloud;
+    this.visit = visit;
+    this.own = own;
     this.events = createEvents();
     this.quality = params.get('qualidade') ?? this.save.quality ?? (matchMedia('(pointer: coarse)').matches ? 'baixa' : 'alta');
     this.scene = new THREE.Scene();
@@ -76,6 +87,7 @@ export class Game {
     this.input = new Input(this.canvas, this);
     this.hud = new Hud(this.uiRoot, this);
     this.rooms = createRooms(this);
+    this.visits = createVisits(this);
     this.rooms.restore();
     this.cam.reset(this.player.position, this.world.spawn.yaw + Math.PI);
 
@@ -138,6 +150,7 @@ export class Game {
     this.homeCinema.update(dt);
     this.homeCinema.aim(this.camera);
     this.sound.update(dt);
+    this.visits.update(dt);
     this.actions = this.paused ? [] : findActions(this);
     this.hud.update(dt);
     this.sinceSave += dt;
@@ -147,6 +160,7 @@ export class Game {
 
   /** A ilha ganha cor à medida que os cinco primeiros pedaços do fio voltam, e já não a perde. */
   warmWorld() {
+    if (this.visit) return this.world.setWarmth(1);
     const first = this.quests.wool().slice(0, 5);
     this.world.setWarmth(0.35 + 0.65 * (first.filter((w) => w.found).length / first.length));
   }
@@ -172,6 +186,19 @@ export class Game {
     this.events.emit('aviso', { text });
   }
 
+  /** Vai à ilha com este código. */
+  goVisit(code) {
+    this.persist(true);
+    this.visits.close();
+    travel({ visita: code });
+  }
+
+  goHome(message = '') {
+    this.visits.leave();
+    this.persist(true);
+    travel({ visita: null, aviso: message || null });
+  }
+
   /** Troca o jogo todo por outra gravação e volta a abrir a página. */
   async replaceSave(save) {
     this.persist = () => {}; // ao sair, a gravação antiga não pode passar por cima
@@ -185,9 +212,11 @@ export class Game {
     this.sinceSave = 0;
     const { x, z } = this.player.position;
     this.save.player = { x, z };
-    this.save.lastSeen = Date.now();
-    writeSave(this.save);
-    this.cloud?.store(this.save, leaving);
+    // Numa visita só se guarda o que se traz: a tua ilha fica como a deixaste.
+    const mine = this.visit ? bringHome(this.own, this.save) : this.save;
+    mine.lastSeen = Date.now();
+    writeSave(mine);
+    this.cloud?.store(mine, leaving);
   }
 
   setQuality(quality) {

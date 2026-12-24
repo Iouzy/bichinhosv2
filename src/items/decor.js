@@ -139,6 +139,7 @@ export function createDecor(game) {
   /** `gift` põe uma peça oferecida, que já não se paga. */
   function begin(type, yaw = 0, moving = false, gift = false) {
     clearGhost();
+    if (game.visit) return game.notify(`Esta ilha é de ${game.visit.owner}. Guarda as ideias para a tua!`);
     const object = buildDecor(type);
     object.traverse((o) => {
       if (!o.material) return;
@@ -195,6 +196,13 @@ export function createDecor(game) {
     clearAround(pos) {
       for (const { item, object } of list) object.visible = !pos || Math.hypot(item.x - pos.x, item.z - pos.z) > 3;
     },
+    /** Numa visita, troca tudo pelo que a outra pessoa tem agora. */
+    sync(items) {
+      group.remove(...list.map((d) => d.object));
+      list.length = 0;
+      saved.splice(0, saved.length, ...items);
+      for (const item of saved) spawn(item);
+    },
     /** Antes de gravar: o que está na mão a mudar de sítio não se pode perder. */
     flush() {
       if (ghost?.moving) cancel();
@@ -214,7 +222,7 @@ export function createDecor(game) {
       const { seat, name, use } = DECOR[entry.item.type];
       if (use) out.push({ id: `usar-${use}`, label: `Usar ${name.toLowerCase()}`, icon: DECOR[entry.item.type].icon, run: () => game.hud.openPanel(use) });
       if (seat) out.push({ id: 'sentar', label: 'Sentar', icon: '🪑', run: () => game.player.sit({ ...entry.item, seat }) });
-      out.push({ id: 'mudar', label: `Mudar ${name.toLowerCase()}`, icon: '✋', run: () => move(entry) });
+      if (!game.visit) out.push({ id: 'mudar', label: `Mudar ${name.toLowerCase()}`, icon: '✋', run: () => move(entry) });
       return out;
     },
     update() {

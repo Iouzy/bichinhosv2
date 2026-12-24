@@ -34,6 +34,8 @@ class Herd {
     this.effects = createEffects();
     this.group.add(this.effects.group);
     this.saved = game.save.animals = life.normalise(game.save.animals, SPECIES);
+    // De visita a outra ilha vem só o teu bicho; os de lá são de quem lá vive.
+    if (game.visit) this.saved.list = this.saved.list.filter((a) => a.adopted);
     this.list = [];
     this.unborn = [];
     this.bowls = [];
@@ -65,7 +67,7 @@ class Herd {
     game.events.on('dormiu', () => this.slept());
   }
 
-  habitats() { return this.game.world.habitats.filter((h) => SPECIES[h.species]); }
+  habitats() { return this.game.visit ? [] : this.game.world.habitats.filter((h) => SPECIES[h.species]); }
 
   // ---- quem vive onde --------------------------------------------------------
 
@@ -141,6 +143,7 @@ class Herd {
 
   /** Quando o teu gatinho já é de casa, aparece outro na caixa, e mais tarde ainda outro. */
   newKitten() {
+    if (this.game.visit) return;
     const cats = this.saved.list.filter((a) => a.species === 'gatinho');
     const born = cats.filter((a) => a.parents).length;
     if (cats.some((a) => !a.adopted || (!a.parents && a.bond < family.FAMILY_BOND)) || cats.length - born >= MAX_PER_SPECIES) return;
@@ -155,6 +158,7 @@ class Herd {
 
   /** De manhã pode haver uma surpresa: uma cria que sai aos pais. */
   litter() {
+    if (this.game.visit) return;
     const { day } = this.game.clock;
     const pair = family.readyPair(this.saved.list, this.saved.litters, day);
     if (!pair) return;
