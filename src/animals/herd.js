@@ -153,6 +153,12 @@ class Herd {
         state.adopted = true; state.follow = true; animal.boxed = false; state.bond = Math.max(state.bond, 10);
         animal.home = { ...this.game.world.places.casa, r: 6 };
         if (wasWild) this.saved.arrivals[state.species] = this.game.clock.day + 1;
+        else {
+          // Salta do cesto para o teu lado.
+          const out = animal.position.clone().sub(player.position).setY(0).normalize();
+          animal.position.x = player.position.x + out.x * 0.75;
+          animal.position.z = player.position.z + out.z * 0.75;
+        }
         animal.begin('festas');
         body.setMood('apaixonado');
         body.play('saltar');
