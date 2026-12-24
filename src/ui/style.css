@@ -28,7 +28,7 @@ p { margin: 0; }
 #titulo button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 .topo { width: min(300px, calc(100vw - 100px)); display: grid; gap: 8px; }
-.placa { display: flex; gap: 14px; font: 700 15px var(--titulo); width: fit-content; padding: 5px 12px; border-radius: 99px; background: #10343dcc; color: #fff; font-variant-numeric: tabular-nums; }
+.placa { display: flex; gap: 14px; font: 700 15px var(--titulo); width: fit-content; white-space: nowrap; padding: 5px 12px; border-radius: 99px; background: #10343dcc; color: #fff; font-variant-numeric: tabular-nums; }
 /* Remendo cosido: o pesponto é a marca da ilha */
 .missao, .bicho, .avisos p { background: var(--tinta); border-radius: 14px; padding: 13px 16px; position: relative; }
 .missao::after, .bicho::after { content: ''; position: absolute; inset: 4px; border: 1.5px dashed #ffffff4d; border-radius: 11px; pointer-events: none; }
@@ -129,9 +129,9 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap
 legend { font: 700 15px var(--titulo); padding: 0 0 6px; }
 #ui .cor { width: 44px; height: 44px; border-radius: 50%; }
 /* Guarda-roupa: painel ao lado (ou em baixo, ao alto), com a personagem à vista */
-.janela:has(.aspeto) { background: none; place-items: stretch end; pointer-events: none; }
-.folha:has(.aspeto) { width: min(430px, 46vw); max-height: none; pointer-events: auto; }
-.corpo:has(.aspeto) { padding: 0; overflow: hidden; flex: 1; display: flex; min-height: 0; }
+.janela:has(.aspeto, .decorar) { background: none; place-items: stretch end; pointer-events: none; }
+.folha:has(.aspeto, .decorar) { width: min(430px, 46vw); max-height: none; pointer-events: auto; }
+.corpo:has(.aspeto, .decorar) { padding: 0; overflow: hidden; flex: 1; display: flex; min-height: 0; }
 .aspeto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .separadores { display: flex; flex: none; gap: 4px; overflow-x: auto; padding: 10px 14px; scrollbar-width: thin; }
 #ui .separador { flex: none; display: grid; justify-items: center; gap: 1px; min-width: 68px; padding: 6px 8px; border-radius: 12px; background: none; font-size: 13px; font-weight: 650; }

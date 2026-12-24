@@ -2,6 +2,7 @@ import { ITEMS } from '../items/items.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
 import { RECIPES, canMake, make } from '../items/recipes.js';
 import { CLOTH_COLORS } from '../player/look.js';
+import { HOME } from '../items/home.js';
 import { DECOR } from '../items/decor.js';
 import { FISH } from '../items/fish.js';
 import { button, el } from './dom.js';
@@ -185,7 +186,7 @@ export class Hud {
     const box = el('div.folha', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, el('header', {}, el('h2', {}, title), button('✕', () => this.closePanel(), 'fechar', { 'aria-label': 'Fechar' })), el('div.corpo', {}, body));
     this.overlay.replaceChildren(box);
     this.overlay.hidden = false;
-    this.root.classList.toggle('vestir', id === 'aspeto');
+    this.root.classList.toggle('vestir', id === 'aspeto' || id === 'decorar');
     (box.querySelector('[data-foco]') ?? box.querySelector('.fechar')).focus();
   }
 
@@ -272,23 +273,38 @@ export class Hud {
   }
 
   /** Uma linha de uma lista de coisas que se fazem: o que é, quanto custa e o botão. */
-  craftRow({ icon, name, text, cost, able, run }) {
+  craftRow({ icon, name, text, cost, able, run, verb = 'Fazer' }) {
     const { bag } = this.game;
     return el('li', {},
       el('span.grande', {}, icon),
-      el('span.nome', {}, el('b', {}, name), el('small', {}, text), el('span.custo', {}, Object.entries(cost).map(([k, n]) => el(bag.count(k) < n ? 'span.falta' : 'span', { title: ITEMS[k].name }, `${ITEMS[k].icon} ${bag.count(k)}/${n}`)))),
-      button('Fazer', run, 'botao', { disabled: !able, 'aria-label': `Fazer ${name}` }));
+      el('span.nome', {}, el('b', {}, name), el('small', {}, text), el('span.custo', {}, Object.entries(cost).map(([k, n]) => k === 'moedas' ? el(this.game.save.coins < n ? 'span.falta' : 'span', { title: 'Moedas' }, `🪙 ${n}`) : el(bag.count(k) < n ? 'span.falta' : 'span', { title: ITEMS[k].name }, `${ITEMS[k].icon} ${bag.count(k)}/${n}`)))),
+      button(verb, run, 'botao', { disabled: !able, 'aria-label': `${verb} ${name}` }));
   }
 
   panel_oficina({ special = false } = {}) {
     const { decor } = this.game;
     return [special ? 'A bancada do Xavier' : 'Oficina', [
       el('p', {}, special ? 'Aqui fazem-se as construções mais difíceis. Depois põe-nas onde quiseres.' : 'Constrói coisas e põe-nas onde quiseres, na ilha ou em casa. As mais difíceis fazem-se na bancada do Xavier.'),
-      el('ul.lista', {}, Object.entries(DECOR).filter(([, d]) => special || !d.special).map(([type, d]) => this.craftRow({ ...d, able: decor.canPay(type), run: () => {
+      el('ul.lista', {}, Object.entries(DECOR).filter(([, d]) => !d.home && (special || !d.special)).map(([type, d]) => this.craftRow({ ...d, able: decor.canPay(type), run: () => {
         this.closePanel();
         decor.begin(type);
       } }))),
     ]];
+  }
+
+  panel_decorar() {
+    const { decor, rooms, save } = this.game;
+    const paint = (k, v) => () => {
+      rooms.paint({ [k]: v });
+      this.refresh();
+    };
+    const choices = Object.entries(HOME).filter(([k]) => k !== 'second' || save.home.pattern !== 'liso').map(([k, { name, colors, options }]) => el('fieldset', {}, el('legend', {}, name),
+      colors?.map((c) => button('', paint(k, c), c === save.home[k] ? 'cor.escolhido' : 'cor', { style: `background:${c}`, 'aria-label': `${name} ${c}`, 'aria-pressed': String(c === save.home[k]) }))
+        ?? Object.entries(options).map(([id, label]) => button(label, paint(k, id), id === save.home[k] ? 'botao.escolhido' : 'botao', { 'aria-pressed': String(id === save.home[k]) }))));
+    return ['Decorar a casa', el('div.pecas.decorar', {}, ...choices, el('h3', {}, `Móveis (tens ${save.coins} 🪙)`), el('ul.lista', {}, Object.entries(DECOR).filter(([, d]) => d.home).map(([type, d]) => this.craftRow({ ...d, able: decor.canPay(type), verb: 'Comprar', run: () => {
+      this.closePanel();
+      decor.begin(type);
+    } }))))];
   }
 
   panel_fazer({ place, title }) {

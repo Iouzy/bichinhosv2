@@ -1,3 +1,5 @@
+import { normalizeHome } from '../items/home.js';
+
 const REACH = 1.3;
 const REPAIR = { madeira: 8, flor: 4 };
 const near = (pos, p, r) => Math.hypot(pos.x - p.x, pos.z - p.z) < r;
@@ -6,6 +8,8 @@ const near = (pos, p, r) => Math.hypot(pos.x - p.x, pos.z - p.z) < r;
 export function createRooms(game) {
   const { world, save, bag } = game;
   world.setRoomReady('toco', save.guesthouse.ready);
+  save.home = normalizeHome(save.home);
+  world.setRoomStyle('casa', save.home);
 
   const roomId = () => world.roomAt(game.player.position.x, game.player.position.z);
 
@@ -90,6 +94,12 @@ export function createRooms(game) {
       const door = world.doors.find((d) => near(pos, d, d.r + 0.4));
       if (door) out.push({ id: door.inside ? 'sair' : 'entrar', label: door.inside ? 'Sair' : `Entrar: ${door.name}`, icon: '🚪', run: () => pass(door) });
       return out;
+    },
+    /** Só dentro da casa do jogador. */
+    decorate: () => (roomId() === 'casa' ? [panel('Decorar a casa', '🎨', 'decorar')] : []),
+    paint(changes) {
+      save.home = normalizeHome({ ...save.home, ...changes });
+      world.setRoomStyle('casa', save.home);
     },
   };
 }
