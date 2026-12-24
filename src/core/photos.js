@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { localDay } from '../quests/days.js';
 import { clearFraction } from './FollowCamera.js';
 
 const KEY = 'ilha-do-novelo-fotos';
@@ -7,6 +8,8 @@ const POSE = 1.15; // segundos para todos se arrumarem
 const BOND = 1;
 const COINS = 5;
 const ALBUM_COINS = 200;
+const TOGETHER = 'juntos:'; // seguido do dia real: uma fotografia com visitas por dia
+const KEEP = 12; // quantas dessas se guardam
 
 /** Os sítios que têm lugar no álbum, pela ordem das páginas. */
 export const SIGHTS = ['praca', 'roseiral', 'lago', 'baloico', 'praia', 'cafe', 'lanternas', 'pista', 'balao', 'barco', 'cinema', 'cascata', 'moinho', 'vizinho3', 'bosque', 'arvore', 'pedras', 'termas', 'outono', 'cais'];
@@ -22,7 +25,8 @@ export function createShoebox(storage = globalThis.localStorage) {
   return {
     get: (id) => images[id] ?? null,
     set(id, image) {
-      images[id] = image;
+      if (image) images[id] = image;
+      else delete images[id];
       try {
         storage.setItem(KEY, JSON.stringify(images));
       } catch {
@@ -59,6 +63,11 @@ export function createPhotos(game, shoebox = createShoebox()) {
   const taken = (save.photos ??= {}); // { sítio: { day, names, again } }
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 900);
   let posing = null;
+
+  const together = () => Object.keys(taken).filter((id) => id.startsWith(TOGETHER)).sort();
+
+  /** Quem está de visita aqui mesmo ao lado. */
+  const beside = (pos) => (game.visits?.people() ?? []).filter(({ person: { object } }) => object.visible && Math.hypot(object.position.x - pos.x, object.position.z - pos.z) < 4);
 
   const company = () => animals.list.filter((a) => a.adopted && a.state.follow);
 
@@ -98,12 +107,18 @@ export function createPhotos(game, shoebox = createShoebox()) {
     camera.position.set(x + Math.sin(cam.yaw) * back, 0, z + Math.cos(cam.yaw) * back);
     camera.position.y = Math.max(y + 1.5, world.heightAt(camera.position.x, camera.position.z) + 0.5);
     camera.lookAt(x, y + 0.95, z);
+    if (id.startsWith(TOGETHER)) for (const p of beside(player.position)) p.person.object.rotation.y = cam.yaw; // também olham para a câmara
     renderer.render(scene, camera);
     const image = develop(canvas); // no mesmo instante, antes de o desenho se perder
     renderer.render(scene, game.camera);
     const fresh = !taken[id];
-    taken[id] = { day: game.clock.day, names: friends.map((a) => a.name) };
+    const guests = id.startsWith(TOGETHER) ? beside(player.position).map((p) => p.name) : [];
+    taken[id] = { day: game.clock.day, names: [...guests, ...friends.map((a) => a.name)] };
     shoebox.set(id, image);
+    for (const old of together().slice(0, -KEEP)) {
+      delete taken[old];
+      shoebox.set(old, null);
+    }
     if (fresh) {
       for (const a of friends) a.state.bond = Math.min(100, a.state.bond + BOND);
       const all = SIGHTS.every((s) => taken[s]);
@@ -126,12 +141,16 @@ export function createPhotos(game, shoebox = createShoebox()) {
       // Onde dois sítios se sobrepõem, conta o mais pequeno.
       const [id] = SIGHTS.filter((s) => Math.hypot(world.places[s].x - pos.x, world.places[s].z - pos.z) < world.places[s].r + 1.5).sort((a, b) => world.places[a].r - world.places[b].r);
       const { arvore } = world.places;
-      const out = id && (!taken[id] || taken[id].again) ? [{ id: 'foto', label: 'Tirar uma fotografia', icon: '📷', run: () => begin(id) }] : [];
+      const day = TOGETHER + localDay();
+      const pair = beside(pos).length > 0 && (!taken[day] || taken[day].again || game.visits.duo.wants('foto'));
+      const out = pair ? [{ id: 'foto', label: 'Tirar uma fotografia juntos', icon: '📷', run: () => begin(day) }] : id && (!taken[id] || taken[id].again) ? [{ id: 'foto', label: 'Tirar uma fotografia', icon: '📷', run: () => begin(id) }] : [];
       if (Math.hypot(arvore.x - pos.x, arvore.z - pos.z) < arvore.r + 1) out.push({ id: 'abrir-album', label: 'Ver o álbum', icon: '📔', run: () => game.hud.openPanel('album') });
       return out;
     },
     /** As páginas do álbum: sítio, e a fotografia se já a tiraste. */
     pages: () => SIGHTS.map((id) => ({ id, name: world.places[id].name, ...taken[id], taken: !!taken[id], image: taken[id] ? shoebox.get(id) : null })),
+    /** As fotografias com visitas, da mais nova para a mais antiga. */
+    together: () => together().reverse().map((id) => ({ id, name: id.slice(TOGETHER.length).split('-').reverse().join('/'), ...taken[id], taken: true, image: shoebox.get(id) })),
     /** Deixa tirar outra no mesmo sítio; até lá fica a que já há. */
     again: (id) => (taken[id].again = true),
   };

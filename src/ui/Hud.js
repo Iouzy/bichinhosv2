@@ -482,7 +482,7 @@ export class Hud {
 
   panel_foto(id) {
     const { photos } = this.game;
-    const page = photos.pages().find((p) => p.id === id);
+    const page = [...photos.pages(), ...photos.together()].find((p) => p.id === id);
     return [page.name, el('div.revelar', {}, this.polaroid(page), el('footer', {},
       button('Repetir', () => {
         photos.again(id);
@@ -494,12 +494,17 @@ export class Hud {
 
   panel_album() {
     const pages = this.game.photos.pages();
+    const visits = this.game.photos.together();
+    const sheet = (list) => el('div.album', {}, list.map((p) => {
+      const node = p.taken ? button('', () => this.openPanel('foto', p.id), 'pagina-foto', { 'aria-label': `Ver a fotografia: ${p.name}` }) : el('div.pagina-foto', {});
+      node.replaceChildren(this.polaroid(p));
+      return node;
+    }));
     return [`Álbum (${pages.filter((p) => p.taken).length}/${pages.length})`, [
       el('p', {}, 'Uma fotografia por cada sítio bonito, tu e os teus bichos. Estão guardadas só neste aparelho.'),
-      el('div.album', {}, pages.map((p) => (p.taken ? button('', () => this.openPanel('foto', p.id), 'pagina-foto', { 'aria-label': `Ver a fotografia: ${p.name}` }) : el('div.pagina-foto', {}))).map((node, i) => {
-        node.replaceChildren(this.polaroid(pages[i]));
-        return node;
-      })),
+      sheet(pages),
+      visits.length > 0 && el('h3', {}, 'Com visitas'),
+      visits.length > 0 && sheet(visits),
     ]];
   }
 
