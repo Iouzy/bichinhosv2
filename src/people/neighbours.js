@@ -6,7 +6,10 @@ import { ITEMS } from '../items/items.js';
 export const NEIGHBOURS = [
   {
     id: 'benedita', name: 'Benedita', role: 'padeira', place: 'vizinho1',
-    look: { skin: '#8d5a3b', hair: '#2a1b1a', hairStyle: 'caracois', coat: '#e4572e', trousers: '#f1e3c6', boots: '#3d6b6b' },
+    look: {
+      skin: '#84543a', hair: '#1f1715', hairStyle: 'afro', fringe: 'nenhuma', eyes: 'felizes', mouth: 'riso', build: 0.8, hips: 0.8, bust: 0.7, height: 0.4, lipstick: true, lips: '#c8323c',
+      dress: { id: 'rodado', color: '#e4572e', color2: '#fff4e2', pattern: 'bolinhas' }, shoes: { id: 'sapatos', color: '#6b3f2a' }, neck: { id: 'lenco', color: '#ffb627' }, ears: { id: 'argolas', color: '#ffc94d' },
+    },
     wants: ['baga', 'cenoura', 'cogumelo'],
     lines: [
       'Cheira a pão? É o forno. Nunca se apaga nesta casa.',
@@ -16,7 +19,10 @@ export const NEIGHBOURS = [
   },
   {
     id: 'xavier', name: 'Xavier', role: 'inventor', place: 'vizinho2',
-    look: { skin: '#f0c7a4', hair: '#d9d4cc', hairStyle: 'curto', coat: '#4b8f6b', trousers: '#4a4157', boots: '#e0a526', hat: 'gorro', hatColor: '#e0a526' },
+    look: {
+      skin: '#f3c6a2', hair: '#cfcac4', hairStyle: 'espetado', fringe: 'nenhuma', eyes: 'grandes', eyeColor: '#3f7d58', brows: 'grossas', mouth: 'maroto', beard: 'bigode', build: 0.15, shoulders: 0.5, hips: 0.1, bust: 0, height: 0.95,
+      top: { id: 'camisa', color: '#fff4e2' }, bottom: { id: 'calcas', color: '#8a5a3a', color2: '#ffb627', pattern: 'xadrez' }, coat: { id: 'colete', color: '#4b8f6b' }, shoes: { id: 'botas', color: '#6b3f2a' }, glasses: { id: 'redondos', color: '#c98a2b' }, neck: { id: 'laco', color: '#d8454c' },
+    },
     wants: ['madeira', 'concha', 'flor'],
     lines: [
       'Estou a construir uma máquina de desenrolar novelos. Falta-me só que funcione.',
@@ -26,7 +32,10 @@ export const NEIGHBOURS = [
   },
   {
     id: 'tome', name: 'Tomé', role: 'faroleiro', place: 'vizinho3',
-    look: { skin: '#c98d63', hair: '#7a3b1e', hairStyle: 'curto', coat: '#27476e', trousers: '#c8553d', boots: '#1f2a38', hat: 'palha', hatColor: '#27476e' },
+    look: {
+      skin: '#c98d63', hair: '#a9552b', hairStyle: 'ondas', fringe: 'nenhuma', eyes: 'sono', brows: 'grossas', mouth: 'calma', beard: 'cheia', build: 0.85, shoulders: 0.95, hips: 0.3, bust: 0, height: 0.8,
+      top: { id: 'gola', color: '#fff4e2', color2: '#27476e', pattern: 'riscas' }, bottom: { id: 'calcas', color: '#24262e' }, coat: { id: 'casaco', color: '#27476e', color2: '#ffb627' }, shoes: { id: 'galochas', color: '#ffb627', color2: '#fff4e2' }, hat: { id: 'gorro', color: '#d8454c', color2: '#fff4e2' },
+    },
     wants: ['peixe', 'concha', 'madeira'],
     lines: [
       'Ao fim da tarde os peixes mordem mais. Ou então tenho eu mais paciência.',

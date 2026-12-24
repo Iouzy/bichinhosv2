@@ -93,7 +93,8 @@ export class Game {
   step(dt) {
     if (this.waiting) {
       this.cam.showcase(dt, this.world);
-      this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
+      else if (this.hud.wardrobe) this.player.person.animate(dt);
+    this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
       this.animals.update(dt);
       return;
     }
@@ -109,7 +110,8 @@ export class Game {
       this.trail.update(dt);
     }
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
-    this.cam.update(dt, this.player.position, this.world);
+    if (this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
+    else this.cam.update(dt, this.player.position, this.world);
     this.sound.update(dt);
     this.actions = this.paused ? [] : findActions(this);
     this.hud.update(dt);

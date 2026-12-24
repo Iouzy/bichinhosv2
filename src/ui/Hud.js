@@ -1,36 +1,12 @@
 import { ITEMS } from '../items/items.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
-import { DEFAULT_LOOK, HAIR_STYLES, HATS } from '../player/Person.js';
 import { DECOR } from '../items/decor.js';
 import { FISH } from '../items/fish.js';
+import { button, el } from './dom.js';
 import { drawMap } from './map.js';
+import { Wardrobe } from './Wardrobe.js';
 
-/** Cria um elemento: `el('p.nota', { title }, filhos...)`. Texto entra sempre como texto. */
-export function el(spec, props = {}, ...kids) {
-  const [tag, ...classes] = spec.split('.');
-  const node = document.createElement(tag);
-  node.className = classes.join(' ');
-  for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
-    else if (k === 'style') node.style.cssText = v;
-    else if (k in node) node[k] = v;
-    else node.setAttribute(k, v);
-  }
-  node.append(...kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false));
-  return node;
-}
-
-const button = (label, onclick, cls = '', props = {}) => el(`button.${cls || 'botao'}`, { type: 'button', onclick, ...props }, label);
 const meter = (value, label) => el('div.fio', { role: 'meter', 'aria-label': label, 'aria-valuenow': Math.round(value), 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i', { style: `width:${value}%` }));
-
-const PALETTES = {
-  skin: ['Pele', ['#f6d2b8', '#e8b48c', '#c98d63', '#a86d47', '#8d5a3b', '#5f3a28']],
-  hair: ['Cabelo', ['#2a1b1a', '#5a2e23', '#7a3b1e', '#c67a35', '#ecc46b', '#d9d4cc', '#d8454c', '#4b7fb5']],
-  coat: ['Casaco', ['#ffb627', '#e4572e', '#d8454c', '#f28fa5', '#7b5ea7', '#27476e', '#2aa1a8', '#4b8f6b']],
-  trousers: ['Calças', ['#2b5a72', '#4a4157', '#6b4a35', '#4b8f6b', '#c8553d', '#f1e3c6']],
-  boots: ['Galochas e cachecol', ['#d8454c', '#e0a526', '#2aa1a8', '#1f2a38', '#7b5ea7', '#f1e3c6']],
-  hatColor: ['Cor do chapéu', ['#d8454c', '#e0a526', '#2aa1a8', '#27476e', '#7b5ea7', '#f28fa5']],
-};
 
 export class Hud {
   constructor(root, game) {
@@ -49,12 +25,12 @@ export class Hud {
     this.actionsBox = el('div.acoes');
     this.toastBox = el('div.avisos', { role: 'status', 'aria-live': 'polite' });
     this.stick = el('div.manipulo', { hidden: true }, el('i'));
-    this.overlay = el('div.janela', { hidden: true, onclick: (e) => e.target === this.overlay && this.closePanel() });
+    this.overlay = el('div.janela', { hidden: true, onclick: (e) => e.target === this.overlay && !this.wardrobe && this.closePanel() });
     this.night = el('div.noite', { hidden: true }, 'Boa noite');
     const open = (id, icon, label, key) => button(icon, () => this.openPanel(id), 'redondo', { title: `${label} (${key})`, 'aria-label': label });
     root.append(
       el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest),
-      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
+      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
       this.pet, this.actionsBox, this.toastBox, this.stick, this.overlay, this.night,
     );
 
@@ -65,10 +41,15 @@ export class Hud {
     game.events.on('animal:adotado', ({ animal }) => this.openPanel('nome', animal));
   }
 
-  /** Na primeira vez, explica como se joga. */
+  /** Na primeira vez, cria-se a personagem e explica-se como se joga. */
   welcome() {
     const { seen } = this.game.save;
     if (seen.ajuda) return;
+    if (!seen.aspeto) {
+      seen.aspeto = true;
+      this.openPanel('aspeto');
+      return;
+    }
     seen.ajuda = true;
     this.openPanel('ajuda');
   }
@@ -185,12 +166,16 @@ export class Hud {
 
   closePanel() {
     if (!this.panel) return;
+    const { id } = this.panel;
     this.panel = null;
+    this.wardrobe = null;
     this.overlay.hidden = true;
     this.overlay.replaceChildren();
     this.game.paused = false;
     this.game.persist();
     this.game.canvas.focus();
+    if (id === 'aspeto') this.game.cam.release();
+    if (!this.game.save.seen.ajuda) this.welcome();
   }
 
   panel_livro(story) {
@@ -336,7 +321,6 @@ export class Hud {
       this.refresh();
     };
     return ['Opções', el('div.opcoes', {},
-      button('Mudar de aspeto', () => this.openPanel('aspeto')),
       button(`Som: ${game.sound.muted ? 'desligado' : 'ligado'}`, again(() => game.sound.toggle())),
       button(`Gráficos: ${game.quality === 'alta' ? 'bonitos' : 'rápidos'}`, again(() => game.setQuality(game.quality === 'alta' ? 'baixa' : 'alta'))),
       button('Como se joga', () => this.openPanel('ajuda')),
@@ -344,16 +328,10 @@ export class Hud {
   }
 
   panel_aspeto() {
-    const { game } = this;
-    const look = { ...DEFAULT_LOOK, ...game.save.look };
-    const set = (k, v) => () => {
-      game.player.setLook({ ...look, [k]: v });
-      this.refresh();
-    };
-    const options = (k, title, map) => el('fieldset', {}, el('legend', {}, title), Object.entries(map).map(([id, name]) => button(name, set(k, id), look[k] === id ? 'botao.escolhido' : 'botao', { 'aria-pressed': String(look[k] === id) })));
-    const colours = (k) => el('fieldset', {}, el('legend', {}, PALETTES[k][0]), PALETTES[k][1].map((c) => button('', set(k, c), look[k] === c ? 'cor.escolhido' : 'cor', { style: `background:${c}`, 'aria-label': `${PALETTES[k][0]} ${c}`, 'aria-pressed': String(look[k] === c) })));
-    game.cam.lookAtFace(game.player);
-    return ['Aspeto', el('div.aspeto', {}, options('hairStyle', 'Penteado', HAIR_STYLES), options('hat', 'Chapéu', HATS), ...Object.keys(PALETTES).filter((k) => k !== 'hatColor' || look.hat !== 'nenhum').map(colours))];
+    const { player } = this.game;
+    this.wardrobe = new Wardrobe(this.game, () => this.closePanel());
+    player.play('vaidade');
+    return ['Guarda-roupa', this.wardrobe.node];
   }
 
   /** Dormir: escurece, avança até às 7 h e tudo cresce entretanto. */
