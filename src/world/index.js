@@ -243,6 +243,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     rooms: interiors.rooms,
     roomAt: interiors.roomAt,
     /** A casa-toco começa abandonada (false) e fica arranjada (true). */
+    /** Pinta uma sala: `{ wall, pattern, second, floor, rug, bed }`. */
+    setRoomStyle: (id, style) => interiors.rooms[id].restyle(style),
     setRoomReady: (id, ready) => (interiors.rooms[id].ready = ready),
     habitats,
     pickups: pickups.list,

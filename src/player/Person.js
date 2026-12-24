@@ -50,6 +50,11 @@ export class Person {
     this.gesture = { name, t: 0 };
   }
 
+  /** Fica sentado a `height` metros do chão até `stop()`. */
+  sit(height) {
+    this.gesture = { name: 'sentar', t: 0, height };
+  }
+
   stop() {
     this.gesture = null;
   }
@@ -100,6 +105,21 @@ export class Person {
       right.elbow.rotation.x = -0.5;
       left.shoulder.rotation.set(-0.85, 0, 0.25);
       left.elbow.rotation.x = -0.8;
+      return;
+    }
+    if (g.name === 'sentar') {
+      const k = Math.min(1, g.t * 4);
+      hips.position.y = THREE.MathUtils.lerp(this.baseY, g.height / this.rig.m.height + 0.085, k);
+      legs.forEach((leg, i) => {
+        leg.hip.rotation.set(-1.45 * k, 0, leg.side * 0.06);
+        leg.knee.rotation.x = (1.35 + Math.sin(this.time * 1.4 + i * 2) * 0.06) * k;
+      });
+      for (const arm of arms) {
+        arm.shoulder.rotation.set(-0.5 * k, 0, arm.side * 0.1);
+        arm.elbow.rotation.x = -0.65 * k;
+      }
+      // A saia acompanha as pernas em vez de atravessar o assento
+      for (const { part } of this.rig.swing) if (part.parent === hips) part.rotation.x = -1.05 * k;
       return;
     }
     const length = GESTURES[g.name];
