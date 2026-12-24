@@ -25,6 +25,8 @@ export const PLACES = {
   pedras: { x: -83, z: -8, r: 5.5 },
   arvore: { x: -66, z: -44, r: 5 },
   clareira: { x: -54, z: -30, r: 7 },
+  cafe: { x: -4, z: 63, r: 5, yaw: 0 },
+  fogueira: { x: 20, z: 74, r: 5 },
   gruta: { x: 37.1, z: -36.1, r: 3, yaw: -0.62 },
   cinema: { x: 35, z: 45, r: 9.5 },
   loja: { x: 21, z: 36, r: 5, yaw: 0.5 },
@@ -60,6 +62,8 @@ export const PATHS = [
   [[-18, 2], [-28, 14], [-32, 25], [-46, 26], [-64, 22]],
   // Casa, loja da mala e cinema ao ar livre.
   [[2, 24], [12, 35], [22.5, 40.5], [29, 49], [35, 50]],
+  // Desvio para o café da praia.
+  [[8, 58], [3, 65], [-4, 67.5]],
   // Desvio para a cascata.
   [[40, 4], [44, -8], [42, -20], [40, -26]],
 ];
@@ -76,6 +80,7 @@ export const BARE = [
   [PLACES.cinema.x - 4, PLACES.cinema.z + 2.6, 0.9, 2.1],
   [PLACES.cinema.x + 4, PLACES.cinema.z + 2.6, 0.9, 2.1],
   [PLACES.loja.x, PLACES.loja.z, 2.3, 2.1],
+  [PLACES.cafe.x, PLACES.cafe.z + 0.4, 3.1, 1.9],
 ];
 
 /** Sítios onde o chão é alisado para lá caber alguma coisa: [sítio, altura]. */
@@ -92,4 +97,5 @@ export const FLAT = [
   [PLACES.arvore, 2.6],
   [PLACES.cinema, 2.7],
   [PLACES.loja, 2.4],
+  [PLACES.cafe, 2.1],
 ];

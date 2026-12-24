@@ -32,6 +32,7 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `places`: `{ id, name, x, z, r, yaw? }` por id. Ids usados: `casa`, `caixa`, `taca`, `cama`, `lago`, `bosque`, `praia`, `praca`, `horta`, `cais`, `banca`, `vizinho1`, `vizinho2`, `vizinho3`
 - `places.cinema.seats`: `[{ x, z, yaw, y }]`, com `y` a altura do assento acima do chão; `cinema.playing` diz se o filme está a passar (só de noite)
 - Sala `loja` (`places.loja`): sítios `espelho`, `varao` e `giradiscos`
+- Sala `cafe` (`places.cafe`): sítios `balcao` e `caixamusica`; `places.fogueira.seats` tem os troncos à volta do lume
 - Sala `gruta` (`places.gruta`, porta ao lado da cascata): sítios `desejo` (o lago) e `cristais`
 - `surfaceAt(x, z)`: nível da água nesse ponto (a lagoa e o rio estão 1 m acima do mar)
 - `doors`: `[{ id, room, name, inside, x, z, r, to: { x, z, yaw } }]`, a porta de fora e a de dentro de cada casa

@@ -148,7 +148,7 @@ function car(b, body, trim) {
   for (let i = 0; i < 5; i++) b.box(0.13, 0.14, 0.04, CHROME, { x: -0.36 + i * 0.18, y: 0.72, z: -2.16 });
 }
 
-function lightString(b, from, to, count) {
+export function lightString(b, from, to, count) {
   const at = (t) => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - Math.sin(Math.PI * t) * 0.7, from[2] + (to[2] - from[2]) * t];
   b.tube([0, 0.25, 0.5, 0.75, 1].map(at), 0.014, WOOD_DARK, { sides: 4, steps: 12 });
   for (let i = 1; i < count; i++) {
