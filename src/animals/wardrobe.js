@@ -160,12 +160,21 @@ function skinTo(shape, g) {
   g.computeBoundingBox();
   const box = g.boundingBox.clone().expandByScalar(0.04), at = V(0, 0, 0), near = [];
   for (let k = 0; k < P.length; k += 3) if (!shape.tips?.[k / 3] && box.containsPoint(at.fromArray(P, k))) near.push(k);
+  // Por ordem de altura: procura-se do nível do ponto para fora e para-se quando já não pode haver melhor.
+  near.sort((a, b) => P[a + 1] - P[b + 1]);
   const si = new Uint16Array((p.length / 3) * 4), sw = new Float32Array((p.length / 3) * 4);
   for (let v = 0; v < p.length / 3; v++) {
     let best = 0, d = 1e9;
-    for (const k of near) {
-      const e = (P[k] - p[v * 3]) ** 2 + (P[k + 1] - p[v * 3 + 1]) ** 2 + (P[k + 2] - p[v * 3 + 2]) ** 2;
-      if (e < d) { d = e; best = k / 3; }
+    const y = p[v * 3 + 1];
+    let hi = 0, end = near.length;
+    while (hi < end) { const m = (hi + end) >> 1; if (P[near[m] + 1] < y) hi = m + 1; else end = m; }
+    for (let step = 1, i = hi; step >= -1; step -= 2, i = hi - 1) {
+      for (; i >= 0 && i < near.length; i += step) {
+        const k = near[i], dy = (P[k + 1] - y) ** 2;
+        if (dy >= d) break;
+        const e = dy + (P[k] - p[v * 3]) ** 2 + (P[k + 2] - p[v * 3 + 2]) ** 2;
+        if (e < d) { d = e; best = k / 3; }
+      }
     }
     for (let s = 0; s < 4; s++) {
       si[v * 4 + s] = shape.skinIndex.array[best * 4 + s];

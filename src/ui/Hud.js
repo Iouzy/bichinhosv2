@@ -242,7 +242,7 @@ export class Hud {
 
   closePanel() {
     if (!this.panel) return;
-    const { id } = this.panel;
+    const { id, data } = this.panel;
     this.panel = null;
     this.wardrobe = null;
     this.root.classList.remove('vestir');
@@ -252,6 +252,11 @@ export class Hud {
     this.game.persist();
     this.game.canvas.focus();
     if (id === 'aspeto') this.game.cam.release();
+    // Quem fecha sem escrever fica com o nome da espécie, e a história segue.
+    if (id === 'nome' && !this.game.save.seen.nome) {
+      this.game.save.seen.nome = true;
+      this.game.events.emit('animal:nome', { animal: data });
+    }
     if (!this.game.save.seen.ajuda) this.welcome();
   }
 

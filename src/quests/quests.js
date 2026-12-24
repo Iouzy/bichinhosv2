@@ -21,6 +21,7 @@ export const WISHES = [
   { id: 'barco', text: 'Vê o que o mar deixou ao pé do barco', event: 'barco', n: 1 },
   { id: 'termas', text: 'Toma um banho quente nas termas', event: 'termas', n: 1 },
   { id: 'lanterna', text: 'Lança uma lanterna ao céu, à noite', event: 'lanterna', n: 1 },
+  { id: 'danca', text: 'Dança na pista até ao fim', event: 'danca', n: 1 },
   { id: 'abobora', text: 'Trata da abóbora gigante', event: 'abobora', n: 1 },
   { id: 'conversa', text: 'Conversa com 2 vizinhos', event: 'conversa', n: 2 },
 ];
@@ -63,8 +64,16 @@ export function createQuests(game) {
     if (chapter.end) pendingEnd = chapter;
   }
 
+  /** Se já se está no sítio do passo, não é preciso sair e voltar a entrar. */
+  function already(step) {
+    if (step.done?.(game)) return true;
+    if (step.event !== 'lugar' || !game.player) return false;
+    const place = game.world.places[step.match.id];
+    return !!place && Math.hypot(place.x - game.player.position.x, place.z - game.player.position.z) < place.r + 1;
+  }
+
   function skipDone() {
-    while (current()?.done?.(game)) advance();
+    for (let step = current(); step && already(step); step = current()) advance();
   }
 
   game.events.on('*', (data, name) => {

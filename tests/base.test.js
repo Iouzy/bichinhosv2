@@ -1,3 +1,4 @@
+import { createPace } from '../src/core/pace.js';
 import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -309,4 +310,17 @@ test('um capítulo a dois acaba nas duas ilhas e só há um por dia', () => {
   host.begin();
   assert.equal(host.now(), null);
   for (const e of EPISODES) assert.ok(e.tasks.every((t) => TASKS[t]) && (!e.gift || DECOR[e.gift]), e.title);
+});
+
+test('a resolução baixa só quando adianta', () => {
+  const run = (pace, dt, seconds) => { for (let t = 0; t < seconds; t += dt()) pace.frame(dt()); };
+  const fast = createPace();
+  run(fast, () => 1 / 60, 20);
+  assert.equal(fast.scale, 1);
+  const heavy = createPace(); // o tempo de cada imagem acompanha os píxeis
+  run(heavy, () => 0.035 * heavy.scale ** 2, 20);
+  assert.ok(heavy.scale < 1 && 0.035 * heavy.scale ** 2 <= 1 / 42);
+  const capped = createPace(); // ecrã preso a 30 imagens por segundo
+  run(capped, () => 1 / 30, 20);
+  assert.equal(capped.scale, 1);
 });

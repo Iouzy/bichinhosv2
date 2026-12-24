@@ -244,7 +244,7 @@ export const CHAPTERS = [
     pages: ['A última carta trazia um nome. Aurora.', 'Vem um barco a caminho, e não se recebe ninguém de mesa vazia.'],
     steps: [
       { text: 'Convida a Benedita para o lanche', event: 'conversa', match: { id: 'benedita' }, place: 'vizinho1', says: 'O pão a mais! Afinal hoje são precisos dois. Vai andando, que eu levo o Alberto ao colo.' },
-      { text: 'Colhe na horta para a mesa', event: 'horta:colheu', place: 'horta' },
+      { text: 'Semeia, rega e colhe na horta para a mesa', event: 'horta:colheu', place: 'horta' },
       { text: 'Convida a Íris. Ela tem uma bainha para acabar', event: 'conversa', match: { id: 'iris' }, place: 'loja', says: 'Já sei o tamanho, disse-me ela. É o de quem fica. Dá cá um abraço e cuidado com os alfinetes.' },
       { text: 'Espera na praia pelo barco', event: 'lugar', match: { id: 'praia' }, place: 'praia' },
     ],

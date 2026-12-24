@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPace } from './pace.js';
 import { createEvents } from './events.js';
 import { createClock } from './clock.js';
 import { writeSave } from './save.js';
@@ -109,9 +110,21 @@ export class Game {
     timer.connect(document);
     this.renderer.setAnimationLoop((t) => {
       timer.update(t);
-      this.step(Math.min(timer.getDelta(), 0.05));
-      if (!this.homeCinema.open) this.renderer.render(this.scene, this.camera);
+      const dt = timer.getDelta();
+      this.step(Math.min(dt, 0.05));
+      if (this.homeCinema.open) return;
+      if (!this.waiting && this.pace.frame(dt)) this.resize();
+      this.draw();
     });
+  }
+
+  draw() {
+    // No modo rápido as sombras refazem-se imagem sim, imagem não.
+    const shadows = this.renderer.shadowMap;
+    shadows.autoUpdate = this.quality === 'alta';
+    this.odd = !this.odd;
+    if (this.odd) shadows.needsUpdate = true;
+    this.renderer.render(this.scene, this.camera);
   }
 
   /** Sai do ecrã de título e começa a jogar. */
@@ -226,6 +239,7 @@ export class Game {
 
   setQuality(quality) {
     this.quality = quality;
+    this.pace = createPace();
     this.save.quality = quality;
     setDetail(DETAIL[quality] ?? 1);
     this.resize();
@@ -233,7 +247,7 @@ export class Game {
   }
 
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality === 'alta' ? 2 : 1.25));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.quality === 'alta' ? 2 : 1.25) * this.pace.scale);
     this.renderer.setSize(innerWidth, innerHeight);
     this.cam.setAspect(innerWidth / innerHeight);
   }
