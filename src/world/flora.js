@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIOMES, PLACES, WORLD_SIZE } from './layout.js';
+import { BIOMES, HOME, PLACES, WORLD_SIZE } from './layout.js';
 import { merge, paint } from './builder.js';
 import { leafTexture, plantMaterial, solidMaterial } from './materials.js';
 
@@ -200,6 +200,8 @@ const palette = (...list) => list.map((hex) => new THREE.Color(hex));
 export function createFlora(terrain, rng, colliders) {
   const group = new THREE.Group();
   group.name = 'plantas';
+  const homeGroup = new THREE.Group();
+  homeGroup.name = 'plantas da tua ilha';
   const { groundHeightAt, slopeAt, riverDistance, pathDistance, biomeAt } = terrain;
   const wood = solidMaterial();
   const leafMap = leafTexture(rng, { leaves: 75, length: 0.13, width: 0.062 });
@@ -233,7 +235,7 @@ export function createFlora(terrain, rng, colliders) {
   const dummy = new THREE.Object3D();
   const shades = []; // sombras de que se prescinde nos gráficos rápidos
   const small = []; // plantas miúdas, que ao longe nem se veem
-  const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08, reach = Infinity, light = false, when = null } = {}) => {
+  const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08, reach = Infinity, light = false, when = null, into = group, keep = null } = {}) => {
     // Por zonas, para não se desenhar o que está fora da vista.
     // O que só se vê de perto vai em zonas mais pequenas, para aparecer menos de cada vez.
     const size = reach < Infinity ? FINE_ZONE : ZONE;
@@ -252,6 +254,7 @@ export function createFlora(terrain, rng, colliders) {
         dummy.scale.setScalar(spot.s);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
+        keep?.push({ mesh, i, spot, sink });
         if (colors) {
           const pick = Math.floor(rng() * colors.length);
           mesh.setColorAt(i, shade.copy(colors[pick]).lerp(colors[(pick + 1) % colors.length], rng() * 0.5));
@@ -262,8 +265,13 @@ export function createFlora(terrain, rng, colliders) {
       mesh.computeBoundingSphere();
       if (reach < Infinity) small.push({ mesh, reach, when, sphere: mesh.boundingSphere });
       if (light) shades.push(mesh);
-      group.add(mesh);
+      into.add(mesh);
     }
+  };
+
+  /** Uma planta feita de uma ou mais malhas: devolve a função que a planta nos sítios dados. */
+  const kind = (...parts) => (spots, extra = {}) => {
+    for (const [geometry, material, options] of parts) plant(geometry, material, spots, { ...options, ...extra });
   };
 
   const trunk = (...args) => merge([
@@ -282,12 +290,12 @@ export function createFlora(terrain, rng, colliders) {
   };
 
   const oaks = block(scatter(9.5, (s) => treeSpot(['prado', 'montanha'])(s) && rng() < 0.62), 0.42);
-  plant(trunk('#6b4a35', '#94694a'), wood, oaks);
-  plant(canopy(rng, canopies, roundBlobs, 150, 1.15), changing, oaks, { colors: palette('#6fb03f', '#4f9a3f', '#8cc24a', '#5ba84c') });
+  const growOaks = kind([trunk('#6b4a35', '#94694a'), wood], [canopy(rng, canopies, roundBlobs, 150, 1.15), changing, { colors: palette('#6fb03f', '#4f9a3f', '#8cc24a', '#5ba84c') }]);
+  growOaks(oaks);
 
   const cherries = block(scatter(6.6, (s) => treeSpot(['cerejeiras'])(s) && rng() < 0.85, BIOMES.cerejeiras), 0.42);
-  plant(trunk('#5a3c3c', '#80585a'), wood, cherries);
-  plant(canopy(rng, canopies, wideBlobs, 170, 1.05), blossom, cherries, { colors: palette('#ffb3cf', '#ff9cc2', '#ffd2e2', '#fbe3ec') });
+  const growCherries = kind([trunk('#5a3c3c', '#80585a'), wood], [canopy(rng, canopies, wideBlobs, 170, 1.05), blossom, { colors: palette('#ffb3cf', '#ff9cc2', '#ffd2e2', '#fbe3ec') }]);
+  growCherries(cherries);
 
   const maples = block(scatter(6.8, (s) => treeSpot(['outono'])(s) && rng() < 0.85, BIOMES.outono), 0.42);
   plant(trunk('#5f4636', '#8a6a50'), wood, maples);
@@ -297,21 +305,22 @@ export function createFlora(terrain, rng, colliders) {
     scatter(4.9, (s) => (treeSpot(['pinhal'])(s) && rng() < 0.85) || (treeSpot(['montanha'])(s) && rng() < 0.16)).map((s) => ({ ...s, s: s.s * 1.35 })),
     0.34,
   );
-  plant(limb([[0, -0.2, 0], [0, 1.2, 0], [0, 2.6, 0]], 0.2, 0.12, '#553a2c', '#7a543c'), wood, pines);
-  plant(pineCrown(rng), needles, pines, { colors: palette('#ffffff', '#d8f0d0', '#c5e6dc') });
+  const growPines = kind([limb([[0, -0.2, 0], [0, 1.2, 0], [0, 2.6, 0]], 0.2, 0.12, '#553a2c', '#7a543c'), wood], [pineCrown(rng), needles, { colors: palette('#ffffff', '#d8f0d0', '#c5e6dc') }]);
+  growPines(pines);
 
   const palms = block(
     scatter(8, (s) => s.y > 0.9 && s.y < 1.9 && s.z > 30 && slopeAt(s.x, s.z) < 0.5 && free(s.x, s.z, 2) && riverDistance(s.x, s.z) > 8 && rng() < 0.6),
     0.3,
   );
-  plant(limb([[0, -0.2, 0], [0.05, 1.6, 0], [0.22, 3.2, 0], [0.55, 4.6, 0]], 0.2, 0.12, '#8f6d4b', '#c0996b'), wood, palms);
-  plant(palmCrown(), needles, palms);
+  const growPalms = kind([limb([[0, -0.2, 0], [0.05, 1.6, 0], [0.22, 3.2, 0], [0.55, 4.6, 0]], 0.2, 0.12, '#8f6d4b', '#c0996b'), wood], [palmCrown(), needles]);
+  growPalms(palms);
 
   const bushes = scatter(6.4, (s) => s.y > 1.9 && s.y < 13 && slopeAt(s.x, s.z) < 0.8 && biomeAt(s.x, s.z) !== 'alfazema' && free(s.x, s.z, 0.6) && rng() < 0.42);
-  plant(canopy(rng, canopies, [[0, 0.45, 0, 0.62], [0.55, 0.32, 0.15, 0.45], [-0.45, 0.34, -0.25, 0.48]], 62, 0.72), changing, bushes, {
+  const growBushes = kind([canopy(rng, canopies, [[0, 0.45, 0, 0.62], [0.55, 0.32, 0.15, 0.45], [-0.45, 0.34, -0.25, 0.48]], 62, 0.72), changing, {
     light: true,
     colors: palette('#5f9f45', '#7db551', '#4b8a4a'),
-  });
+  }]);
+  growBushes(bushes);
 
   const rocks = scatter(7, (s) => (slopeAt(s.x, s.z) > 0.6 || rng() < 0.12) && s.y > 0.4 && free(s.x, s.z, 0.4) && rng() < 0.6).map((s) => ({
     ...s,
@@ -319,20 +328,22 @@ export function createFlora(terrain, rng, colliders) {
   }));
   block(rocks.filter((s) => s.s > 0.5), 0.95);
   const half = rocks.length >> 1;
-  plant(rockGeometry(rng, '#6f6c78', '#b9b3b0'), wood, rocks.slice(0, half), { sink: 0.15 });
+  const growRocks = kind([rockGeometry(rng, '#6f6c78', '#b9b3b0'), wood, { sink: 0.15 }]);
+  growRocks(rocks.slice(0, half));
   plant(rockGeometry(rng, '#77706f', '#c4bdb2'), wood, rocks.slice(half), { sink: 0.15 });
 
   // As flores nascem em manchas, não espalhadas por igual.
   const meadow = (s) => ['prado', 'cerejeiras', 'lagoa'].includes(biomeAt(s.x, s.z)) && s.y > 1.7 && s.y < 11 && slopeAt(s.x, s.z) < 0.6;
   const patchy = (s, phase) => Math.sin(s.x * 0.21 + phase) + Math.sin(s.z * 0.24 - phase * 2) + Math.sin((s.x + s.z) * 0.13 + phase) > 1.05;
-  const kinds = [
+  const flowers = [
     [flowerGeometry(8, 0.14), palette('#ffffff', '#fff3d6'), 0.6],
     [flowerGeometry(5, 0.17), palette('#ff6f91', '#ff9671', '#ffc75f'), 2.7],
     [flowerGeometry(6, 0.15), palette('#7fb4ff', '#a99bff', '#d5b3ff'), 4.4],
   ];
-  for (const [geometry, colors, phase] of kinds) {
+  const flowerLook = { shadow: false, sink: 0.02, reach: 55, when: (season) => season.winter < 0.4 };
+  for (const [geometry, colors, phase] of flowers) {
     const spots = scatter(1.5, (s) => patchy(s, phase) && meadow(s) && free(s.x, s.z, 0.1) && rng() < 0.75);
-    plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { colors, shadow: false, sink: 0.02, reach: 55, when: (season) => season.winter < 0.4 });
+    plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { ...flowerLook, colors });
   }
 
   // Alfazema em filas, à volta do moinho.
@@ -374,6 +385,49 @@ export function createFlora(terrain, rng, colliders) {
   plant(merge([pad]), solidDouble(), floating, { shadow: false, sink: 0 });
   plant(lily, solidDouble(), floating.filter((_, i) => i % 3 === 0), { shadow: false, sink: -0.01 });
 
+  // A tua ilha: árvores só à beira, e o meio livre para construir.
+  const wildflowers = [];
+  {
+    const into = { into: homeGroup };
+    const area = { x: HOME.x, z: HOME.z, r: HOME.size / 2 - 2 };
+    /** Metros para fora do quadrado onde se constrói. */
+    const beyond = (s) => Math.max(Math.abs(s.x - HOME.x), Math.abs(s.z - HOME.z)) - HOME.build;
+    // A sul fica aberto, para se ver o mar e quem chega de barco.
+    const edge = (s, margin) => beyond(s) > margin && s.y > 1.9 && s.z < HOME.z + HOME.build && slopeAt(s.x, s.z) < 0.7;
+    const north = (s) => s.z < HOME.z - HOME.build;
+    const spread = (spots, gap, taken = []) => spots.filter((s) => {
+      if (taken.some((t) => Math.hypot(t.x - s.x, t.z - s.z) < gap)) return false;
+      return taken.push(s);
+    });
+    const taken = [];
+    growPines(block(spread(scatter(3.4, (s) => edge(s, 2.2) && north(s) && rng() < 0.75, area).map((s) => ({ ...s, s: s.s * 1.3 })), 2.9, taken), 0.34), into);
+    growCherries(block(spread(scatter(5, (s) => edge(s, 2.4) && !north(s) && s.x > HOME.x, area), 4.6, taken), 0.42), into);
+    growOaks(block(spread(scatter(5, (s) => edge(s, 2.4) && !north(s) && s.x < HOME.x, area), 4.6, taken), 0.42), into);
+    const sand = (s) => s.y > 0.9 && s.y < 1.9 && s.z > HOME.z + 12 && Math.abs(s.x - HOME.x) > 6 && slopeAt(s.x, s.z) < 0.5;
+    growPalms(block(spread(scatter(4.5, (s) => sand(s) && rng() < 0.7, area), 5, taken), 0.3), into);
+    growBushes(spread(scatter(3, (s) => edge(s, 1) && rng() < 0.5, area), 1.7, taken), into);
+    const stones = scatter(5, (s) => beyond(s) > 1 && s.y > 0.3 && s.y < 2.3 && Math.abs(s.x - HOME.x) > 5 && rng() < 0.45, area).map((s) => ({ ...s, s: 0.2 + rng() ** 2 * 0.9 }));
+    growRocks(block(spread(stones, 1.6, taken), 0.95), into);
+    for (const [geometry, colors, phase] of flowers) {
+      const spots = scatter(1.5, (s) => patchy(s, phase) && s.y > 2.2 && slopeAt(s.x, s.z) < 0.6 && rng() < 0.75, area);
+      plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { ...flowerLook, ...into, colors, keep: wildflowers });
+    }
+  }
+
+  /** Esconde as flores da tua ilha onde `covered(x, z)` for verdade; as outras voltam. */
+  function clearFlowers(covered) {
+    const touched = new Set();
+    for (const { mesh, i, spot, sink } of wildflowers) {
+      dummy.position.set(spot.x, spot.y - sink, spot.z);
+      dummy.rotation.set(0, spot.turn, 0);
+      dummy.scale.setScalar(covered(spot.x, spot.z) ? 0 : spot.s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      touched.add(mesh);
+    }
+    for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
+  }
+
   function update(position, season) {
     for (const { mesh, reach, sphere, when } of small) mesh.visible = (!when || when(season)) && sphere.center.distanceTo(position) - sphere.radius < reach * share;
   }
@@ -385,7 +439,7 @@ export function createFlora(terrain, rng, colliders) {
     for (const geometry of canopies) geometry.setDrawRange(0, Math.round((geometry.attributes.position.count / 6) * level) * 6);
   }
 
-  return { group, update, setDetail, scatter, free, plant, spots: { oaks, pines, cherries, maples, pads: floating } };
+  return { group, homeGroup, clearFlowers, update, setDetail, scatter, free, plant, spots: { oaks, pines, cherries, maples, pads: floating } };
 }
 
 function solidDouble() {

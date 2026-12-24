@@ -63,7 +63,7 @@ output.codigo { background: var(--sol); border-radius: 14px; padding: 8px; user-
 .las { display: flex; align-items: center; gap: 4px; }
 .las i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #ffffffb0; background: repeating-linear-gradient(35deg, #0000 0 2px, #ffffff59 2px 3.5px); }
 
-.vestir :is(.topo, .menu, .acoes) { visibility: hidden; }
+:is(.vestir, .apresentar) :is(.topo, .menu, .acoes) { visibility: hidden; }
 .sessao :is(.topo, .menu) { visibility: hidden; }
 .filme :is(.topo, .menu, .bicho) { visibility: hidden; }
 .vontade { font-size: 14px; line-height: 1.3; }
@@ -137,6 +137,9 @@ input { font: 650 20px var(--titulo); padding: 12px 14px; border: 2px solid var(
 .passos { display: grid; gap: 10px; }
 .historia li::before { counter-increment: c; content: counter(c) '. '; font-weight: 700; }
 #ui .ligacao { background: none; padding: 8px 4px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.janela.batismo { place-items: center end; padding-right: 6vw; background: linear-gradient(to left, #0a262d99, #0a262d00 65%); }
+.janela.batismo .folha { width: min(360px, 100%); max-height: none; }
+@media (orientation: portrait) { .janela.batismo { place-items: start center; padding: 41vh 16px 16px; background: linear-gradient(to top, #0a262dcc, #0a262d00 65%); } }
 .janela:has(.livro) { place-items: end center; background: linear-gradient(to top, #0a262dcc, #0a262d00 75%); padding-bottom: max(24px, 6vh); }
 .folha:has(.livro) { width: min(680px, 100%); }
 .livro { display: grid; gap: 18px; }

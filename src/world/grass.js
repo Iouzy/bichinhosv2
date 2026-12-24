@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { WORLD_SIZE } from './layout.js';
 import { fadeWithIsland, makeSoft, wind } from './materials.js';
 
 const TILE = 64;
@@ -33,6 +32,7 @@ export function createGrass(terrain, rng, count = 42000) {
     uTrail: { value: new THREE.Vector4() },
     uTrailOn: { value: 0 },
     uCenter: { value: new THREE.Vector3() },
+    uArea: { value: new THREE.Vector3(terrain.cx, terrain.cz, terrain.size) },
     uHeights: { value: terrain.heightTexture },
     uTint: { value: terrain.tintTexture },
   };
@@ -48,7 +48,7 @@ export function createGrass(terrain, rng, count = 42000) {
         attribute vec4 seed;
         attribute float tip;
         uniform sampler2D uHeights, uTint;
-        uniform vec3 uCenter;
+        uniform vec3 uCenter, uArea;
         uniform float uTime, uWind, uTrailOn, uSnow;
         uniform vec4 uTrail;
         varying vec3 vBlade;`,
@@ -57,7 +57,7 @@ export function createGrass(terrain, rng, count = 42000) {
         '#include <begin_vertex>',
         `vec2 spot = uCenter.xz + mod(seed.xy - uCenter.xz, ${TILE.toFixed(1)}) - ${(TILE / 2).toFixed(1)};
         // Os vértices do terreno ficam no centro dos pontos da textura.
-        vec2 uv0 = ((spot / ${WORLD_SIZE.toFixed(1)} + 0.5) * ${WORLD_SIZE.toFixed(1)} + 0.5) / ${(WORLD_SIZE + 1).toFixed(1)};
+        vec2 uv0 = (spot - uArea.xy + uArea.z * 0.5 + 0.5) / (uArea.z + 1.0);
         vec4 ground = texture2D(uTint, uv0);
         float size = smoothstep(${(TILE / 2).toFixed(1)}, ${(TILE * 0.36).toFixed(1)}, distance(spot, uCenter.xz));
         size *= step(seed.w * 0.85 + 0.12, ground.a) * (0.21 + 0.24 * fract(seed.w * 7.3)) * (1.0 - uSnow * 0.4);
@@ -92,6 +92,12 @@ export function createGrass(terrain, rng, count = 42000) {
     setTrail(from, to) {
       uniforms.uTrailOn.value = to ? 1 : 0;
       if (to) uniforms.uTrail.value.set(from.x, from.z, to.x, to.z);
+    },
+    /** Passa a nascer no chão da ilha onde se está. */
+    setGround(relief) {
+      uniforms.uArea.value.set(relief.cx, relief.cz, relief.size);
+      uniforms.uHeights.value = relief.heightTexture;
+      uniforms.uTint.value = relief.tintTexture;
     },
     update: (position) => uniforms.uCenter.value.copy(position),
   };

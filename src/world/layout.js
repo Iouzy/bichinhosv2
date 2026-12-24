@@ -37,6 +37,9 @@ export const PLACES = {
   pista: { x: 18.5, z: 54.5, r: 4.6, yaw: 0.5 },
 };
 
+/** A ilha pessoal: longe da comum, para nunca se verem as duas. `build` é meio lado do quadrado plano onde se constrói. */
+export const HOME = { x: 600, z: 0, size: 128, level: 2.6, build: 24 };
+
 export const BIOMES = {
   pinhal: { x: -54, z: -32, r: 38 },
   cerejeiras: { x: 58, z: 4, r: 28 },

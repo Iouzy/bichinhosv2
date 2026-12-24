@@ -95,7 +95,7 @@ export function createQuests(game) {
       const step = current();
       if (!step) return null;
       const chapter = CHAPTERS[state.chapter];
-      return { chapter: state.chapter + 1, title: chapter.title, text: step.text, n: state.n, of: step.n ?? 1, step: state.step, steps: chapter.steps.length, target: target(step), says: step.says ?? null, match: step.match ?? null };
+      return { chapter: state.chapter + 1, title: chapter.title, text: step.text, n: state.n, of: step.n ?? 1, step: state.step, steps: chapter.steps.length, target: target(step), says: step.says ?? null, match: step.match ?? null, event: step.event };
     },
     /** As páginas por contar, ou `null`. Cada capítulo conta-se uma só vez. */
     nextPages() {

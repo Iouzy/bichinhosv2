@@ -113,7 +113,8 @@ export function createVillageLife(game, state) {
     },
     update(dt) {
       wait -= dt;
-      if (wait > 0 || game.visit) return;
+      // A aldeia só se estreia quando já se conhecem os vizinhos.
+      if (wait > 0 || game.visit || game.save.quests?.chapter < 2) return;
       wait = EVERY;
       look();
       settle();

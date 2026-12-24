@@ -129,13 +129,26 @@ export class Game {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** O que se vê no título: a caixa à porta de casa ou, para quem volta, tu e os teus bichos. */
+  portrait() {
+    const { caixa } = this.world.places;
+    const p = this.player.position;
+    if (!this.save.lastSeen) return { x: caixa.x - 0.6, z: caixa.z, yaw: this.world.spawn.yaw + 0.2, dist: 7.5 };
+    // As salas são abertas do lado de onde se entra.
+    if (this.world.roomAt(p.x, p.z)) return { x: p.x, z: p.z, yaw: 0, dist: 4.5 };
+    return { x: p.x, z: p.z, yaw: this.player.yaw, dist: 6 };
+  }
+
   /** Sai do ecrã de título e começa a jogar. */
   begin() {
     this.waiting = false;
     this.uiRoot.hidden = false;
-    // Da primeira vez vê-se a casa e a caixa; depois, a câmara fica atrás.
-    const arriving = !this.save.lastSeen;
-    this.cam.reset(this.player.position, this.player.yaw + (arriving ? 0.45 : Math.PI));
+    this.camera.clearViewOffset();
+    // Da primeira vez chega-se virado para a caixa, com a casa logo atrás dela.
+    const { caixa } = this.world.places;
+    const p = this.player.position;
+    if (!this.save.lastSeen) this.player.yaw = this.player.object.rotation.y = Math.atan2(caixa.x - p.x, caixa.z - p.z);
+    this.cam.reset(p, this.player.yaw + Math.PI + (this.save.lastSeen ? 0 : -0.3));
     this.canvas.focus();
     this.hud.welcome();
   }
@@ -143,7 +156,7 @@ export class Game {
   /** Avança o jogo `dt` segundos, sem desenhar. */
   step(dt) {
     if (this.waiting) {
-      this.cam.showcase(dt, this.world);
+      this.cam.showcase(dt, this.portrait(), this.world);
       this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
       this.animals.update(dt);
       return;
@@ -166,8 +179,16 @@ export class Game {
     } else if (this.hud.wardrobe) this.player.person.animate(dt);
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
     this.decor.clearAround(this.hud.wardrobe ? this.player.position : null);
-    if (this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
-    else this.cam.update(dt, this.player.position, this.world);
+    const friend = this.hud.friend;
+    if (friend) {
+      // Enquanto lhe escolhes o nome, o bicho olha para ti.
+      friend.position.y = this.world.heightAt(friend.position.x, friend.position.z);
+      friend.yaw = friend.body.group.rotation.y = this.cam.meet(friend, this.player.position, this.world);
+      friend.body.update(dt);
+      this.animals.effects.update(dt);
+    } else this.cam.part();
+    if (!friend && this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
+    else if (!friend) this.cam.update(dt, this.player.position, this.world);
     this.homeCinema.update(dt);
     this.homeCinema.aim(this.camera);
     this.sound.update(dt);
