@@ -10,7 +10,7 @@ export function findActions(game) {
   const { places } = world;
   if (game.fishing.active) return game.fishing.actions();
   if (game.decor.placing) return game.decor.actions(pos);
-  if (player.seat) return [...game.homeCinema.actions(pos), { id: 'levantar', label: 'Levantar', icon: '🧍', run: () => player.stand() }];
+  if (player.seat) return [...game.homeCinema.actions(pos), ...game.spots.seated(), { id: 'levantar', label: 'Levantar', icon: '🧍', run: () => player.stand() }];
   const out = [];
 
   const animal = animals.nearest(pos, 2.2);
@@ -57,7 +57,7 @@ export function findActions(game) {
   out.push(...game.rooms.actions(pos), ...game.garden.actions(pos));
   if (near(pos, places.banca, places.banca.r + 1)) out.push({ id: 'loja', label: 'Ver a banca', icon: '🧺', run: () => game.hud.openPanel('banca') });
   if (near(pos, places.cais, places.cais.r + 1) || near(pos, places.lago, places.lago.r + 2.5)) out.push(...game.fishing.actions());
-  out.push(...game.cinema.actions(pos));
+  out.push(...game.cinema.actions(pos), ...game.spots.actions(pos));
   out.push(...game.homeCinema.actions(pos));
   out.push(...game.decor.actions(pos));
   out.push(...game.rooms.decorate());

@@ -6,6 +6,9 @@ import { TRACKS } from '../audio/music.js';
 import { HOME } from '../items/home.js';
 import { DECOR } from '../items/decor.js';
 import { FISH } from '../items/fish.js';
+import { SHAKES } from '../core/spots.js';
+import { FIRESIDE } from '../quests/fireside.js';
+import { SPECIES } from '../animals/species/index.js';
 import { button, el } from './dom.js';
 import { drawMap } from './map.js';
 import { Wardrobe } from './Wardrobe.js';
@@ -405,6 +408,22 @@ export class Hud {
     } })))];
   }
 
+  panel_cafe() {
+    const { bag, spots } = this.game;
+    const tastes = spots.tastes();
+    return ['Café da Maré', [
+      el('p', {}, spots.hadSnack ? 'Hoje já lancharam. Amanhã há mais!' : 'Um batido por dia, para ti e para os bichos que vieram contigo. Cada um tem o seu preferido, e só se descobre a provar.'),
+      el('ul.lista', {}, SHAKES.map((s) => this.craftRow({ ...s, verb: 'Pedir', able: !spots.hadSnack && canMake(bag, s), run: () => {
+        this.closePanel();
+        spots.drink(s);
+      } }))),
+      tastes.length > 0 && [
+        el('h3', {}, 'Os preferidos'),
+        el('ul.desejos', {}, tastes.map(({ species, shake }) => el(shake ? 'li.cumprido' : 'li', {}, `${SPECIES[species].name}: ${shake ? `${shake.icon} ${shake.name}` : '???'}`))),
+      ],
+    ]];
+  }
+
   panel_telescopio() {
     const canvas = el('canvas.mapa', { width: 720, height: 720, role: 'img', 'aria-label': 'A ilha vista do farol, com os bichos por conhecer' });
     drawMap(canvas, this.game, { wild: true });
@@ -484,7 +503,7 @@ export class Hud {
   }
 
   panel_diario() {
-    const { quests, days, animals, neighbours, save: { fish } } = this.game;
+    const { quests, days, animals, neighbours, spots, save: { fish } } = this.game;
     const mine = animals.list.filter((a) => a.adopted);
     return ['Diário', [
       el('h3', {}, 'Os meus bichos'),
@@ -499,6 +518,10 @@ export class Hud {
         el('h3', {}, 'O que me contaram'),
         el('ul.historia', {}, neighbours.tales().map((t) => el('li', {}, button(`${t.who}: ${t.title}`, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao')))),
       ],
+      el('h3', {}, `Histórias da fogueira (${spots.tales().length}/${FIRESIDE.length})`),
+      spots.tales().length
+        ? el('ul.historia', {}, spots.tales().map((t) => el('li', {}, button(t.title, () => this.openPanel('livro', { title: t.title, pages: t.pages, at: 0 }), 'ligacao'))))
+        : el('p', {}, 'Contam-se na praia, depois de escurecer. Uma por noite.'),
       el('h3', {}, `Peixes (${Object.keys(FISH).filter((id) => fish[id]).length}/${Object.keys(FISH).length})`),
       this.fishList(),
       el('h3', {}, `Novelinhos dourados (${this.game.save.secrets.length}/${this.game.world.secrets.length})`),

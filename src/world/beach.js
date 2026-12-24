@@ -61,7 +61,7 @@ export function createBeach(terrain, rng, colliders, lamps, smoke) {
 
   // Pranchas espetadas na areia.
   [['#ff9f6b', CREAM], ['#5fc4c0', '#ffd84a'], ['#f2a7b5', '#a52f48']].forEach(([color, stripe], i) => {
-    const [x, z] = [fogueira.x - 4.6 - i * 0.85, fogueira.z - 3.4 + i * 0.25];
+    const [x, z] = [fogueira.x - 6.6 - i * 0.85, fogueira.z - 5.2 + i * 0.25];
     at(x, z, 0.3 + i * 0.12);
     b.ball(1, color, { y: 1.05, s: [0.33, 1.25, 0.05], rz: 0.06 - i * 0.05, sides: 20 });
     b.box(0.07, 2.2, 0.115, stripe, { y: 1.05, rz: 0.06 - i * 0.05 });

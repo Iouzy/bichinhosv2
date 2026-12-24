@@ -70,6 +70,10 @@ export function createRooms(game) {
       } }]),
       desejo: () => (save.wishDay === game.clock.day ? [] : [{ id: 'desejar', label: 'Pedir um desejo ao lago', icon: '🌠', run: wish }]),
     },
+    cafe: {
+      balcao: () => [panel('Pedir um batido', '🥤', 'cafe')],
+      caixamusica: () => [panel('Escolher um disco', '🎶', 'discos')],
+    },
     toco: { tapete: guesthouse },
   };
 
