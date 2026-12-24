@@ -12,11 +12,12 @@ import { createCascade } from './cascade.js';
 import { createPickups } from './pickups.js';
 import { createAmbience } from './ambience.js';
 import { createFauna } from './fauna.js';
+import { SEASON_DAYS, SEASONS, seasonAt } from './seasons.js';
 import { createRain, weatherAt } from './weather.js';
-import { createDetails, createSecrets } from './details.js';
+import { createDetails, createFestive, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
 import { createPhysics } from './physics.js';
-import { vivid, wind } from './materials.js';
+import { season as seasonTint, vivid, wind } from './materials.js';
 
 const SHADOW_SIZE = 2048;
 
@@ -39,6 +40,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const water = createWater(terrain, light);
   const buildings = createBuildings(terrain, rng, colliders, decks);
   const details = createDetails(terrain, rng, colliders, buildings.smoke);
+  const festive = createFestive(terrain, colliders);
+  const ground = terrain.createMesh();
   const flora = createFlora(terrain, rng, colliders);
   const pickups = createPickups(terrain, flora, rng);
   const grass = createGrass(terrain, rng);
@@ -50,9 +53,9 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const rain = createRain(rng);
   group.add(island, interiors.group);
   island.add(
-    details.group,
+    details.group, festive.group,
     fauna.group, rain.mesh,
-    sky.mesh, terrain.createMesh(), ...water.meshes, buildings.group, flora.group,
+    sky.mesh, ground.group, ...water.meshes, buildings.group, flora.group,
     pickups.group, grass.mesh, cascade.group, ambience.group,
   );
 
@@ -70,7 +73,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
     grass.setDensity(level === 'baixa' ? 0.3 : 1);
     details.setReach(level === 'baixa' ? 42 : 85);
-    flora.setDetail(level === 'baixa' ? 0.55 : 1);
+    flora.setDetail(level === 'baixa' ? 0.5 : 1);
+    ground.setDetail(level !== 'baixa');
     shadowReach = level === 'baixa' ? 20 : 34;
     Object.assign(sun.shadow.camera, { left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach });
     sun.shadow.camera.updateProjectionMatrix();
@@ -131,7 +135,10 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     { species: 'coruja', x: -58, z: -42, r: 6 },
   ];
 
-  const weather = { rain: 0, rainbow: 0 };
+  const weather = { rain: 0, snow: 0, rainbow: 0 };
+  const season = {};
+  // ?estacao=inverno mostra logo essa estação.
+  const asked = SEASONS.findIndex((s) => s.id === new URLSearchParams(globalThis.location?.search ?? '').get('estacao'));
   let warmth = 1;
   let warmthGoal = 1;
   let elapsed = 0;
@@ -144,17 +151,23 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     warmth += (warmthGoal - warmth) * (1 - Math.exp(-dt * 0.7));
     vivid.uVivid.value = 0.6 + warmth * 0.4;
     sampleDaylight(hour / 24, light);
-    Object.assign(weather, weatherAt(clock?.day ?? 0, hour));
+    const day = clock?.day ?? 1;
+    Object.assign(season, asked < 0 ? seasonAt(day, hour) : seasonAt((asked + 4) * SEASON_DAYS + 3, 0));
+    Object.assign(weather, weatherAt(day, hour));
+    // No inverno a chuva cai como neve.
+    const wet = weather.rain;
+    weather.snow = season.winter > 0.5 ? wet : 0;
+    weather.rain = wet - weather.snow;
     // Com chuva o céu fica cinzento, o sol esconde-se e vê-se menos ao longe.
     const gray = GRAY.clone().multiplyScalar(1 - light.night * 0.82);
-    light.top.lerp(gray, weather.rain * 0.6);
-    light.horizon.lerp(gray, weather.rain * 0.55);
-    light.sunPower *= 1 - weather.rain * 0.7;
-    wind.uWind.value = 1 + weather.rain * 0.9;
-    sky.uniforms.uCloudiness.value = 0.35 + weather.rain * 0.6;
+    light.top.lerp(gray, wet * 0.6);
+    light.horizon.lerp(gray, wet * 0.55);
+    light.sunPower *= 1 - wet * 0.7;
+    wind.uWind.value = 1 + wet * 0.9;
+    sky.uniforms.uCloudiness.value = 0.35 + wet * 0.6;
     sky.uniforms.uRainbow.value = weather.rainbow;
-    scene.fog.near = 60 - weather.rain * 35;
-    scene.fog.far = 340 - weather.rain * 160;
+    scene.fog.near = 60 - wet * 35;
+    scene.fog.far = 340 - wet * 160;
     wind.uTime.value = elapsed;
     wind.uDay.value = 1 - light.night * 0.85;
     sky.uniforms.uTime.value = elapsed;
@@ -180,6 +193,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     const b = playerPos.x * up.x + playerPos.y * up.y + playerPos.z * up.z;
     const room = interiors.roomAt(playerPos.x);
     island.visible = room === null;
+    seasonTint.uSnow.value = room ? 0 : season.winter;
+    seasonTint.uAutumn.value = room ? 0 : season.autumn;
     scene.background = room ? INDOORS : null;
     interiors.update(elapsed, room, camera, light);
     if (room) {
@@ -197,13 +212,14 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     sun.position.copy(anchor).addScaledVector(light.lightDirection, 80);
 
     grass.update(playerPos);
-    flora.update(anchor);
+    flora.update(anchor, season.winter);
+    festive.update(elapsed, season.winter, light.night);
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
-    ambience.update(dt, elapsed, light.night, playerPos);
+    ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
     details.update(light.night, anchor);
     secrets.update(elapsed, playerPos);
-    fauna.update(dt, elapsed, (1 - light.night) * (1 - weather.rain), playerPos);
+    fauna.update(dt, elapsed, (1 - light.night) * (1 - wet) * (1 - season.winter), playerPos);
     rain.update(elapsed, weather.rain, light.night, playerPos);
     pickups.update(dt, playerPos);
   }
@@ -232,6 +248,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     findSecret: secrets.find,
     light,
     weather,
+    season,
     /** O que é alto demais para a câmara atravessar: círculos com o topo em `y + h`. */
     colliders: colliders
       .filter((c) => c.h)

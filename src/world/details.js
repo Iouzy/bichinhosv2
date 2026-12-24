@@ -235,3 +235,62 @@ export function createSecrets(heightAt) {
     },
   };
 }
+
+/** Boneco de neve e árvore enfeitada: aparecem com a neve, e em dezembro a árvore vem sempre. */
+export function createFestive(terrain, colliders) {
+  const group = new THREE.Group();
+  group.name = 'festa';
+  const solid = solidMaterial({ snowy: false });
+  solid.side = THREE.DoubleSide;
+  const lights = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const make = ({ x, z, r }, yaw, fill) => {
+    const b = new Builder().at(x, terrain.groundHeightAt(x, z), z, yaw);
+    fill(b);
+    const part = b.build(solid, lights);
+    group.add(part);
+    const collider = { x, z, r, off: true };
+    colliders.push(collider);
+    return (shown) => {
+      part.visible = shown;
+      collider.off = !shown;
+    };
+  };
+  const { praca } = PLACES;
+  const showTree = make({ x: praca.x - 5.6, z: praca.z - 3.6, r: 0.75 }, 0, (b) => {
+    b.cylinder(0.16, 0.22, 0.8, WOOD, { y: 0.4 });
+    for (let i = 0; i < 5; i++) b.add(new THREE.ConeGeometry(1.45 - i * 0.24, 1.25, 18, 2), '#b9dccb', { y: 1.15 + i * 0.62, top: '#0f5a35' });
+    for (let i = 0; i < 44; i++) {
+      const t = i / 44;
+      const a = t * Math.PI * 9;
+      const y = 0.72 + t * 3.1;
+      const r = 1.42 * (1 - t * 0.86);
+      b.ball(i % 4 ? 0.055 : 0.11, ['#ffd84a', '#ff5d73', '#6fd3ff', '#ffffff', '#8df0a0'][i % 5], { x: Math.cos(a) * r, y, z: Math.sin(a) * r, sides: 8, glow: i % 4 !== 0 });
+    }
+    yarnBall(b, 0, 4.4, 0, 0.24, ['#ffc933', '#ffe58a', '#f2a91f'], 7);
+    for (const [x, z, s, color, tie] of [[0.9, 0.9, 0.42, '#e8506a', '#fff3dc'], [-0.8, 1.05, 0.34, '#4d9ea8', '#ffd84a'], [0.2, 1.35, 0.27, '#f4b53d', '#e8506a']]) {
+      b.box(s, s, s, color, { x, y: s / 2, z, ry: x });
+      b.box(s * 1.03, s * 1.03, s * 0.2, tie, { x, y: s / 2, z, ry: x });
+    }
+  });
+  const showSnowman = make({ x: praca.x + 2.2, z: praca.z - 6.2, r: 0.6 }, -0.2, (b) => {
+    for (const [y, r] of [[0.45, 0.58], [1.15, 0.42], [1.7, 0.31]]) b.ball(r, '#f3f8ff', { y, top: '#ffffff' });
+    for (const side of [-1, 1]) {
+      b.add(new THREE.ConeGeometry(0.11, 0.2, 10), '#ffffff', { x: side * 0.17, y: 2.0, rz: -side * 0.3 });
+      b.ball(0.035, '#33272a', { x: side * 0.11, y: 1.78, z: 0.28, sides: 8 });
+      b.tube([[side * 0.36, 1.25, 0], [side * 0.7, 1.45, 0.1], [side * 0.92, 1.68, 0.1]], 0.03, WOOD);
+      for (const lift of [-0.05, 0.03]) b.cylinder(0.006, 0.006, 0.26, '#6d7887', { x: side * 0.24, y: 1.66 + lift, z: 0.27, rz: Math.PI / 2, sides: 4 });
+    }
+    b.ball(0.04, '#ff8fa3', { y: 1.69, z: 0.32, sides: 8 });
+    b.add(new THREE.TorusGeometry(0.3, 0.085, 8, 22).rotateX(Math.PI / 2), '#e8506a', { y: 1.45 });
+    b.box(0.16, 0.5, 0.07, '#e8506a', { x: 0.18, y: 1.2, z: 0.38, rz: 0.1 });
+    for (const y of [1.0, 1.2]) b.ball(0.04, '#33272a', { y, z: 0.42, sides: 8 });
+  });
+  return {
+    group,
+    update(time, snow, night) {
+      showTree(snow > 0.5 || new Date().getMonth() === 11);
+      showSnowman(snow > 0.7);
+      lights.color.setScalar(0.85 + night * 0.4 + Math.sin(time * 2.5) * 0.15);
+    },
+  };
+}

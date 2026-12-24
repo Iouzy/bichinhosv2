@@ -6,10 +6,19 @@ export const wind = { uTime: { value: 0 }, uWind: { value: 1 }, uDay: { value: 1
 /** 1 é a ilha com todas as cores; mais baixo, cores mais deslavadas. */
 export const vivid = { uVivid: { value: 1 } };
 
+/** Quanto se nota do outono nas folhas e da neve no chão. Dentro de casa ficam a zero. */
+export const season = { uAutumn: { value: 0 }, uSnow: { value: 0 } };
+
 export function fadeWithIsland(shader) {
-  Object.assign(shader.uniforms, vivid);
+  Object.assign(shader.uniforms, vivid, season);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform float uVivid;')
+    .replace('#include <common>', '#include <common>\nuniform float uVivid, uAutumn, uSnow;')
+    .replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      float upward = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.91, 0.98), smoothstep(0.25, 0.75, upward) * uSnow);`,
+    )
     .replace('#include <opaque_fragment>', 'outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.55, 0.15))), outgoingLight, uVivid);\n#include <opaque_fragment>');
 }
 
@@ -23,15 +32,19 @@ export function makeSoft(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', SOFT_NORMAL);
 }
 
-/** Material simples, com a cor guardada nos vértices. */
-export function solidMaterial() {
+/** Material simples, com a cor guardada nos vértices. Com `snowy` a falso, a neve não o cobre. */
+export function solidMaterial({ snowy = true } = {}) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  material.onBeforeCompile = fadeWithIsland;
+  material.onBeforeCompile = (shader) => {
+    fadeWithIsland(shader);
+    if (!snowy) shader.uniforms.uSnow = { value: 0 };
+  };
+  material.customProgramCacheKey = () => 'solido';
   return material;
 }
 
 /** `sway` diz quantos metros a planta abana por cada metro de altura. */
-export function plantMaterial({ sway, map = null }) {
+export function plantMaterial({ sway, map = null, seasonal = false }) {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -42,6 +55,13 @@ export function plantMaterial({ sway, map = null }) {
     Object.assign(shader.uniforms, wind);
     makeSoft(shader);
     fadeWithIsland(shader);
+    if (seasonal) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <alphatest_fragment>',
+        `#include <alphatest_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(2.3, 0.85, 0.22) * diffuseColor.g, uAutumn * 0.85);`,
+      );
+    }
     // Luz que atravessa as folhas: sem ela o lado da sombra fica cinzento.
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uDay;')
@@ -63,7 +83,7 @@ export function plantMaterial({ sway, map = null }) {
         transformed.z += (gust * 0.5 - flutter) * bend;`,
       );
   };
-  material.customProgramCacheKey = () => `planta-${sway}`;
+  material.customProgramCacheKey = () => `planta-${sway}-${seasonal}`;
   return material;
 }
 
