@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WORLD_SIZE } from './layout.js';
-import { makeSoft, wind } from './materials.js';
+import { fadeWithIsland, makeSoft, wind } from './materials.js';
 
 const TILE = 64;
 
@@ -30,6 +30,8 @@ export function createGrass(terrain, rng, count = 42000) {
 
   const uniforms = {
     ...wind,
+    uTrail: { value: new THREE.Vector4() },
+    uTrailOn: { value: 0 },
     uCenter: { value: new THREE.Vector3() },
     uHeights: { value: terrain.heightTexture },
     uTint: { value: terrain.tintTexture },
@@ -38,6 +40,7 @@ export function createGrass(terrain, rng, count = 42000) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     makeSoft(shader);
+    fadeWithIsland(shader);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -46,7 +49,8 @@ export function createGrass(terrain, rng, count = 42000) {
         attribute float tip;
         uniform sampler2D uHeights, uTint;
         uniform vec3 uCenter;
-        uniform float uTime, uWind;
+        uniform float uTime, uWind, uTrailOn;
+        uniform vec4 uTrail;
         varying vec3 vBlade;`,
       )
       .replace(
@@ -56,7 +60,11 @@ export function createGrass(terrain, rng, count = 42000) {
         vec2 uv0 = ((spot / ${WORLD_SIZE.toFixed(1)} + 0.5) * ${WORLD_SIZE.toFixed(1)} + 0.5) / ${(WORLD_SIZE + 1).toFixed(1)};
         vec4 ground = texture2D(uTint, uv0);
         float size = smoothstep(${(TILE / 2).toFixed(1)}, ${(TILE * 0.36).toFixed(1)}, distance(spot, uCenter.xz));
-        size *= step(seed.w * 0.85 + 0.12, ground.a) * (0.28 + 0.3 * fract(seed.w * 7.3));
+        size *= step(seed.w * 0.85 + 0.12, ground.a) * (0.21 + 0.24 * fract(seed.w * 7.3));
+        // Erva rasteira ao longo do fio-guia.
+        vec2 along = uTrail.zw - uTrail.xy;
+        float t = clamp(dot(spot - uTrail.xy, along) / max(dot(along, along), 0.01), 0.0, 1.0);
+        size *= mix(1.0, 0.3 + 0.7 * smoothstep(0.6, 1.7, distance(spot, uTrail.xy + along * t)), uTrailOn);
         float c = cos(seed.z), s = sin(seed.z);
         vec3 transformed = vec3(position.x * c - position.z * s, position.y * size, position.x * s + position.z * c);
         transformed.xz *= step(0.01, size);
@@ -81,6 +89,10 @@ export function createGrass(terrain, rng, count = 42000) {
   return {
     mesh,
     setDensity: (share) => (geometry.instanceCount = Math.round(count * share)),
+    setTrail(from, to) {
+      uniforms.uTrailOn.value = to ? 1 : 0;
+      if (to) uniforms.uTrail.value.set(from.x, from.z, to.x, to.z);
+    },
     update: (position) => uniforms.uCenter.value.copy(position),
   };
 }

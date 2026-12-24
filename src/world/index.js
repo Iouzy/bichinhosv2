@@ -14,9 +14,8 @@ import { createAmbience } from './ambience.js';
 import { createFauna } from './fauna.js';
 import { createRain, weatherAt } from './weather.js';
 import { createPhysics } from './physics.js';
-import { wind } from './materials.js';
+import { vivid, wind } from './materials.js';
 
-const SHADOW_REACH = 34;
 const SHADOW_SIZE = 2048;
 
 const SEED = 2412;
@@ -52,7 +51,8 @@ export function createWorld({ scene, quality, events, clock }) {
   const sun = new THREE.DirectionalLight('#ffffff', 1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
-  Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 160 });
+  Object.assign(sun.shadow.camera, { near: 1, far: 160 });
+  let shadowReach = 0;
   sun.shadow.normalBias = 0.06;
   sun.shadow.bias = -0.0006;
   const ambient = new THREE.HemisphereLight('#ffffff', '#ffffff', 1);
@@ -60,7 +60,11 @@ export function createWorld({ scene, quality, events, clock }) {
 
   function setQuality(level) {
     const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
-    grass.setDensity(level === 'baixa' ? 0.35 : 1);
+    grass.setDensity(level === 'baixa' ? 0.3 : 1);
+    flora.setDetail(level === 'baixa' ? 0.55 : 1);
+    shadowReach = level === 'baixa' ? 20 : 34;
+    Object.assign(sun.shadow.camera, { left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach });
+    sun.shadow.camera.updateProjectionMatrix();
     if (sun.shadow.mapSize.x === size) return;
     sun.shadow.mapSize.set(size, size);
     sun.shadow.map?.dispose();
@@ -78,7 +82,7 @@ export function createWorld({ scene, quality, events, clock }) {
   // Os sítios pequenos vêm antes dos grandes que os contêm: o jogo fica com o primeiro que servir.
   const places = Object.fromEntries(
     [
-      spot('caixa', 'Cesto dos novelos', casa.x + 2.4, casa.z + 4.4, 1.4),
+      spot('caixa', 'Caixa de cartão', casa.x + 2.4, casa.z + 4.4, 1.4),
       spot('taca', 'Taça', casa.x - 1.5, casa.z + 4.8, 1.2),
       spot('cama', 'Cama do gatinho', casa.x - 2.7, casa.z + 4.4, 1.2),
       spot('banca', 'Banca', PLACES.praca.x + 3.2, PLACES.praca.z + 2.1, 2, 1.24),
@@ -108,6 +112,8 @@ export function createWorld({ scene, quality, events, clock }) {
   ];
 
   const weather = { rain: 0, rainbow: 0 };
+  let warmth = 1;
+  let warmthGoal = 1;
   let elapsed = 0;
   const anchor = new THREE.Vector3();
   const right = new THREE.Vector3();
@@ -115,6 +121,8 @@ export function createWorld({ scene, quality, events, clock }) {
 
   function update(dt, { hour = 10, playerPos = places.casa } = {}) {
     elapsed += dt;
+    warmth += (warmthGoal - warmth) * (1 - Math.exp(-dt * 0.7));
+    vivid.uVivid.value = 0.6 + warmth * 0.4;
     sampleDaylight(hour / 24, light);
     Object.assign(weather, weatherAt(clock?.day ?? 0, hour));
     // Com chuva o céu fica cinzento, o sol esconde-se e vê-se menos ao longe.
@@ -145,7 +153,7 @@ export function createWorld({ scene, quality, events, clock }) {
     ambient.intensity = light.ambient;
 
     // A sombra acompanha quem joga em passos de um texel, para as bordas não tremerem.
-    const texel = (SHADOW_REACH * 2) / sun.shadow.mapSize.x;
+    const texel = (shadowReach * 2) / sun.shadow.mapSize.x;
     right.set(0, 1, 0).cross(light.lightDirection).normalize();
     up.copy(light.lightDirection).cross(right);
     const a = playerPos.x * right.x + playerPos.z * right.z;
@@ -158,11 +166,11 @@ export function createWorld({ scene, quality, events, clock }) {
     grass.update(playerPos);
     flora.update(anchor);
     cascade.update(elapsed, light);
-    buildings.update(dt, elapsed, light.night, playerPos);
+    buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos);
     fauna.update(dt, elapsed, (1 - light.night) * (1 - weather.rain), playerPos);
     rain.update(elapsed, weather.rain, light.night, playerPos);
-    pickups.update(dt);
+    pickups.update(dt, playerPos);
   }
   update(0);
 
@@ -180,6 +188,17 @@ export function createWorld({ scene, quality, events, clock }) {
     take: pickups.take,
     light,
     weather,
+    /** O que é alto demais para a câmara atravessar: círculos com o topo em `y + h`. */
+    colliders: colliders
+      .filter((c) => c.h)
+      .map((c) => ({ x: c.x, z: c.z, r: c.r ?? Math.hypot(c.hw, c.hd), y: terrain.groundHeightAt(c.x, c.z), h: c.h })),
+    /** 0: novelo desfeito e ilha deslavada. 1: tudo com cor. Muda aos poucos, menos antes do primeiro instante. */
+    setWarmth(value) {
+      warmthGoal = Math.min(1, Math.max(0, value));
+      if (elapsed === 0) warmth = warmthGoal;
+    },
+    /** Baixa a erva entre dois pontos; sem argumentos, volta a crescer. */
+    setTrail: grass.setTrail,
     update,
   };
 }

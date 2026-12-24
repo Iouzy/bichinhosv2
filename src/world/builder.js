@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+const ZONE = 40;
 const scratch = new THREE.Color();
 
 /** Pinta os vértices com uma cor, ou com um degradé de baixo para cima. */
@@ -55,6 +56,8 @@ export class Builder {
   }
 
   box(w, h, d, color, options = {}) {
+    // Em peças finas o arredondado não se nota e custa nove vezes mais.
+    if (Math.min(w, h, d) < 0.15) return this.add(new THREE.BoxGeometry(w, h, d), color, options);
     const radius = Math.min(options.radius ?? 0.06, w / 2.01, h / 2.01, d / 2.01);
     return this.add(new RoundedBoxGeometry(w, h, d, 1, radius), color, options);
   }
@@ -64,11 +67,11 @@ export class Builder {
   }
 
   ball(r, color, options = {}) {
-    return this.add(new THREE.SphereGeometry(r, options.sides ?? 18, 12), color, options);
+    return this.add(new THREE.SphereGeometry(r, options.sides ?? 18, Math.round((options.sides ?? 18) * 0.6)), color, options);
   }
 
   lathe(points, color, options = {}) {
-    const profile = new THREE.SplineCurve(points.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(18);
+    const profile = new THREE.SplineCurve(points.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(options.detail ?? 14);
     return this.add(new THREE.LatheGeometry(profile, options.sides ?? 28), color, options);
   }
 
@@ -79,12 +82,23 @@ export class Builder {
 
   build(solidMaterial, glowMaterial) {
     const group = new THREE.Group();
+    const center = new THREE.Vector3();
     for (const [name, material] of [['solid', solidMaterial], ['glow', glowMaterial]]) {
-      if (!this.parts[name].length) continue;
-      const mesh = new THREE.Mesh(merge(this.parts[name]), material);
-      mesh.castShadow = name === 'solid';
-      mesh.receiveShadow = name === 'solid';
-      group.add(mesh);
+      // Uma malha por zona, para não se desenhar o que está fora da vista.
+      const zones = new Map();
+      for (const part of this.parts[name]) {
+        part.computeBoundingBox();
+        part.boundingBox.getCenter(center);
+        const id = `${Math.round(center.x / ZONE)},${Math.round(center.z / ZONE)}`;
+        if (!zones.has(id)) zones.set(id, []);
+        zones.get(id).push(part);
+      }
+      for (const parts of zones.values()) {
+        const mesh = new THREE.Mesh(merge(parts), material);
+        mesh.castShadow = name === 'solid';
+        mesh.receiveShadow = name === 'solid';
+        group.add(mesh);
+      }
     }
     return group;
   }
