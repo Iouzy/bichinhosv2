@@ -594,7 +594,8 @@ class Herd {
       level: { index: story.levelOf(state), name: story.LEVELS[story.levelOf(state)].name },
       request: this.saved.request?.animal === animal.id ? story.describeRequest(this.saved.request) : null,
       friend: this.friendOf(animal)?.name ?? null,
-      wish: state.adopted ? null : life.WISHES[state.species] ?? null,
+      boxed: !!animal.boxed,
+      wish: state.adopted ? null : animal.boxed ? 'Está sozinho e quer ir contigo.' : life.WISHES[state.species] ?? null,
       needs: Object.entries(life.NEEDS).map(([id, n]) => ({ id, label: n.label, icon: n.icon, value: Math.round(state.needs[id]) })),
     };
   }
@@ -719,6 +720,8 @@ class Herd {
   daily() {
     const { clock, world } = this.game;
     if (this.saved.request?.day === clock.day) return;
+    // Ao princípio há muito que aprender: os pedidos só começam quando já há um amigo.
+    if (!this.saved.list.some((a) => a.adopted && a.bond >= story.LEVELS[1].at)) return;
     this.saved.request = story.newRequest(this.saved.list, clock.day, {
       treatsOf: (state) => [SPECIES[state.species].food, ...SPECIES[state.species].treats],
       places: world.places,
