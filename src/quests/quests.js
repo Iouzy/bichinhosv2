@@ -63,8 +63,16 @@ export function createQuests(game) {
     if (chapter.end) pendingEnd = chapter;
   }
 
+  /** Se já se está no sítio do passo, não é preciso sair e voltar a entrar. */
+  function already(step) {
+    if (step.done?.(game)) return true;
+    if (step.event !== 'lugar' || !game.player) return false;
+    const place = game.world.places[step.match.id];
+    return !!place && Math.hypot(place.x - game.player.position.x, place.z - game.player.position.z) < place.r + 1;
+  }
+
   function skipDone() {
-    while (current()?.done?.(game)) advance();
+    for (let step = current(); step && already(step); step = current()) advance();
   }
 
   game.events.on('*', (data, name) => {
