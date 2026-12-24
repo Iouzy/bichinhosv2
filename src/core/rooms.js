@@ -39,7 +39,7 @@ export function createRooms(game) {
   const USES = {
     casa: {
       espelho: () => [panel('Abrir o guarda-roupa', '👗', 'aspeto')],
-      cama: () => [{ id: 'dormir', label: 'Dormir até de manhã', icon: '🌙', run: () => game.hud.sleep() }],
+      cama: () => (game.visit ? [] : [{ id: 'dormir', label: 'Dormir até de manhã', icon: '🌙', run: () => game.hud.sleep() }]),
       estante: () => [panel('Ler o diário', '📖', 'diario')],
       bichos: () => [panel('Vestir os bichos', '🎀', 'vestirBicho')],
     },
@@ -139,8 +139,11 @@ export function createRooms(game) {
       return out;
     },
     /** Só dentro da casa do jogador. */
-    decorate: () => (roomId() === 'casa' ? [panel('Decorar a casa', '🎨', 'decorar')] : []),
+    decorate: () => (roomId() === 'casa' && !game.visit ? [panel('Decorar a casa', '🎨', 'decorar')] : []),
+    /** Numa visita, a casa muda quando a outra pessoa a muda. */
+    show: (home) => world.setRoomStyle('casa', (save.home = home)),
     paint(changes) {
+      if (game.visit) return;
       save.home = normalizeHome({ ...save.home, ...changes });
       world.setRoomStyle('casa', save.home);
     },

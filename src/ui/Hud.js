@@ -1,5 +1,8 @@
 import { ITEMS } from '../items/items.js';
 import { packSave, unpackSave } from '../core/luggage.js';
+import { cleanCode, cleanText } from '../net/protocol.js';
+import { canVisit } from '../net/transport.js';
+import { GESTURES } from '../net/visits.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
 import { RECIPES, canMake, make } from '../items/recipes.js';
 import { CLOTH_COLORS } from '../player/look.js';
@@ -42,11 +45,13 @@ export class Hud {
     const open = (id, icon, label, key) => button(icon, () => this.openPanel(id), 'redondo', { title: `${label} (${key})`, 'aria-label': label });
     root.append(
       el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest),
-      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
+      el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('visitas', '👥', 'Visitas', 'V'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
       this.pet, this.actionsBox, this.toastBox, this.bubble, this.stick, this.overlay, this.night,
     );
 
     game.events.on('animal:falou', ({ animal, text }) => this.say(animal, text));
+    game.events.on('visita:estado', () => this.panel?.id === 'visitas' && this.refresh());
+    game.events.on('visita:chegou', () => this.panel?.id === 'visitas' && this.refresh());
     game.events.on('aviso', ({ text }) => this.toast(text));
     game.events.on('item:apanhado', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${ITEMS[kind].name.toLowerCase()}`));
     game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
@@ -79,7 +84,7 @@ export class Hud {
     const { camera } = this.game;
     const { position } = this.speech.animal;
     const p = position.clone();
-    p.y += 1.1;
+    p.y += this.speech.animal.height ?? 1.1;
     const near = p.distanceTo(camera.position) < 22;
     p.project(camera);
     this.bubble.hidden = this.speech.left <= 0 || !near || p.z > 1 || !!this.panel;
@@ -149,6 +154,7 @@ export class Hud {
   }
 
   updateQuest() {
+    if (this.game.visit) return this.updateVisit();
     const q = this.game.quests.now();
     const { days } = this.game;
     const knots = days.open() ? days.plan() : [];
@@ -170,6 +176,14 @@ export class Hud {
       const n = knots.filter((k) => k.done).length;
       this.quest.append(button(['Hoje', ...knots.map((k) => el(k.done ? 'span.no.dado' : 'span.no', { 'aria-hidden': 'true' }, k.icon))], () => this.openPanel('hoje'), 'nos', { 'aria-label': `Os três nós de hoje: ${n} de 3` }));
     }
+  }
+
+  updateVisit() {
+    const { visits, visit } = this.game;
+    const key = visits.people().map((p) => p.name).join();
+    if (key === this.questKey) return;
+    this.questKey = key;
+    this.quest.replaceChildren(el('h2', {}, `Ilha de ${visit.owner}`), el('p', {}, key ? 'Passeia, conversa e faz festas aos bichos. O que apanhares vai contigo.' : `À espera de ${visit.owner}…`), button('Voltar para casa', () => this.game.goHome(), 'nos'));
   }
 
   updatePet() {
@@ -582,6 +596,82 @@ export class Hud {
     return ['Levar o jogo', el('div.mala', {},
       el('h3', {}, 'Levar este jogo'), el('p', {}, 'Copia o código e cola-o no jogo, no outro sítio.'), mine, copy,
       el('h3', {}, 'Trazer um jogo para aqui'), other, say, bring,
+    )];
+  }
+
+  // ---- Visitas ----
+
+  panel_visitas() {
+    const { game } = this;
+    const { visits, visit, save } = game;
+    if (visit) {
+      const people = visits.people();
+      return [`Ilha de ${visit.owner}`, el('div.mala', {},
+        people.length ? el('ul.lista', {}, people.map((p) => el('li', {}, el('span.nome', {}, el('b', {}, p.name)), button('Estar juntos', () => this.openPanel('pessoa', p.id))))) : el('p', {}, 'Ainda não se vê ninguém.'),
+        this.talkBox(), button('Voltar para casa', () => game.goHome(), 'principal'))];
+    }
+    const status = el('p', { role: 'status' }, 'A ver se há caminho até às outras ilhas…');
+    const body = el('div.mala', {}, status);
+    const name = el('input', { value: save.name, maxLength: 16, placeholder: 'O teu nome', 'aria-label': 'O teu nome', autocomplete: 'off', oninput: () => (save.name = cleanText(name.value).slice(0, 16)) });
+    const named = (fn) => () => (save.name ? fn() : (name.focus(), game.notify('Diz primeiro como te chamas.')));
+    const code = el('input.codigo', { value: save.invited ?? '', maxLength: 9, placeholder: 'CÓDIGO', 'aria-label': 'Código da ilha a visitar', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false });
+    const go = named(() => {
+      const clean = cleanCode(code.value);
+      if (!clean) return game.notify('O código tem 6 letras e números. Confirma-o com quem te convidou.');
+      delete save.invited;
+      game.goVisit(clean);
+    });
+    const link = () => {
+      const url = new URL(location.href);
+      url.hash = '';
+      url.searchParams.set('visita', visits.code);
+      return url.href;
+    };
+    const share = button('Copiar o convite', async () => {
+      const done = await navigator.clipboard?.writeText(link()).then(() => true, () => false);
+      share.textContent = done ? 'Convite copiado!' : 'Diz o código a quem vier';
+    });
+    const opening = visits.state === 'a abrir' || visits.state === 'a voltar';
+    canVisit().then((yes) => {
+      if (!yes) return void (status.textContent = 'Aqui não há caminho para outras ilhas. As visitas fazem-se no jogo aberto na Partilha. Para continuares lá o mesmo jogo: Opções, "Levar o jogo para outro sítio".');
+      status.remove();
+      body.append(
+        el('h3', {}, 'O teu nome'), name,
+        el('h3', {}, 'Receber visitas'),
+        ...(visits.state === 'fechada'
+          ? [el('p', {}, 'Abre a tua ilha e dá o código a quem quiseres convidar. Só entra quem o tiver.'), button('Abrir a minha ilha', named(() => (visits.open(), this.refresh())), 'principal')]
+          : opening ? [el('p', {}, 'A abrir a ilha…'), button('Cancelar', () => (visits.close(), this.refresh()))]
+          : [el('output.codigo', {}, visits.code), share, el('p', {}, visits.people().length ? `Estão cá: ${visits.people().map((p) => p.name).join(', ')}.` : 'Ainda não chegou ninguém. Podes continuar a jogar.'), this.talkBox(),
+            button('Fechar a ilha', () => (visits.close(), this.refresh())), button('Fechar e mudar o código', () => (visits.close(), visits.open(true), this.refresh()))]),
+        el('h3', {}, 'Visitar uma ilha'), code, button('Bater à porta', go, visits.state === 'fechada' ? 'botao' : 'botao'),
+      );
+    });
+    return ['Visitas', body];
+  }
+
+  /** Uma linha para dizer qualquer coisa a quem está na ilha. */
+  talkBox() {
+    const { visits } = this.game;
+    if (!visits.people().length) return null;
+    const input = el('input', { maxLength: 120, placeholder: 'Diz qualquer coisa…', 'aria-label': 'Mensagem', autocomplete: 'off' });
+    return el('form.fala', { onsubmit: (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) return;
+      visits.talk(input.value);
+      this.closePanel();
+    } }, input, el('button.botao', { type: 'submit' }, 'Dizer'));
+  }
+
+  panel_pessoa(id) {
+    const { visits, bag } = this.game;
+    const p = visits.people().find((x) => x.id === id);
+    if (!p) return ['Visitas', el('p', {}, 'Já não está cá.')];
+    const items = Object.entries(ITEMS).filter(([k]) => bag.count(k) > 0);
+    return [p.name, el('div.mala', {},
+      this.talkBox(),
+      el('div.gestos', {}, Object.entries(GESTURES).map(([g, label]) => button(label, () => (visits.gesture(g), this.closePanel())))),
+      el('h3', {}, 'Dar uma prenda'),
+      items.length ? el('div.gestos', {}, items.map(([k, it]) => button(`${it.icon} ${it.name} (${bag.count(k)})`, () => (visits.give(id, k), this.refresh())))) : el('p', {}, 'A tua mochila está vazia.'),
     )];
   }
 

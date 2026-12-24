@@ -22,7 +22,9 @@ export function findActions(game) {
   // Os teus bichos andam sempre atrás de ti: o que o sítio oferece vem antes deles.
   if (animal && !animal.adopted) out.push(...care);
 
-  const secret = world.secrets.find((s) => !s.found && near(pos, s, 1.8) && Math.abs(s.y - pos.y) < 3);
+  const guest = game.visits.actions(pos);
+  out.push(...guest);
+  const secret = !game.visit && world.secrets.find((s) => !s.found && near(pos, s, 1.8) && Math.abs(s.y - pos.y) < 3);
   if (secret) out.push({ id: 'segredo', label: 'Apanhar o novelinho dourado', icon: '✨', run: () => {
     if (!world.findSecret(secret.id)) return;
     player.face(secret);

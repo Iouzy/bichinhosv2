@@ -43,8 +43,8 @@ export function createQuests(game) {
   }
 
   /** Quantas cartas ainda faltam para abrir o próximo capítulo. */
-  const missing = () => Math.max(0, (CHAPTERS[state.chapter]?.letters ?? 0) - (game.save.days?.letters ?? 0));
-  const current = () => (missing() ? null : CHAPTERS[state.chapter]?.steps[state.step] ?? null);
+  const missing = () => game.visit ? 0 : Math.max(0, (CHAPTERS[state.chapter]?.letters ?? 0) - (game.save.days?.letters ?? 0));
+  const current = () => (game.visit || missing() ? null : CHAPTERS[state.chapter]?.steps[state.step] ?? null);
 
   function advance() {
     const chapter = CHAPTERS[state.chapter];
@@ -83,6 +83,7 @@ export function createQuests(game) {
     },
     /** As páginas por contar, ou `null`. Cada capítulo conta-se uma só vez. */
     nextPages() {
+      if (game.visit) return null;
       if (pendingEnd) {
         const { title, end } = pendingEnd;
         pendingEnd = null;
