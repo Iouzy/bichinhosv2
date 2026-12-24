@@ -18,6 +18,13 @@ export const BUSHES = [
   ['ovelha', '#b98ae6'], ['lontra', '#5fd0c4'], ['coruja', '#ff86b8'], ['raposa', '#ff6f52'], ['tartaruga', '#c9304e'],
 ];
 
+/** Ao longe, uma rosa é uma bolinha de cor. */
+function distantRose() {
+  const ball = new THREE.IcosahedronGeometry(0.12, 0).scale(1, 0.75, 1).translate(0, 0.07, 0).deleteAttribute('uv');
+  ball.setAttribute('color', new THREE.Float32BufferAttribute(new Array(ball.attributes.position.count * 3).fill(0.78), 3));
+  return ball;
+}
+
 /** Rosa aberta: pétalas em espiral, fechadas no meio e reviradas à volta. */
 function roseGeometry() {
   const parts = [];
@@ -118,7 +125,8 @@ export function createRoses(terrain, rng, colliders, lamps) {
     const a = (i / 24) * Math.PI * 2;
     climbing.push([cx + Math.cos(a) * 1.6, base + 2.62 + (rng() - 0.5) * 0.16, cz + Math.sin(a) * 1.6]);
   }
-  const flowers = new THREE.InstancedMesh(roseGeometry(), flowerMaterial, climbing.length + bushes.length * ROSES);
+  const [near, far] = [roseGeometry(), distantRose()];
+  const flowers = new THREE.InstancedMesh(near, flowerMaterial, climbing.length + bushes.length * ROSES);
   const vineLeaves = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.46, 0.46), leafMaterial, climbing.length);
   vineLeaves.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(0.8), 3));
   for (const mesh of [leaves, flowers, vineLeaves]) mesh.frustumCulled = false;
@@ -170,6 +178,7 @@ export function createRoses(terrain, rng, colliders, lamps) {
   bushes.forEach(shape);
 
   let reach = 100;
+  let detail = 34; // daqui para lá as rosas são bolinhas
   return {
     group,
     /** Onde está cada roseira, de que espécie é e quanto já cresceu (0 a 5). */
@@ -181,12 +190,16 @@ export function createRoses(terrain, rng, colliders, lamps) {
       bush.stage = Math.min(FULL, Math.max(0, stage));
       if (now) bush.shown = bush.stage - 0.001;
     },
-    setReach: (metres) => (reach = metres),
+    setReach(metres) {
+      reach = metres;
+      detail = metres < 60 ? 17 : 34;
+    },
     update(dt, night, position) {
       const away = Math.hypot(position.x - cx, position.z - cz);
       group.visible = away < reach;
       if (!group.visible) return;
       leaves.castShadow = away < 38;
+      flowers.geometry = away < detail ? near : far;
       glow.color.setScalar(0.75 + night * 0.5);
       let moved = false;
       bushes.forEach((bush, i) => {

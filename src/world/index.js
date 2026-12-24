@@ -26,7 +26,8 @@ import { createLanterns } from './lanterns.js';
 import { createCave } from './cave.js';
 import { createWoodlife } from './woodlife.js';
 import { createPhysics } from './physics.js';
-import { season as seasonTint, vivid, wind } from './materials.js';
+import { createCulling } from './builder.js';
+import { season as seasonTint, sight, vivid, wind } from './materials.js';
 
 const SHADOW_SIZE = 2048;
 
@@ -87,6 +88,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
 
   function setQuality(level) {
     const size = level === 'baixa' ? 1024 : SHADOW_SIZE;
+    culling.setReach(level === 'baixa' ? 32 : 75);
     grass.setDensity(level === 'baixa' ? 0.24 : 1);
     details.setReach(level === 'baixa' ? 42 : 85);
     beach.setReach(level === 'baixa' ? 60 : 130);
@@ -114,6 +116,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const physics = createPhysics(terrain, colliders, decks, interiors);
   const woodlife = createWoodlife(terrain, flora, physics.isWater, createRng(SEED + 6));
   island.add(woodlife.group, festivals.group, rainbow.group);
+  const culling = createCulling(island);
   setQuality(quality);
   events?.on('qualidade', (change) => setQuality(change.quality));
   const secrets = createSecrets(physics.heightAt);
@@ -267,6 +270,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     cascade.update(elapsed, light);
     buildings.update(dt, elapsed, light.night, playerPos, warmth);
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
+    culling.update(playerPos);
+    sight.uHead.value.copy(playerPos).y += 1.1;
     dancefloor.update(dt, light.night, playerPos);
     festivals.update(dt, season.id, playerPos);
     rainbow.update(dt, weather.rainbow, playerPos, 1 - light.night);
