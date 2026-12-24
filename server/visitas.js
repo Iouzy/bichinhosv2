@@ -41,12 +41,14 @@ export class Visitas {
   async fetch(request) {
     const url = new URL(request.url);
     const host = url.searchParams.get('papel') === 'anfitria';
-    const key = (url.searchParams.get('chave') ?? '').slice(0, 64);
+    // A página pede os subprotocolos `ilha` e, se for a anfitriã, a chave dela
+    const key = (request.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').map((p) => p.trim()).find((p) => p !== 'ilha')?.slice(0, 64) ?? '';
+    const headers = { 'Sec-WebSocket-Protocol': 'ilha' };
     const [client, server] = Object.values(new WebSocketPair());
     const refuse = (why, text) => {
       server.accept();
       server.close(why, text);
-      return new Response(null, { status: 101, webSocket: client });
+      return new Response(null, { status: 101, webSocket: client, headers });
     };
     const id = host ? 'casa' : crypto.randomUUID().slice(0, 8);
     if (host) {
@@ -70,7 +72,7 @@ export class Visitas {
     for (const c of others) this.tell(c.ws, { t: 'entrou', id });
     // Se a anfitriã voltou, tem de saber quem ficou à espera
     if (host) for (const c of others) this.tell(server, { t: 'entrou', id: c.id });
-    return new Response(null, { status: 101, webSocket: client });
+    return new Response(null, { status: 101, webSocket: client, headers });
   }
 
   tell(ws, message) {

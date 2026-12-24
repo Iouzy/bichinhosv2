@@ -39,7 +39,7 @@ export function knock(code) {
 export function visitSave(own, { island }) {
   const pet = own.animals?.list?.find((a) => a.adopted && a.follow);
   return {
-    ...newSave(), ...structuredClone({ coins: own.coins, bag: own.bag, fish: own.fish, look: own.look, name: own.name, track: own.track, muted: own.muted, quality: own.quality, visitDay: own.visitDay }),
+    ...newSave(), ...structuredClone({ coins: own.coins, bag: own.bag, fish: own.fish, look: own.look, name: own.name, track: own.track, muted: own.muted, quality: own.quality, visitDay: own.visitDay, photos: own.photos ?? {}, spots: own.spots }),
     seen: { ajuda: true, aspeto: true, nome: true }, lastSeen: Date.now(),
     animals: { list: pet ? [structuredClone(pet)] : [], next: 1 },
     decor: island.decor, home: island.home, clock: island.clock, guesthouse: island.guesthouse, secrets: island.found,
@@ -49,7 +49,7 @@ export function visitSave(own, { island }) {
 
 /** O que se traz de uma visita volta à tua gravação; a tua ilha fica como estava. */
 export function bringHome(own, save) {
-  for (const k of ['coins', 'bag', 'fish', 'look', 'track', 'muted', 'quality', 'visitDay']) if (save[k] !== undefined) own[k] = save[k];
+  for (const k of ['coins', 'bag', 'fish', 'look', 'track', 'muted', 'quality', 'visitDay', 'photos']) if (save[k] !== undefined) own[k] = save[k];
   const pet = save.animals.list.find((a) => a.adopted);
   const mine = pet && own.animals.list.find((a) => a.id === pet.id);
   if (mine) Object.assign(mine, { bond: pet.bond, needs: pet.needs });
