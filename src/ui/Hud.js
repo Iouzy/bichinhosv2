@@ -2,6 +2,7 @@ import { ITEMS } from '../items/items.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
 import { DEFAULT_LOOK, HAIR_STYLES, HATS } from '../player/Person.js';
 import { DECOR } from '../items/decor.js';
+import { FISH } from '../items/fish.js';
 import { drawMap } from './map.js';
 
 /** Cria um elemento: `el('p.nota', { title }, filhos...)`. Texto entra sempre como texto. */
@@ -58,7 +59,6 @@ export class Hud {
 
     game.events.on('aviso', ({ text }) => this.toast(text));
     game.events.on('item:apanhado', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${ITEMS[kind].name.toLowerCase()}`));
-    game.events.on('peixe:apanhado', () => this.toast('🐟 Apanhaste um peixe!'));
     game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
     game.events.on('missao:capitulo', ({ title, reward }) => this.toast(`Capítulo «${title}» completo! +${reward} 🪙`));
     game.events.on('animal:adotado', ({ animal }) => this.openPanel('nome', animal));
@@ -274,7 +274,7 @@ export class Hud {
   }
 
   panel_diario() {
-    const { quests, animals } = this.game;
+    const { quests, animals, save: { fish } } = this.game;
     const mine = animals.list.filter((a) => a.adopted);
     return ['Diário', [
       el('h3', {}, 'Os meus bichos'),
@@ -283,6 +283,10 @@ export class Hud {
         : el('p', {}, 'Ainda nenhum. Dizem que há uma caixa a miar perto de casa.'),
       el('h3', {}, 'Desejos do dia'),
       el('ul.desejos', {}, quests.wishes().map((w) => el(w.had >= w.n ? 'li.cumprido' : 'li', {}, `${w.text} (${w.had}/${w.n})`))),
+      el('h3', {}, `Peixes (${Object.keys(FISH).filter((id) => fish[id]).length}/${Object.keys(FISH).length})`),
+      el('ul.desejos', {}, Object.entries(FISH).map(([id, f]) => el('li', {}, fish[id]
+        ? `${f.name}: ${fish[id].n}× apanhado, o maior com ${fish[id].best} cm`
+        : `??? (${f.where.join(' ou ')}, ${f.hours[1] - f.hours[0] === 24 ? 'a qualquer hora' : `das ${f.hours[0]} às ${f.hours[1]} h`})`))),
       el('h3', {}, 'História'),
       el('ol.historia', {}, quests.chapters().map((c) => el(c.done ? 'li.cumprido' : 'li', {}, c.done || c.current ? c.title : '…'))),
     ]];
