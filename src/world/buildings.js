@@ -2,87 +2,10 @@ import * as THREE from 'three';
 import { FRESH_LEVEL, PLACES } from './layout.js';
 import { Builder } from './builder.js';
 import { solidMaterial } from './materials.js';
+import { siteOf } from './sites.js';
 
-const WINDOW = '#ffdf9a';
-const DOOR_Y = 1.15;
 const WOOD = '#8a5f42';
 const WOOD_DARK = '#5e4031';
-
-/** Telhado curvo de duas águas, com a palha a descer em sino. */
-function sweptRoof(width, depth, height, thickness = 0.22) {
-  const across = 16;
-  const along = 10;
-  const positions = [];
-  const point = (i, j, lift) => {
-    const u = (i / across) * 2 - 1;
-    const v = (j / along) * 2 - 1;
-    const sag = 0.28 * (1 - v * v);
-    const y = height * (1 - Math.pow(Math.abs(u), 1.25)) + Math.pow(Math.abs(u), 5) * 0.32 - sag * (1 - Math.abs(u)) + lift;
-    return [(u * width) / 2, y, (v * depth) / 2 * (1 + 0.06 * (1 - Math.abs(u)))];
-  };
-  const quad = (a, b, c, d) => positions.push(...a, ...b, ...c, ...a, ...c, ...d);
-  for (let i = 0; i < across; i++) {
-    for (let j = 0; j < along; j++) {
-      quad(point(i, j, thickness), point(i, j + 1, thickness), point(i + 1, j + 1, thickness), point(i + 1, j, thickness));
-      quad(point(i, j, 0), point(i + 1, j, 0), point(i + 1, j + 1, 0), point(i, j + 1, 0));
-    }
-    quad(point(i, along, 0), point(i + 1, along, 0), point(i + 1, along, thickness), point(i, along, thickness));
-    quad(point(i, 0, 0), point(i, 0, thickness), point(i + 1, 0, thickness), point(i + 1, 0, 0));
-  }
-  for (let j = 0; j < along; j++) {
-    quad(point(0, j, 0), point(0, j + 1, 0), point(0, j + 1, thickness), point(0, j, thickness));
-    quad(point(across, j, 0), point(across, j, thickness), point(across, j + 1, thickness), point(across, j + 1, 0));
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/** Parede de empena: um triângulo curvo que fecha o telhado por dentro. */
-function gable(width, height, depth) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-width / 2, 0);
-  for (let i = 0; i <= 16; i++) {
-    const u = (i / 16) * 2 - 1;
-    shape.lineTo((u * width) / 2, height * (1 - Math.pow(Math.abs(u), 1.25)));
-  }
-  shape.lineTo(width / 2, 0);
-  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-}
-
-function roundWindow(b, r, options) {
-  const { x, y, z, ry = 0 } = options;
-  const out = (d) => ({ x: x + Math.sin(ry) * d, y, z: z + Math.cos(ry) * d, ry });
-  b.add(new THREE.CircleGeometry(r, 24), WINDOW, { ...out(0.05), glow: true });
-  b.add(new THREE.TorusGeometry(r, 0.07, 8, 24), WOOD_DARK, out(0.05));
-  b.box(r * 2, 0.05, 0.05, WOOD_DARK, out(0.07));
-  b.box(0.05, r * 2, 0.05, WOOD_DARK, out(0.07));
-}
-
-export function roundDoor(b, { x, y, z, color, ry = 0, r = 1.05 }) {
-  const out = (d, dx = 0, dy = 0) => ({
-    x: x + Math.sin(ry) * d + Math.cos(ry) * dx,
-    y: y + dy,
-    z: z + Math.cos(ry) * d - Math.sin(ry) * dx,
-    ry,
-  });
-  // Funda, para chegar à parede mesmo quando ela é curva.
-  b.add(new THREE.CylinderGeometry(r, r, 0.7, 30).rotateX(Math.PI / 2), color, out(-0.25));
-  b.add(new THREE.TorusGeometry(r, 0.12, 10, 30), WOOD_DARK, out(0.07));
-  for (const dx of [-0.5, 0, 0.5]) b.box(0.035, r * 1.68, 0.02, WOOD_DARK, out(0.105, dx * r));
-  b.ball(0.07, '#f2c14e', out(0.16, r * 0.62));
-}
-
-function flowerBox(b, { x, y, z, width = 1.2 }) {
-  b.box(width, 0.24, 0.28, WOOD, { x, y, z });
-  const colors = ['#ff6f91', '#ffc75f', '#ffffff', '#ff9671'];
-  for (let i = 0; i < 7; i++) {
-    const dx = (i / 6 - 0.5) * (width - 0.2);
-    b.ball(0.13, '#5b9b48', { x: x + dx, y: y + 0.16, z: z + (i % 2) * 0.08 - 0.03, sides: 8 });
-    b.ball(0.075, colors[i % 4], { x: x + dx + 0.02, y: y + 0.29, z: z + 0.07 - (i % 2) * 0.09, sides: 7 });
-  }
-}
 
 /** Caixa de cartão aberta, com as abas para fora. */
 export function cardboardBox(b, x, y, z, w) {
@@ -167,62 +90,6 @@ export function createBuildings(terrain, rng, colliders, decks) {
     b.cylinder(0.015, 0.015, 0.35, WOOD_DARK, { y: 2.95 });
     decks.push({ x, z, yaw: 0, hw: 2.2, hl: 3, height: () => y + 0.4 }, { x, z, yaw: Math.PI / 2, hw: 1.2, hl: 3, height: () => y + 0.4 });
     lamps.push([x, y + 2.7, z]);
-  }
-
-  // Vizinho 1: uma casa-cogumelo.
-  {
-    const { x, z } = PLACES.vizinho1;
-    b.at(x, ground(x, z), z, 1.9);
-    b.lathe([[2.1, -0.2], [2.0, 0.6], [1.7, 1.8], [1.75, 3]], '#efe2cc', { top: '#fffaf0' });
-    b.lathe([[1.6, 2.7], [3.5, 2.55], [3.75, 3.0], [3.1, 4.4], [1.6, 5.5], [0.01, 5.8]], '#cf3f45', { top: '#f0655c' });
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.4;
-      const t = 0.15 + (i / 11) * 0.8;
-      const r = 3.45 * Math.sqrt(t);
-      const y = 3.15 + 2.6 * Math.sqrt(1 - Math.min(0.99, (r / 3.8) ** 2));
-      b.ball(0.36 + (i % 3) * 0.1, '#fff6e8', { x: Math.cos(a) * r, y: y - 0.1, z: Math.sin(a) * r, s: [1, 0.6, 1] });
-    }
-    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.16, color: '#d98a3d' });
-    roundWindow(b, 0.38, { x: 1.62, y: 1.9, z: 0.62, ry: 1.2 });
-    roundWindow(b, 0.38, { x: -1.62, y: 1.9, z: 0.62, ry: -1.2 });
-    block(x, z, 2.25, 6);
-  }
-
-  // Vizinho 2: um bule de chá gigante, com fumo a sair do bico.
-  {
-    const { x, z } = PLACES.vizinho2;
-    b.at(x, ground(x, z), z, -2.6);
-    b.lathe([[1.7, -0.1], [2.6, 0.7], [2.95, 2], [2.4, 3.3], [1.4, 3.8]], '#4f9fb5', { top: '#a5dbe0' });
-    b.lathe([[1.6, 3.7], [1.4, 4.1], [0.6, 4.5], [0.01, 4.6]], '#f4f0e2');
-    b.ball(0.32, '#f2b84b', { y: 4.8 });
-    b.add(new THREE.TorusGeometry(2.72, 0.09, 8, 40).rotateX(Math.PI / 2), '#f4f0e2', { y: 2.75 });
-    b.add(new THREE.TorusGeometry(2.92, 0.09, 8, 40).rotateX(Math.PI / 2), '#f4f0e2', { y: 1.5 });
-    b.tube([[2.6, 1.5, 0], [3.6, 1.9, 0], [4.0, 3.0, 0], [4.6, 3.7, 0]], 0.38, '#5fadbf', { sides: 14, steps: 24 });
-    b.add(new THREE.TorusGeometry(1.05, 0.2, 10, 24, Math.PI * 1.2).rotateZ(Math.PI * 0.4), '#f4f0e2', { x: -2.8, y: 2.2 });
-    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.98, color: '#e5735c' });
-    roundWindow(b, 0.45, { x: 1.75, y: 2.2, z: 2.28, ry: 0.65 });
-    roundWindow(b, 0.45, { x: -1.75, y: 2.2, z: 2.28, ry: -0.65 });
-    block(x, z, 2.95, 5.2);
-  }
-
-  // Um toco de árvore com telhado de folhas.
-  {
-    const { x, z } = PLACES.toco;
-    b.at(x, ground(x, z), z, 0.5);
-    b.lathe([[3.1, -0.3], [2.3, 0.5], [2.05, 1.8], [2.2, 3.4]], '#7a543b', { top: '#a97c56' });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + 0.3;
-      if (Math.sin(a) > 0.75) continue;
-      b.tube([[Math.cos(a) * 3.7, -0.25, Math.sin(a) * 3.7], [Math.cos(a) * 2.6, 0.35, Math.sin(a) * 2.6], [Math.cos(a) * 2.05, 1.8, Math.sin(a) * 2.05], [Math.cos(a) * 2.15, 3.3, Math.sin(a) * 2.15]], 0.24, '#6b4833', { top: '#93694a' });
-    }
-    b.add(new THREE.ConeGeometry(3.3, 2.2, 28, 5), '#3f7a43', { y: 4.4, top: '#8cc152' });
-    b.add(new THREE.ConeGeometry(2.3, 1.7, 28, 4), '#579a49', { y: 5.4, rz: 0.06, top: '#b1d765' });
-    b.tube([[0, 6, 0], [0.1, 6.6, 0], [0.5, 7, 0.1]], 0.09, '#6b4833');
-    b.ball(0.35, '#a7d35a', { x: 0.8, y: 7.05, z: 0.1, s: [1.3, 0.35, 0.8] });
-    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.32, color: '#7d5aa6' });
-    roundWindow(b, 0.42, { x: 1.5, y: 2.3, z: 1.5, ry: 0.78 });
-    roundWindow(b, 0.42, { x: -1.5, y: 2.3, z: 1.5, ry: -0.78 });
-    block(x, z, 2.9, 6.5);
   }
 
   // Praça: o novelo gigante que dá nome à ilha, e a banca.
@@ -342,23 +209,11 @@ export function createBuildings(terrain, rng, colliders, decks) {
   const dock = { x: 10.6, z: shore + 4.5, r: 2.2, yaw: Math.PI };
   pier(PLACES.lagoa.x - 1.5, PLACES.lagoa.z - 15.5, 0, 7.5, 1.75, 1.8);
 
-  // Farol, onde vive o vizinho 3.
+  // O feixe do farol; a torre está em `shells.js`.
   const beacon = new THREE.Group();
   {
     const { x, z } = PLACES.farol;
     const y = ground(x, z);
-    b.at(x, y, z, -2.2);
-    b.lathe([[2.4, -0.4], [2.0, 1.2], [1.6, 5], [1.35, 9]], '#fff6ea');
-    for (const [h, r] of [[2.2, 1.93], [5.0, 1.64], [7.6, 1.45]]) b.cylinder(r - 0.06, r, 1.1, '#e4604e', { y: h, sides: 28 });
-    b.cylinder(1.9, 1.6, 0.3, WOOD_DARK, { y: 9.1, sides: 28 });
-    b.add(new THREE.TorusGeometry(1.8, 0.05, 6, 28).rotateX(Math.PI / 2), WOOD_DARK, { y: 9.95 });
-    for (let i = 0; i < 12; i++) b.cylinder(0.035, 0.035, 0.8, WOOD_DARK, { x: Math.cos(i * 0.5236) * 1.8, y: 9.6, z: Math.sin(i * 0.5236) * 1.8, sides: 6 });
-    b.cylinder(0.85, 0.85, 1.5, '#fff0b8', { y: 10, glow: true });
-    b.lathe([[1.2, 10.7], [0.9, 11.4], [0.01, 12]], '#e4604e');
-    b.ball(0.16, '#f2c14e', { y: 12.1 });
-    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.08, color: '#3f6f9a' });
-    block(x, z, 2.35, 12.3);
-
     const beam = new THREE.Mesh(
       new THREE.ConeGeometry(4.5, 60, 24, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 30),
       new THREE.ShaderMaterial({
@@ -372,7 +227,7 @@ export function createBuildings(terrain, rng, colliders, decks) {
       }),
     );
     beacon.add(beam);
-    beacon.position.set(x, y + 10, z);
+    beacon.position.set(x, y + 14.4, z);
     beacon.userData.beam = beam;
     group.add(beacon);
   }
@@ -382,25 +237,17 @@ export function createBuildings(terrain, rng, colliders, decks) {
   {
     const { x, z } = PLACES.moinho;
     const y = ground(x, z);
-    const yaw = 0.35;
-    b.at(x, y, z, yaw);
-    b.lathe([[2.6, -0.4], [2.35, 0.8], [1.9, 3.6], [1.7, 5.2]], '#f3e3c6', { top: '#fff8e8' });
-    b.lathe([[2.15, 5.1], [1.8, 6], [0.8, 7], [0.01, 7.3]], '#6d5aa8', { top: '#9d86d9' });
-    roundDoor(b, { x: 0, y: DOOR_Y, z: 2.3, color: '#6d5aa8' });
-    roundWindow(b, 0.38, { x: 0, y: 3.3, z: 1.95 });
-    b.cylinder(0.16, 0.16, 1.3, WOOD_DARK, { y: 5.5, z: 2.1, rx: Math.PI / 2 });
-    block(x, z, 2.55, 7.5);
-
+    const { yaw } = siteOf('moinho');
     const s = new Builder();
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2;
       const out = (r, side = 0) => ({ x: Math.cos(a) * r - Math.sin(a) * side, y: Math.sin(a) * r + Math.cos(a) * side, rz: a });
-      s.box(4.4, 0.13, 0.1, WOOD, out(2.2));
-      s.box(3.1, 1.05, 0.04, ['#ffd9a0', '#ffc2cf', '#c9e6f2', '#d9ecb4'][i], out(2.8, 0.55));
+      s.box(5.5, 0.18, 0.14, WOOD, out(2.75));
+      s.box(3.9, 1.4, 0.05, ['#ffd9a0', '#ffc2cf', '#c9e6f2', '#d9ecb4'][i], out(3.5, 0.75));
     }
-    s.ball(0.28, WOOD_DARK, {});
+    s.ball(0.42, WOOD_DARK, {});
     sails.add(s.build(solid, glow));
-    sails.position.set(x + Math.sin(yaw) * 2.75, y + 5.5, z + Math.cos(yaw) * 2.75);
+    sails.position.set(x + Math.sin(yaw) * 5.1, y + 8.75, z + Math.cos(yaw) * 5.1);
     sails.rotation.y = yaw;
     group.add(sails);
   }
@@ -464,7 +311,8 @@ export function createBuildings(terrain, rng, colliders, decks) {
     return light;
   });
 
-  function update(dt, time, night, position, warmth) {
+  function update(dt, time, night, position, warmth, room) {
+    sails.visible = room !== 'moinho'; // de dentro não se vê o que está por cima do teto
     novelo.scale.setScalar(0.5 + warmth * 0.5);
     strands.visible = warmth < 0.95;
     strands.scale.set(1, 1 - warmth, 1);
@@ -486,8 +334,5 @@ export function createBuildings(terrain, rng, colliders, decks) {
     });
   }
 
-  const smoke = [
-    [PLACES.vizinho2.x + Math.cos(-2.6) * 4.6, ground(PLACES.vizinho2.x, PLACES.vizinho2.z) + 3.8, PLACES.vizinho2.z - Math.sin(-2.6) * 4.6],
-  ];
-  return { group, update, cais, dock, board, smoke, lamps };
+  return { group, update, cais, dock, board, smoke: [], lamps };
 }

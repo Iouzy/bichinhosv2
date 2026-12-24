@@ -39,12 +39,13 @@ export function createPhysics(terrain, colliders, decks, interiors) {
   }
 
   function heightAt(x, z) {
-    if (interiors.roomAt(x)) return 0;
+    const floor = interiors.floorAt(x, z);
+    if (floor !== null) return floor;
     const deck = deckAt(x, z);
     return deck === null ? groundHeightAt(x, z) : Math.max(deck, groundHeightAt(x, z));
   }
 
-  const isWater = (x, z) => !interiors.roomAt(x) && deckAt(x, z) === null && waterLevelAt(x, z) !== null;
+  const isWater = (x, z) => interiors.floorAt(x, z) === null && deckAt(x, z) === null && waterLevelAt(x, z) !== null;
 
   function pushOut(pos, radius, c) {
     if (c.off) return;
@@ -73,11 +74,10 @@ export function createPhysics(terrain, colliders, decks, interiors) {
 
   /** Empurra `pos` para fora de obstáculos, de água funda e de encostas a pique. */
   function resolve(pos, radius = 0.3) {
-    if (interiors.roomAt(pos.x)) return interiors.resolve(pos, radius, pushOut);
     const nearby = cells.get(key(Math.floor(pos.x / CELL), Math.floor(pos.z / CELL))) ?? [];
     for (let pass = 0; pass < 2; pass++) for (const c of nearby) pushOut(pos, radius, c);
 
-    for (let i = 0; i < 12 && deckAt(pos.x, pos.z) === null; i++) {
+    for (let i = 0; i < 12 && deckAt(pos.x, pos.z) === null && interiors.floorAt(pos.x, pos.z) === null; i++) {
       const level = waterLevelAt(pos.x, pos.z);
       const deep = level !== null && level - groundHeightAt(pos.x, pos.z) > MAX_WADE;
       const steep = !deep && slopeAt(pos.x, pos.z) > MAX_SLOPE;

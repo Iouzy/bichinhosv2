@@ -143,7 +143,8 @@ export class Game {
     const p = this.player.position;
     if (!this.save.lastSeen) return { x: caixa.x - 0.6, z: caixa.z, yaw: this.world.spawn.yaw + 0.2, dist: 7.5 };
     // As salas são abertas do lado de onde se entra.
-    if (this.world.roomAt(p.x, p.z)) return { x: p.x, z: p.z, yaw: 0, dist: 4.5 };
+    const room = this.world.rooms[this.rooms?.id];
+    if (room) return { x: p.x, z: p.z, yaw: room.yaw, dist: 4.5 };
     return { x: p.x, z: p.z, yaw: this.player.yaw, dist: 6 };
   }
 
@@ -176,6 +177,7 @@ export class Game {
       this.player.update(dt, this.builder.active ? { x: 0, z: 0, run: false } : move, this.cam.yaw);
       this.household.update();
       if (!this.spots.flying) this.animals.update(dt);
+      this.rooms.update();
       this.neighbours.update(dt);
       this.garden.update(dt);
       this.decor.update();

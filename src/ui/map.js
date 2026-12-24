@@ -5,7 +5,7 @@ const CELLS = 120;
 /** Desenha a ilha vista de cima, a partir do relevo verdadeiro do mundo. */
 export function drawMap(canvas, game, { wild = false } = {}) {
   const { world, player, animals } = game;
-  const me = world.rooms[game.rooms.id]?.outside ?? player.position;
+  const me = player.position;
   const c = canvas.getContext('2d');
   const island = world.islandAt(me.x);
   const here = Object.values(world.places).filter((p) => world.islandAt(p.x) === island && p.id !== 'caixa');
@@ -30,7 +30,7 @@ export function drawMap(canvas, game, { wild = false } = {}) {
   c.font = '30px sans-serif';
   for (const p of [...here, { ...island.dock, id: 'viagem' }]) if (ICONS[p.id]) c.fillText(ICONS[p.id], atX(p.x), atZ(p.z));
   c.font = '22px sans-serif';
-  for (const a of animals.list) if (a.adopted && !world.roomAt(a.position.x) && world.islandAt(a.position.x) === island) c.fillText('🐾', atX(a.position.x), atZ(a.position.z));
+  for (const a of animals.list) if (a.adopted && world.islandAt(a.position.x) === island) c.fillText('🐾', atX(a.position.x), atZ(a.position.z));
   if (wild) {
     c.font = '34px sans-serif';
     for (const a of animals.list) if (!a.adopted && world.islandAt(a.position.x) === island) c.fillText(FACES[a.species] ?? '🐾', atX(a.position.x), atZ(a.position.z));

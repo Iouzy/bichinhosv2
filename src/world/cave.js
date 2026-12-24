@@ -68,7 +68,6 @@ export function createCave(terrain, rng, colliders, decks, lamps) {
   crystals(b, { x: -1.55, y: -0.1, z: 0.95, s: 0.95, colors: [GEMS[1], GEMS[2]], count: 4 });
   crystals(b, { x: 0.1, y: 2.45, z: 0.6, s: 0.8, colors: [GEMS[0]], count: 3, glow: true });
   lamps.push([gruta.x + sin * 1.4, level + 1.7, gruta.z + cos * 1.4]);
-  colliders.push({ x: gruta.x - sin * 0.9, z: gruta.z - cos * 0.9, r: 1.2 });
 
   const solid = solidMaterial();
   solid.side = THREE.DoubleSide;

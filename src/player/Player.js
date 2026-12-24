@@ -15,7 +15,7 @@ export class Player {
     this.yaw = game.world.spawn.yaw;
     // Quem gravou numa sala que já não existe acorda em casa.
     const kept = game.save.player;
-    const at = kept && !(kept.x > 800 && !game.world.roomAt(kept.x)) ? kept : game.world.spawn;
+    const at = kept && kept.x < 800 ? kept : game.world.spawn;
     this.position.set(at.x, game.world.heightAt(at.x, at.z), at.z);
     this.object.rotation.y = this.yaw;
   }

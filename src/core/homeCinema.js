@@ -227,9 +227,11 @@ export function createHomeCinema(game) {
       const y = game.world.heightAt(x, z) + SCREEN.y;
       const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const want = Math.max(SCREEN.h / 2 / half, SCREEN.w / 2 / (half * camera.aspect)) * 1.15;
-      const room = game.world.roomAt(x, z);
       let dist = 1.4;
-      while (dist < want && game.world.roomAt(x + Math.sin(yaw) * (dist + 0.5), z + Math.cos(yaw) * (dist + 0.5)) === room) dist += 0.1;
+      // Não recua para lá das paredes da sala.
+      const covered = game.build?.house?.covered ?? (() => false);
+      const inside = covered(x, z);
+      while (dist < want && covered(x + Math.sin(yaw) * (dist + 0.5), z + Math.cos(yaw) * (dist + 0.5)) === inside) dist += 0.1;
       camera.position.set(x + Math.sin(yaw) * dist, y, z + Math.cos(yaw) * dist);
       camera.lookAt(x, y, z);
     },

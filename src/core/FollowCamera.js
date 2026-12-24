@@ -13,10 +13,12 @@ const CLEARANCE = 0.45; // metros entre a câmara e uma parede
 /**
  * Até onde se pode afastar a câmara de `from` para `to` (0 a 1) sem entrar num
  * obstáculo grande: `{ x, z, r | hw, hd, yaw, top }`, com `top` a altura do topo.
+ * `open` é a casa que está aberta à vista e não conta.
  */
-export function clearFraction(from, to, blocks) {
+export function clearFraction(from, to, blocks, open = null) {
   let best = 1;
   for (const b of blocks) {
+    if (open && b.room === open) continue;
     const reach = b.r ?? Math.hypot(b.hw, b.hd);
     const len = Math.hypot(to.x - from.x, to.z - from.z);
     if (Math.hypot(b.x - from.x, b.z - from.z) > reach + len + CLEARANCE) continue;
@@ -99,6 +101,11 @@ export class FollowCamera {
     this.dist = THREE.MathUtils.clamp(this.dist * factor, MIN_DIST, far ? MAX_BUILDING : MAX_DIST);
   }
 
+  /** Chão por baixo da câmara. Numa sala conta o soalho, mesmo que por cima haja um monte. */
+  floor(world, y) {
+    return this.indoors ? y : world.heightAt(this.camera.position.x, this.camera.position.z);
+  }
+
   /** Retrato para o guarda-roupa: de frente, perto, e com a pessoa na parte livre do ecrã. */
   portrait(dt, player, closeUp, world) {
     if (!this.before) {
@@ -113,7 +120,7 @@ export class FollowCamera {
     const y = player.position.y + height * THREE.MathUtils.lerp(0.55, 0.86, this.zoomedIn);
     const flat = Math.cos(this.pitch) * dist;
     this.camera.position.set(player.position.x + Math.sin(this.yaw) * flat, y + Math.sin(this.pitch) * dist, player.position.z + Math.cos(this.yaw) * flat);
-    this.camera.position.y = Math.max(this.camera.position.y, world.heightAt(this.camera.position.x, this.camera.position.z) + 0.2);
+    this.camera.position.y = Math.max(this.camera.position.y, this.floor(world, player.position.y) + 0.2);
     this.camera.lookAt(player.position.x, y, player.position.z);
     // A janela ocupa a direita (ou o fundo, ao alto): empurra-se a imagem para o outro lado.
     const [w, h] = [innerWidth, innerHeight];
@@ -171,7 +178,7 @@ export class FollowCamera {
     const { yaw, dist } = this.meeting;
     const tall = this.camera.aspect < 1;
     this.camera.position.set(p.x + Math.sin(yaw) * dist, p.y + body.height + 0.35, p.z + Math.cos(yaw) * dist);
-    this.camera.position.y = Math.max(this.camera.position.y, world.heightAt(this.camera.position.x, this.camera.position.z) + 0.3);
+    this.camera.position.y = Math.max(this.camera.position.y, this.floor(world, p.y) + 0.3);
     this.camera.lookAt(p.x, p.y + body.height * 0.55, p.z);
     this.camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : innerWidth * 0.2, tall ? innerHeight * 0.23 : 0, innerWidth, innerHeight);
     return yaw;
@@ -186,7 +193,7 @@ export class FollowCamera {
 
   update(dt, pos, world) {
     this.target.lerp(pos, 1 - Math.exp(-dt * 9));
-    this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.indoors ? Math.min(this.dist, MAX_INDOORS) : this.roofed ? Math.min(this.dist, MAX_ROOFED) : this.dist, 8, dt);
+    this.smoothDist = THREE.MathUtils.damp(this.smoothDist, this.indoors || world.cutaway ? Math.min(this.dist, MAX_INDOORS) : this.roofed ? Math.min(this.dist, MAX_ROOFED) : this.dist, 8, dt);
     const flat = Math.cos(this.pitch) * this.smoothDist;
     const c = this.camera.position;
     c.set(
@@ -196,13 +203,13 @@ export class FollowCamera {
     );
     this.blocks ??= (world.colliders ?? []).map((b) => ({ ...b, top: b.y + b.h }));
     this.head.copy(this.target).setY(this.target.y + HEAD);
-    const free = clearFraction(this.head, c, this.blocks);
+    const free = clearFraction(this.head, c, this.blocks, world.cutaway);
     // Encolhe logo, para nunca se ver o interior; afasta-se com calma.
     this.open = free < this.open ? free : THREE.MathUtils.damp(this.open, free, 4, dt);
     c.lerpVectors(this.head, c, this.open);
     const crowd = 1 - Math.min(1, c.distanceTo(this.head) / CROWDED);
     c.y += crowd * 3.2;
-    c.y = Math.max(c.y, world.heightAt(c.x, c.z) + 0.5, world.waterLevel + 0.5);
+    c.y = Math.max(c.y, this.floor(world, this.target.y) + 0.5, world.waterLevel + 0.5);
     this.camera.lookAt(this.target.x, this.target.y + HEAD, this.target.z);
   }
 }

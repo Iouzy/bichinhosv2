@@ -87,6 +87,8 @@ export function requestFor(neighbour, day) {
   return { kind, n, coins: Math.round(n * ITEMS[kind].price * 1.8) + 3 };
 }
 
+const STROLL = 1.7; // passo de quem vai receber uma visita, em m/s
+
 export function createNeighbours(game) {
   const group = new THREE.Group();
   const friends = game.save.friends;
@@ -96,7 +98,8 @@ export function createNeighbours(game) {
     const yaw = place.yaw ?? 0;
     const person = new Person(data.look);
     const pos = person.object.position;
-    const home = { x: place.x + Math.sin(yaw) * (place.r + 1), z: place.z + Math.cos(yaw) * (place.r + 1) };
+    // Ao lado da porta, para não tapar a passagem.
+    const home = { x: place.x + Math.sin(yaw) * 0.6 + Math.cos(yaw) * 1.9, z: place.z + Math.cos(yaw) * 0.6 - Math.sin(yaw) * 1.9 };
     pos.set(home.x, 0, home.z);
     game.world.resolve(pos, 0.4);
     home.x = pos.x;
@@ -129,6 +132,32 @@ export function createNeighbours(game) {
     n.position.z += (dz / d) * dt * 1.1;
     game.world.resolve(n.position, 0.35);
     return 1.1;
+  }
+
+  /** O caminho entre a rua e o sítio de cada um lá dentro, sempre pela porta. */
+  function route(n, inside) {
+    const { outside, owner, toWorld, south } = game.world.rooms[n.room];
+    const hall = toWorld(0, south - 1);
+    return inside ? [outside, hall, owner] : [hall, outside, n.home];
+  }
+
+  /** Segue o caminho; à chegada vira-se para onde deve. */
+  function walk(n, dt) {
+    const [next] = n.path;
+    const dx = next.x - n.position.x;
+    const dz = next.z - n.position.z;
+    const d = Math.hypot(dx, dz);
+    const step = Math.min(d, dt * STROLL);
+    if (d > 0.01) {
+      n.yaw = Math.atan2(dx, dz);
+      n.position.x += (dx / d) * step;
+      n.position.z += (dz / d) * step;
+    }
+    if (d - step < 0.05) {
+      n.path.shift();
+      if (!n.path.length && next.yaw !== undefined) n.yaw = next.yaw;
+    }
+    return STROLL;
   }
 
   return {
@@ -185,12 +214,11 @@ export function createNeighbours(game) {
         if (inside !== !!n.inside) {
           n.inside = inside;
           n.goal = null;
-          const at = inside ? game.world.rooms[room].owner : n.home;
-          n.position.set(at.x, 0, at.z);
-          if (at.yaw !== undefined) n.yaw = at.yaw;
+          n.path = route(n, inside);
         }
         const d = n.position.distanceTo(game.player.position);
-        if (d < 5) {
+        if (n.path?.length) n.person.speed = walk(n, dt);
+        else if (d < 5) {
           n.person.speed = 0;
           n.yaw = Math.atan2(game.player.position.x - n.position.x, game.player.position.z - n.position.z);
           if (!n.greeted) n.person.play('acenar');

@@ -5,13 +5,14 @@ import { heart } from './vintage.js';
 import { crystals, GEMS } from './cave.js';
 import { rockGeometry } from './flora.js';
 import { createRng } from './noise.js';
-import { PLACES } from './layout.js';
+import { FRESH_LEVEL } from './layout.js';
+import { HALF_DOOR, siteOf } from './sites.js';
 import { solidMaterial } from './materials.js';
 
-// As salas ficam longe da ilha, numa fila ao longo de X. Só se desenha aquela onde se está.
-const FIRST_X = 1060;
-const SPACING = 60;
+// Cada sala está no próprio sítio da casa, à escala real: entra-se a andar.
 const HEIGHT = 3;
+const DOOR_TOP = 2.4;
+const SEEN = 15; // metros a que já se vê a sala pela porta aberta
 
 const WOOD = '#a9774b';
 const WOOD_DARK = '#6d4730';
@@ -683,51 +684,71 @@ const ROOMS = {
   },
 };
 
-/** Casa, orientação da porta e distância do centro a que se fica diante dela. */
-const OUTSIDE = {
-  vizinho1: [PLACES.vizinho1, 1.9, 3],
-  vizinho2: [PLACES.vizinho2, -2.6, 3.7],
-  farol: [PLACES.farol, -2.2, 3.1],
-  toco: [PLACES.toco, 0.5, 3.5],
-  moinho: [PLACES.moinho, 0.35, 3.3],
-  cafe: [PLACES.cafe, PLACES.cafe.yaw, 2.5],
-  gruta: [PLACES.gruta, PLACES.gruta.yaw, 1],
-  loja: [PLACES.loja, PLACES.loja.yaw, 2.5],
-};
-
-export function createInteriors() {
+/** As salas da ilha comum. Os obstáculos entram em `colliders`, como os de lá de fora. */
+export function createInteriors(terrain, colliders) {
   const group = new THREE.Group();
   group.name = 'interiores';
-  group.visible = false;
-  const solid = solidMaterial();
+  const solid = solidMaterial({ snowy: false });
   solid.side = THREE.DoubleSide;
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   const glass = new THREE.MeshBasicMaterial({ vertexColors: true });
   const lamp = new THREE.PointLight('#ffffff', 0, 14, 1.3);
   group.add(lamp);
   const rooms = {};
-  const doors = [];
 
-  Object.entries(ROOMS).forEach(([id, def], index) => {
-    const centerX = FIRST_X + index * SPACING;
+  /** Altura do soalho: rente ao ponto mais alto do chão que a casa cobre. */
+  const levelOf = (site, reach) => {
+    let top = -Infinity;
+    for (let i = 0; i < 24; i++) for (const k of [0, 0.35, 0.7, 1]) top = Math.max(top, terrain.groundHeightAt(site.x + Math.sin(i) * reach * k, site.z + Math.cos(i) * reach * k));
+    return top + 0.07;
+  };
+
+  for (const [id, def] of Object.entries(ROOMS)) {
+    const site = siteOf(id);
     const { shape } = def;
     const round = shape.r !== undefined;
-    const room = { id, name: def.name, x: centerX, z: 0, shape, colliders: [], walls: [], spinning: [], lamp: def.lamp, built: false };
-    room.spots = Object.fromEntries(Object.entries(def.spots).map(([name, spot]) => [name, { ...spot, x: centerX + spot.x }]));
-    room.ready = id !== 'toco';
-    room.owner = def.owner && { x: centerX + def.owner.x, z: def.owner.z, yaw: def.owner.yaw };
     const south = round ? shape.r : shape.hd;
+    const [sin, cos] = [Math.sin(site.yaw), Math.cos(site.yaw)];
+    /** Da sala (porta a +z) para o mundo, e ao contrário. */
+    const toWorld = (x, z) => ({ x: site.x + x * cos + z * sin, z: site.z - x * sin + z * cos });
+    const toLocal = (x, z) => [(x - site.x) * cos - (z - site.z) * sin, (x - site.x) * sin + (z - site.z) * cos];
+    const turned = (spot) => ({ ...spot, ...toWorld(spot.x, spot.z), ...(spot.yaw !== undefined && { yaw: spot.yaw + site.yaw }) });
+    const y = def.cave ? FRESH_LEVEL + 0.35 : levelOf(site, round ? shape.r + 0.6 : Math.hypot(shape.hw, shape.hd));
+    const room = {
+      id, name: def.name, x: site.x, z: site.z, y, yaw: site.yaw, shape, south, cave: !!def.cave, toWorld, toLocal, walls: [], spinning: [], lamp: def.lamp, door: def.door, built: false,
+      reach: (round ? shape.r : Math.hypot(shape.hw, shape.hd)) + 1.5,
+    };
+    room.spots = Object.fromEntries(Object.entries(def.spots).map(([name, spot]) => [name, turned(spot)]));
+    room.ready = id !== 'toco';
+    room.owner = def.owner && turned(def.owner);
     const reach = (yaw) => (round ? shape.r : Math.abs(Math.sin(yaw)) > 0.7 ? shape.hw : shape.hd);
 
-    const block = (x, z, r) => room.colliders.push({ x: centerX + x, z, r });
+    const block = (x, z, r) => colliders.push({ ...toWorld(x, z), r, inside: id });
+    const blockBox = (x, z, hw, hd, yaw = 0) => colliders.push({ ...toWorld(x, z), hw, hd, yaw: yaw + site.yaw, inside: id });
     // O que está encostado às paredes: [parede, ao longo, para dentro, meia largura, meia profundidade].
     for (const [yaw, along, out, hw, hd] of def.against) {
-      const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
       const depth = out - reach(yaw);
-      room.colliders.push({ x: centerX + along * cos + depth * sin, z: -along * sin + depth * cos, hw, hd, yaw });
+      blockBox(along * Math.cos(yaw) + depth * Math.sin(yaw), -along * Math.sin(yaw) + depth * Math.cos(yaw), hw, hd, yaw);
     }
+    // As paredes, com o vão da porta. Grossas o bastante para chegarem à parede de fora.
+    if (round) {
+      const middle = shape.r + 0.225;
+      const half = (shape.r + 0.6) * Math.tan(Math.PI / 16);
+      for (let i = 1; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        blockBox(Math.sin(a) * middle, Math.cos(a) * middle, half, 0.375, a);
+      }
+    } else {
+      blockBox(0, -shape.hd - 0.18, shape.hw + 0.36, 0.18);
+      for (const s of [-1, 1]) blockBox(s * (shape.hw + 0.18), 0, 0.18, shape.hd + 0.36);
+    }
+    const side = round ? HALF_DOOR + 0.35 : shape.hw + 0.36;
+    const thick = round ? 0.375 : 0.18;
+    for (const s of [-1, 1]) blockBox(s * (HALF_DOOR + side) / 2, south + (round ? 0.225 : 0.18), (side - HALF_DOOR) / 2, thick);
+
     const root = new THREE.Group();
-    root.position.x = centerX;
+    root.position.set(site.x, y, site.z);
+    root.rotation.y = site.yaw;
     root.visible = false;
     room.root = root;
     group.add(root);
@@ -775,27 +796,39 @@ export function createInteriors() {
         b.box(width, 0.2, 0.18, WOOD_DARK, { y: 0.1, z: -0.03 });
         b.box(width, 0.14, 0.24, WOOD, { y: HEIGHT, z: -0.06 });
       };
+      /** A parede da porta: um vão a direito, com aro, e parede de cada lado e por cima. */
+      const doorPanel = (width) => (b) => {
+        const beside = width / 2 - HALF_DOOR;
+        for (const s of [-1, 1]) {
+          if (beside > 0.3) {
+            b.at(s * (HALF_DOOR + beside / 2), 0, 0);
+            panel(beside)(b);
+            b.at(0, 0, 0);
+          }
+          if (def.cave) for (let i = 0; i < 3; i++) b.add(rockGeometry(createRng(i + 9), '#ffffff', '#ffffff'), def.wall[0], { x: s * (HALF_DOOR + 0.3), y: 0.35 + i * 0.85, z: 0, s: [0.34, 0.55, 0.32], ry: i, top: def.wall[1] });
+          else b.box(0.17, DOOR_TOP, 0.3, WOOD_DARK, { x: s * (HALF_DOOR + 0.085), y: DOOR_TOP / 2, z: -0.05, radius: 0.03 });
+        }
+        b.box(Math.max(width, HALF_DOOR * 2 + 0.34), HEIGHT - DOOR_TOP, 0.12, new THREE.Color(def.wall[0]).lerp(new THREE.Color(def.wall[1]), 0.8), { y: (HEIGHT + DOOR_TOP) / 2, z: -0.06, top: def.wall[1] });
+        if (def.cave) {
+          // Saída: do outro lado cai a água.
+          b.add(new THREE.PlaneGeometry(HALF_DOOR * 2 + 0.5, DOOR_TOP + 0.1), '#58c3d6', { y: DOOR_TOP / 2, z: -0.35, top: '#e8ffff', glow: true });
+          return;
+        }
+        b.box(HALF_DOOR * 2 + 0.38, 0.17, 0.32, WOOD_DARK, { y: DOOR_TOP + 0.06, z: -0.05, radius: 0.03 });
+        b.box(Math.max(width, HALF_DOOR * 2 + 0.34), 0.14, 0.24, WOOD, { y: HEIGHT, z: -0.06 });
+      };
       if (round) {
         const sides = 16;
         const width = 2 * shape.r * Math.tan(Math.PI / sides) + 0.05;
-        for (let i = 0; i < sides; i++) wall((i / sides) * Math.PI * 2, panel(width));
+        // Uma janela de cada lado da porta, no mesmo sítio em que se veem de fora.
+        if (!def.cave) for (const a of [-1, 1]) wall(Math.PI + (a * Math.PI) / 4, (b) => roundWindow(b, { y: 1.8, r: 0.45 }));
+        for (let i = 0; i < sides; i++) wall((i / sides) * Math.PI * 2, i === sides / 2 ? doorPanel(width) : panel(width));
       } else {
         wall(NORTH, panel(shape.hw * 2 + 0.24));
-        wall(Math.PI, panel(shape.hw * 2 + 0.24));
+        wall(Math.PI, doorPanel(shape.hw * 2 + 0.24));
         wall(WEST, panel(shape.hd * 2));
         wall(EAST, panel(shape.hd * 2));
       }
-      if (def.cave) wall(Math.PI, (b) => {
-        // Saída: do outro lado cai a água.
-        b.add(new THREE.CircleGeometry(1.1, 28), '#58c3d6', { y: 1.05, z: 0.42, top: '#e8ffff', glow: true });
-        b.add(new THREE.TorusGeometry(1.15, 0.2, 7, 22), def.wall[0], { y: 1.05, z: 0.42, top: def.wall[1] });
-      });
-      else wall(Math.PI, (b) => {
-        b.add(new THREE.CylinderGeometry(1.08, 1.08, 0.08, 30).rotateX(Math.PI / 2), def.door, { y: 1.15, z: 0.05 });
-        b.add(new THREE.TorusGeometry(1.08, 0.12, 10, 30), WOOD_DARK, { y: 1.15, z: 0.07 });
-        b.ball(0.07, '#f2c14e', { x: -0.7, y: 1.15, z: 0.15 });
-      });
-
       const floor = new Builder();
       const planks = Math.ceil(((round ? shape.r : shape.hw) * 2) / 0.5);
       if (def.cave) {
@@ -812,8 +845,10 @@ export function createInteriors() {
         const shade = new THREE.Color(def.floor).multiplyScalar(0.92 + ((i * 7) % 5) * 0.035);
         floor.box((width * 2) / planks - 0.02, 0.1, half * 2, shade, { x, y: -0.05 });
       }
-      if (round) floor.cylinder(shape.r + 0.15, shape.r + 0.15, 0.1, WOOD_DARK, { y: -0.13, sides: 16, ry: Math.PI / 16 });
-      else floor.box(shape.hw * 2 + 0.24, 0.1, shape.hd * 2 + 0.24, WOOD_DARK, { y: -0.13 });
+      if (round) floor.cylinder(shape.r + 0.15, shape.r + 0.15, 0.6, WOOD_DARK, { y: -0.37, sides: 16, ry: Math.PI / 16 });
+      else floor.box(shape.hw * 2 + 0.24, 0.6, shape.hd * 2 + 0.24, WOOD_DARK, { y: -0.37 });
+      // Soleira, até à parede de fora.
+      floor.box(HALF_DOOR * 2 + 0.2, 0.3, 1, def.cave ? def.floor : '#cfc4bb', { y: -0.158, z: south + 0.35, radius: 0.02 });
       floor.box(1.5, 0.04, 0.8, def.cave ? '#8a80b8' : '#e4a853', { y: 0.02, z: south - 0.6 });
       finish(floor, root);
 
@@ -832,58 +867,63 @@ export function createInteriors() {
       });
     };
 
-    const [place, yaw, distance] = OUTSIDE[id];
-    const out = { x: place.x + Math.sin(yaw) * distance, z: place.z + Math.cos(yaw) * distance };
-    const inner = { x: centerX, z: south - 0.7 };
-    room.outside = { ...out, yaw };
-    doors.push(
-      { id: `${id}-entrar`, room: id, name: def.name, inside: false, ...out, r: 1.2, to: { x: inner.x, z: inner.z - 0.7, yaw: Math.PI } },
-      { id: `${id}-sair`, room: id, name: def.name, inside: true, ...inner, r: 1, to: { x: out.x + Math.sin(yaw) * 0.6, z: out.z + Math.cos(yaw) * 0.6, yaw } },
-    );
+    // O vão da porta é o único sítio por onde se passa; `front` é onde acaba o soalho.
+    room.front = def.cave ? south + 0.9 : south + (round ? 1.15 : 0.7);
+    room.doorway = toWorld(0, south + 0.3);
+    room.outside = { ...toWorld(0, room.front + 0.9), yaw: site.yaw };
     rooms[id] = room;
-  });
+  }
 
   const list = Object.values(rooms);
-  const roomAt = (x) => (x < FIRST_X - SPACING / 2 ? null : (list[Math.round((x - FIRST_X) / SPACING)]?.id ?? null));
 
-  /** Mantém `pos` dentro da sala e fora da mobília. */
-  function resolve(pos, radius, pushOut) {
-    const room = rooms[roomAt(pos.x)];
-    for (let pass = 0; pass < 2; pass++) for (const c of room.colliders) pushOut(pos, radius, c);
-    const { shape } = room;
-    if (shape.r !== undefined) {
-      const dx = pos.x - room.x;
-      const d = Math.hypot(dx, pos.z);
-      const limit = shape.r - radius - 0.15;
-      if (d > limit) {
-        pos.x = room.x + (dx / d) * limit;
-        pos.z *= limit / d;
-      }
-    } else {
-      pos.x = room.x + THREE.MathUtils.clamp(pos.x - room.x, -shape.hw + radius, shape.hw - radius);
-      pos.z = THREE.MathUtils.clamp(pos.z, -shape.hd + radius, shape.hd - radius);
+  /** A sala que há em (x, z), e se é mesmo dentro (`in`) ou só na soleira. */
+  function find(x, z) {
+    for (const room of list) {
+      if (Math.abs(x - room.x) > room.reach || Math.abs(z - room.z) > room.reach) continue;
+      const [lx, lz] = room.toLocal(x, z);
+      const { shape } = room;
+      if (shape.r !== undefined ? Math.hypot(lx, lz) <= shape.r : Math.abs(lx) <= shape.hw && Math.abs(lz) <= shape.hd) return { room, in: true };
+      if (Math.abs(lx) < HALF_DOOR + 0.2 && lz > 0 && lz < room.front) return { room, in: room.cave && lz < room.south + 0.45 };
     }
-    return pos;
+    return null;
   }
+  const roomAt = (x, z) => {
+    const at = find(x, z);
+    return at?.in ? at.room.id : null;
+  };
+  /** Se (x, z) fica por cima da casa, paredes de fora incluídas. */
+  function covers(id, { x, z }) {
+    const { toLocal, shape } = rooms[id];
+    const [lx, lz] = toLocal(x, z);
+    return shape.r !== undefined ? Math.hypot(lx, lz) < shape.r + 1.2 : Math.abs(lx) < shape.hw + 0.8 && Math.abs(lz) < shape.hd + 0.8;
+  }
+
+  /** Altura do soalho em (x, z), ou null fora das casas. */
+  const floorAt = (x, z) => find(x, z)?.room.y ?? null;
 
   const day = new THREE.Color();
-  function update(time, id, camera, light) {
-    group.visible = id !== null;
-    if (!id) return;
-    const room = rooms[id];
-    if (!room.built) room.build();
-    for (const other of list) other.root.visible = other === room;
-    const state = room.ready ? 'pronta' : 'poeira';
-    for (const { holder, when, dx, dz, distance } of room.walls) {
-      holder.visible = (!when || when === state) && (!camera || (camera.position.x - room.x) * dx + camera.position.z * dz < distance - 0.2);
+  function update(time, id, camera, light, pos) {
+    let main = null; // a sala onde se está ou, à porta, a mais próxima
+    for (const room of list) {
+      const far = Math.hypot(room.x - pos.x, room.z - pos.z);
+      const inside = room.id === id;
+      room.root.visible = inside || (id !== 'gruta' && !room.cave && far < SEEN);
+      if (!room.root.visible) continue;
+      if (!room.built) room.build();
+      if (inside || (!id && (!main || far < Math.hypot(main.x - pos.x, main.z - pos.z)))) main = room;
+      const state = room.ready ? 'pronta' : 'poeira';
+      const [cx, cz] = inside && camera ? room.toLocal(camera.position.x, camera.position.z) : [0, 0];
+      for (const { holder, when, dx, dz, distance } of room.walls) holder.visible = (!when || when === state) && cx * dx + cz * dz < distance - 0.2;
+      for (const { part, speed, axis } of room.spinning) part.rotation[axis] = time * speed;
     }
-    for (const { part, speed, axis } of room.spinning) part.rotation[axis] = time * speed;
+    lamp.visible = main !== null;
+    if (!main) return;
     glass.color.copy(day.copy(light.horizon).lerp(light.top, 0.25)).multiplyScalar(1.05);
     glow.color.setScalar(1.05 + Math.sin(time * 7) * 0.03 + Math.sin(time * 11.3) * 0.03);
-    lamp.color.set(room.lamp);
-    lamp.position.set(room.x, HEIGHT - 0.5, 0.2);
-    lamp.intensity = 5 + light.night * 9;
+    lamp.color.set(main.lamp);
+    lamp.position.set(main.x, main.y + HEIGHT - 0.5, main.z);
+    lamp.intensity = (5 + light.night * 9) * (id ? 1 : 0.6);
   }
 
-  return { group, rooms, doors, roomAt, resolve, update };
+  return { group, rooms, roomAt, floorAt, covers, update };
 }

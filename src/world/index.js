@@ -17,6 +17,7 @@ import { SEASON_DAYS, SEASONS, seasonAt } from './seasons.js';
 import { createRain, starfall, weatherAt } from './weather.js';
 import { createDetails, createFestive, createSecrets } from './details.js';
 import { createInteriors } from './interiors.js';
+import { createShells } from './shells.js';
 import { createVintage } from './vintage.js';
 import { createBeach } from './beach.js';
 import { createParty } from './party.js';
@@ -54,6 +55,9 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const sky = createSky(light);
   const water = createWater(terrain, light);
   const buildings = createBuildings(terrain, rng, colliders, decks);
+  const interiors = createInteriors(terrain, colliders);
+  const shells = createShells(interiors.rooms, colliders, buildings.lamps);
+  buildings.smoke.push(shells.spout);
   const details = createDetails(terrain, rng, colliders, buildings.smoke);
   const festive = createFestive(terrain, colliders);
   const party = createParty(terrain, colliders);
@@ -72,7 +76,6 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   const grass = createGrass(terrain, rng);
   const cascade = createCascade(terrain, rng, colliders);
   const ambience = createAmbience(rng, buildings.smoke);
-  const interiors = createInteriors();
   const island = new THREE.Group();
   const homeIsland = new THREE.Group(); // só se desenha a ilha onde se está
   const shared = new THREE.Group();
@@ -87,7 +90,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     ferry.boat, details.group, festive.group, party.group, village.group, dancefloor.group, vintage.group, cave.group, beach.group,
     roses.group, lanterns.group, lanterns.heavens,
     fauna.group,
-    ground.group, water.fresh, buildings.group, flora.group,
+    ground.group, water.fresh, buildings.group, shells.group, flora.group,
     pickups.group, cascade.group, ambience.group,
   );
 
@@ -126,6 +129,10 @@ export function createWorld({ scene, camera, quality, events, clock }) {
 
   scene.fog = new THREE.Fog('#ffffff', 60, 340);
 
+  // O que assenta no monte por cima da gruta não estorva lá em baixo.
+  const { gruta } = interiors.rooms;
+  for (const c of colliders) if (!c.inside && Math.hypot(c.x - gruta.x, c.z - gruta.z) < gruta.shape.r + 0.5) c.off = true;
+
   // As estações trazem obstáculos: precisam do chão, e só depois se faz a grelha final.
   const first = createPhysics(terrain, colliders, decks, interiors);
   const festivals = createFestivals(first.heightAt, first.resolve, colliders, createRng(SEED + 12));
@@ -141,6 +148,8 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   island.add(secrets.mesh);
   const spot = (id, name, x, z, r, yaw = 0) => ({ id, name, x, z, r, y: physics.heightAt(x, z), yaw });
   const from = (id, name, place, r = place.r, yaw = 0) => spot(id, name, place.x, place.z, r, yaw);
+  // De uma casa, o sítio é diante da porta.
+  const door = (id, name, room = id, r = 5) => spot(id, name, interiors.rooms[room].outside.x, interiors.rooms[room].outside.z, r, interiors.rooms[room].yaw);
   // Os sítios pequenos vêm antes dos grandes que os contêm: o jogo fica com o primeiro que servir.
   const places = Object.fromEntries(
     [
@@ -154,7 +163,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('praca', 'Praça do Novelo', PLACES.praca),
       from('lago', 'Lagoa dos Nenúfares', PLACES.lagoa, 18),
       from('bosque', 'Pinhal dos Cogumelos', PLACES.clareira),
-      from('cafe', 'Café da Maré', PLACES.cafe, 5, PLACES.cafe.yaw),
+      door('cafe', 'Café da Maré'),
       { ...from('fogueira', 'Fogueira da Praia', PLACES.fogueira, 4), seats: beach.seats },
       from('praia', 'Praia', PLACES.praia),
       spot('cais', 'Cais', buildings.cais.x, buildings.cais.z, 2.5),
@@ -165,10 +174,10 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('lanternas', 'Miradouro das Lanternas', PLACES.lanternas),
       from('gruta', 'Gruta dos Cristais', PLACES.gruta, 2.5, PLACES.gruta.yaw),
       from('cascata', 'Cascata', PLACES.cascata, 9),
-      from('moinho', 'Moinho da Alfazema', PLACES.moinho, 9),
+      door('moinho', 'Moinho da Alfazema', 'moinho', 6),
       { ...from('baloico', 'Baloiço das Cerejeiras', PLACES.baloico, 4), seats: [{ x: PLACES.baloico.x, z: PLACES.baloico.z, yaw: 0, y: 0.58 }] },
       { ...from('cinema', 'Cinema ao Luar', PLACES.cinema, 8), seats: vintage.state.seats },
-      from('loja', 'Baú da Lua', PLACES.loja, 5, PLACES.loja.yaw),
+      door('loja', 'Baú da Lua'),
       from('aboboras', 'Canteiro das Abóboras', PLACES.aboboras, 4),
       from('barco', 'Barco Encalhado', PLACES.barco, 4),
       // Dentro de água, encostado às pedras.
@@ -177,10 +186,10 @@ export function createWorld({ scene, camera, quality, events, clock }) {
       from('arvore', 'Casa na Árvore', PLACES.arvore, 4),
       spot('cerejeiras', 'Cerejal', 57, 14, 16),
       spot('outono', 'Bosque do Outono', -62, 22, 16),
-      from('vizinho1', 'Casa-cogumelo', PLACES.vizinho1, 5, 1.9),
-      from('vizinho2', 'Casa-bule', PLACES.vizinho2, 5, -2.6),
-      from('vizinho3', 'Farol', PLACES.farol, 3, -2.2),
-      from('toco', 'Casa-toco', PLACES.toco, 5, 0.5),
+      door('vizinho1', 'Casa-cogumelo'),
+      door('vizinho2', 'Casa-bule'),
+      door('vizinho3', 'Farol', 'farol'),
+      door('toco', 'Casa-toco'),
     ].map((place) => [place.id, place]),
   );
 
@@ -203,6 +212,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
   let warmth = 1;
   let warmthGoal = 1;
   let elapsed = 0;
+  let cutaway = null; // a casa que se vê aberta por cima
   const anchor = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -254,37 +264,33 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     up.copy(light.lightDirection).cross(right);
     const a = playerPos.x * right.x + playerPos.z * right.z;
     const b = playerPos.x * up.x + playerPos.y * up.y + playerPos.z * up.z;
-    const room = interiors.roomAt(playerPos.x);
+    const room = interiors.roomAt(playerPos.x, playerPos.z);
+    const deep = room === 'gruta'; // debaixo da terra não se vê a ilha
+    // Ao sair, a casa só volta a fechar-se quando a câmara também já saiu.
+    cutaway = room ?? (cutaway && cutaway !== 'gruta' && camera && interiors.covers(cutaway, camera.position) ? cutaway : null);
     const home = terrain.isHome(playerPos.x);
-    shared.visible = room === null;
-    island.visible = room === null && !home;
-    homeIsland.visible = room === null && home;
-    if (home !== atHome && room === null) {
+    shared.visible = !deep;
+    island.visible = !deep && !home;
+    homeIsland.visible = home;
+    if (home !== atHome) {
       atHome = home;
       const relief = terrain.reliefAt(playerPos.x);
       water.setGround(relief);
       grass.setGround(relief);
     }
-    seasonTint.uSnow.value = room ? 0 : season.winter;
-    seasonTint.uAutumn.value = room ? 0 : season.autumn;
-    scene.background = room ? INDOORS : null;
-    interiors.update(elapsed, room, camera, light);
-    if (room) {
-      // Dentro de casa a luz é sempre quente e vem do mesmo lado.
+    seasonTint.uSnow.value = deep ? 0 : season.winter;
+    seasonTint.uAutumn.value = deep ? 0 : season.autumn;
+    scene.background = deep ? INDOORS : null;
+    interiors.update(elapsed, cutaway, camera, light, playerPos);
+    shells.update(dt, cutaway, playerPos, light.night);
+    if (deep) {
+      // Debaixo da terra é sempre penumbra azulada.
       light.lightDirection.set(-0.35, 1, 0.5).normalize();
-      sun.color.set('#ffe2b8');
-      sun.intensity = 1.5 - light.night * 0.7;
-      ambient.color.set('#fff1de');
-      ambient.groundColor.set('#c9a58a');
-      ambient.intensity = 1.5 - light.night * 0.55;
-      if (room === 'gruta') {
-        // Debaixo da terra é sempre penumbra azulada.
-        sun.color.set('#cfe4ff');
-        sun.intensity = 1.1;
-        ambient.color.set('#c9c2ff');
-        ambient.groundColor.set('#4fb8c4');
-        ambient.intensity = 1.35;
-      }
+      sun.color.set('#cfe4ff');
+      sun.intensity = 1.1;
+      ambient.color.set('#c9c2ff');
+      ambient.groundColor.set('#4fb8c4');
+      ambient.intensity = 1.35;
     }
     anchor.set(playerPos.x, playerPos.y ?? 0, playerPos.z);
     anchor.addScaledVector(right, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);
@@ -299,7 +305,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     festive.update(elapsed, season.winter, light.night);
     party.update(elapsed);
     cascade.update(elapsed, light);
-    buildings.update(dt, elapsed, light.night, playerPos, warmth);
+    buildings.update(dt, elapsed, light.night, playerPos, warmth, cutaway);
     ambience.update(dt, elapsed, light.night, playerPos, weather.snow);
     culling.update(playerPos);
     sight.uHead.value.copy(playerPos).y += 1.1;
@@ -327,7 +333,7 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     minha: { id: 'minha', ...HOME, dock: homeland.dock },
   };
 
-  const islandAt = (x) => (terrain.isHome(x) && !interiors.roomAt(x) ? islands.minha : islands.comum);
+  const islandAt = (x) => (terrain.isHome(x) ? islands.minha : islands.comum);
 
   return {
     party,
@@ -355,10 +361,13 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     biomeAt: terrain.biomeAt,
     spawn: { x: HOME.x, z: HOME.z + 8.5, y: HOME.level, yaw: 0 },
     places,
-    /** Portas de fora e de dentro; `to` é onde se aparece do outro lado. */
-    doors: interiors.doors,
+    /** Salas por id: `spots`, `owner`, `doorway` (a soleira) e `outside` (diante da porta). */
     rooms: interiors.rooms,
     roomAt: interiors.roomAt,
+    /** A casa que se está a ver por dentro, sem telhado: a câmara passa-lhe pelas paredes. */
+    get cutaway() {
+      return cutaway;
+    },
     /** A casa-toco começa abandonada (false) e fica arranjada (true). */
     setRoomReady: (id, ready) => (interiors.rooms[id].ready = ready),
     habitats,
@@ -386,10 +395,10 @@ export function createWorld({ scene, camera, quality, events, clock }) {
     light,
     weather,
     season,
-    /** O que é alto demais para a câmara atravessar: círculos com o topo em `y + h`. */
+    /** O que é alto demais para a câmara atravessar, com o topo em `y + h`. */
     colliders: colliders
       .filter((c) => c.h)
-      .map((c) => ({ x: c.x, z: c.z, r: c.r ?? Math.hypot(c.hw, c.hd), y: terrain.groundHeightAt(c.x, c.z), h: c.h })),
+      .map((c) => ({ x: c.x, z: c.z, r: c.r, hw: c.hw, hd: c.hd, yaw: c.yaw, room: c.room, y: terrain.groundHeightAt(c.x, c.z), h: c.h })),
     /** 0: novelo desfeito e ilha deslavada. 1: tudo com cor. Muda aos poucos, menos antes do primeiro instante. */
     setWarmth(value) {
       warmthGoal = Math.min(1, Math.max(0, value));

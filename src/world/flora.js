@@ -353,7 +353,7 @@ export function createFlora(terrain, rng, colliders) {
     for (let along = -24; along <= 24; along += 0.62) {
       const x = field.x + row + (rng() - 0.5) * 0.2;
       const z = field.z + along;
-      if (Math.hypot(row, along) > 24 || Math.hypot(x - PLACES.moinho.x, z - PLACES.moinho.z) < 6) continue;
+      if (Math.hypot(row, along) > 24 || Math.hypot(x - PLACES.moinho.x, z - PLACES.moinho.z) < 8) continue;
       const y = groundHeightAt(x, z);
       if (y < 1.9 || pathDistance(x, z) < 1.7 || slopeAt(x, z) > 0.8) continue;
       lavender.push({ x, y, z, s: 0.95 + rng() * 0.4, turn: rng() * 6 });

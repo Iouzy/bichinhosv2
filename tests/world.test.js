@@ -42,7 +42,7 @@ test('em cada ilha chega-se a pé do cais a todo o lado, pontes incluídas', () 
     });
     for (const place of Object.values(world.places)) assert.ok(reachable(place.x, place.z, place.r + 1), place.id);
     for (const h of world.habitats) assert.ok(reachable(h.x, h.z, 2), h.species);
-    for (const d of world.doors) if (!d.inside) assert.ok(reachable(d.x, d.z, 0.7), d.id);
+    for (const room of Object.values(world.rooms)) for (const at of [room.outside, room.doorway, ...Object.values(room.spots), ...(room.owner ? [room.owner] : [])]) assert.ok(reachable(at.x, at.z, 0.8), room.id);
     for (const s of world.secrets) assert.ok(reachable(s.x, s.z, 1.3), s.id);
     for (const p of world.pickups) assert.ok(reachable(p.x, p.z, 1.6), p.id);
   }
@@ -72,9 +72,10 @@ test('nenhum caminho desenhado no chão vai dar à água ou a um obstáculo', ()
 });
 
 test('ninguém fica dentro das casas nem dos troncos', () => {
-  const pos = { x: world.places.vizinho1.x, z: world.places.vizinho1.z + 1 };
+  const { vizinho1 } = world.rooms;
+  const pos = vizinho1.toWorld(vizinho1.shape.r + 0.2, 0);
   world.resolve(pos, 0.3);
-  assert.ok(Math.hypot(pos.x - world.places.vizinho1.x, pos.z - world.places.vizinho1.z) > 2);
+  assert.ok(Math.hypot(pos.x - vizinho1.x, pos.z - vizinho1.z) > vizinho1.shape.r + 0.8);
 });
 
 test('o que se apanha desaparece e volta a nascer', () => {
@@ -106,31 +107,26 @@ test('no coreto, nas pontes e nos cais anda-se em cima das tábuas', () => {
   for (const { dock } of Object.values(world.islands)) assert.ok(world.heightAt(dock.x, dock.z) > world.waterLevel + 0.9);
 });
 
-test('em cada casa chega-se da porta a todos os sítios de uso e volta-se a sair', () => {
+test('as casas da ilha comum têm por dentro o tamanho que têm por fora, e só se entra pela porta', () => {
   for (const room of Object.values(world.rooms)) {
-    const [enter, leave] = ['entrar', 'sair'].map((side) => world.doors.find((d) => d.id === `${room.id}-${side}`));
-    assert.equal(world.roomAt(enter.to.x, enter.to.z), room.id);
-    assert.equal(world.roomAt(leave.to.x, leave.to.z), null);
-    assert.equal(world.isWater(leave.to.x, leave.to.z), false);
-    const step = 0.2;
-    const seen = new Set(['0,0']);
-    const queue = [[0, 0]];
-    while (queue.length) {
-      const [i, j] = queue.pop();
-      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-        const [x, z] = [enter.to.x + a * step, enter.to.z + b * step];
-        const pos = world.resolve({ x, z }, 0.3);
-        if (seen.has(`${a},${b}`) || Math.hypot(pos.x - x, pos.z - z) > 0.12) continue;
-        seen.add(`${a},${b}`);
-        queue.push([a, b]);
+    assert.equal(world.roomAt(room.x, room.z), room.id);
+    assert.equal(world.roomAt(room.outside.x, room.outside.z), null);
+    // O soalho passa a porta sem degraus que se notem.
+    const inner = room.toWorld(0, room.south - 0.5);
+    assert.equal(world.heightAt(inner.x, inner.z), world.heightAt(room.doorway.x, room.doorway.z));
+    assert.ok(Math.abs(world.heightAt(room.outside.x, room.outside.z) - room.y) < 0.35, `${room.id}: degrau`);
+    // Quem anda a direito de dentro para fora só passa pelo vão.
+    for (let a = 0; a < Math.PI * 2; a += 0.05) {
+      const pos = { x: room.x, z: room.z };
+      let out = false;
+      for (let r = 0; r < 9 && !out; r += 0.1) {
+        const at = room.toWorld(Math.sin(a) * r, Math.cos(a) * r);
+        const free = world.resolve({ ...at }, 0.3);
+        if (Math.hypot(free.x - at.x, free.z - at.z) > 0.05 && r > room.south - 0.6) break;
+        Object.assign(pos, at);
+        out = r > (room.shape.r ?? Math.hypot(room.shape.hw, room.shape.hd)) + 0.6;
       }
-    }
-    for (const [name, spot] of Object.entries({ ...room.spots, saida: leave, dono: room.owner ?? leave })) {
-      const near = [...seen].some((k) => {
-        const [i, j] = k.split(',').map(Number);
-        return Math.hypot(enter.to.x + i * step - spot.x, enter.to.z + j * step - spot.z) < 0.45;
-      });
-      assert.ok(near, `${room.id}: ${name}`);
+      if (out) assert.ok(Math.abs(Math.sin(a)) < 0.2 && Math.cos(a) > 0, `${room.id}: sai-se pela parede em ${a.toFixed(2)}`);
     }
   }
 });

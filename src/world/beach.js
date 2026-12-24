@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
-import { roundDoor } from './buildings.js';
 import { PLACES } from './layout.js';
 import { solidMaterial } from './materials.js';
 import { heart, lightString } from './vintage.js';
@@ -82,44 +81,11 @@ export function createBeach(terrain, rng, colliders, lamps, smoke) {
   for (const side of [-0.4, 0.4]) lamps.push([fogueira.x + side, ground(fogueira.x, fogueira.z) + 1.5, fogueira.z]);
   smoke.push([fogueira.x, ground(fogueira.x, fogueira.z) + 1.3, fogueira.z]);
 
-  // Café: caravana arredondada, em duas cores, com toldo e chávena de néon.
+  // A esplanada do café. A casa está em `shells.js`.
   {
-    const { x, z, yaw } = cafe;
-    at(x, z, yaw);
-    const d = 1.45;
-    b.box(6.4, 2.7, d * 2, '#7fd1c7', { y: 1.75, radius: 0.7, top: '#a9e6dd' });
-    b.box(6.46, 1.15, d * 2 + 0.06, '#fff6e6', { y: 1.1, radius: 0.5 });
-    for (const y of [1.66, 0.62]) b.box(6.5, 0.07, d * 2 + 0.1, CHROME, { y, radius: 0.03 });
-    for (const px of [-2.0, 2.0]) {
-      b.add(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 22).rotateX(Math.PI / 2), '#3a3038', { x: px, y: 0.36, z: d - 0.02 });
-      b.add(new THREE.CylinderGeometry(0.29, 0.29, 0.32, 22).rotateX(Math.PI / 2), '#fbf6ea', { x: px, y: 0.36, z: d });
-      b.add(new THREE.CylinderGeometry(0.17, 0.17, 0.34, 18).rotateX(Math.PI / 2), CHROME, { x: px, y: 0.36, z: d + 0.01 });
-    }
-    roundDoor(b, { x: 0, y: 1.2, z: d + 0.06, color: '#f2705f' });
-    b.box(1.7, 0.16, 0.7, WOOD, { y: 0.08, z: d + 0.5 });
-    // Janelas largas com balcão e toldo às riscas.
-    for (const side of [-1, 1]) {
-      const px = side * 2.05;
-      b.box(1.55, 0.95, 0.08, CHROME, { x: px, y: 2.1, z: d + 0.02 });
-      b.box(1.4, 0.8, 0.06, '#ffe6b0', { x: px, y: 2.1, z: d + 0.05, glow: true });
-      b.box(1.7, 0.08, 0.4, '#f2705f', { x: px, y: 1.58, z: d + 0.2 });
-      for (let i = 0; i < 6; i++) b.box(0.29, 0.05, 0.85, i % 2 ? CREAM : '#f2705f', { x: px - 0.725 + i * 0.29, y: 2.72, z: d + 0.38, rx: 0.42 });
-      // Batidos ao balcão.
-      for (let i = 0; i < 2; i++) {
-        const sx = px - 0.35 + i * 0.7;
-        b.cylinder(0.09, 0.06, 0.26, ['#ffb3c7', '#c9a27a', '#a9e6dd', '#ffe08a'][i + (side > 0 ? 2 : 0)], { x: sx, y: 1.75, z: d + 0.26, sides: 14 });
-        b.ball(0.09, '#ffffff', { x: sx, y: 1.9, z: d + 0.26, s: [1, 0.7, 1], sides: 10 });
-        b.ball(0.035, '#d9304f', { x: sx, y: 1.98, z: d + 0.26, sides: 8 });
-      }
-    }
-    // Letreiro no telhado: chávena com um coração a sair.
-    for (const px of [-0.55, 0.55]) b.cylinder(0.04, 0.04, 0.6, CHROME, { x: px, y: 3.3, sides: 8 });
-    b.box(1.7, 1.25, 0.14, '#3d3350', { y: 4.05, radius: 0.06 });
-    b.tube([[-0.5, 4.05, 0.1], [-0.42, 3.72, 0.1], [0, 3.62, 0.1], [0.3, 3.72, 0.1], [0.38, 4.05, 0.1], [-0.5, 4.05, 0.1]], 0.035, '#ffd27d', { glow: true, steps: 30, sides: 6 });
-    b.add(new THREE.TorusGeometry(0.14, 0.035, 6, 16, Math.PI * 1.2).rotateZ(-Math.PI * 0.6), '#ffd27d', { x: 0.42, y: 3.9, z: 0.1, glow: true });
-    b.add(heart(0.17), '#ff7fa8', { x: -0.06, y: 4.36, z: 0.1, glow: true });
+    const { x, z } = cafe;
     // Mesinhas lá fora.
-    for (const [dx, dz, color] of [[-3.1, 3.7, '#ff93b4'], [3.1, 3.9, '#ffd27d']]) {
+    for (const [dx, dz, color] of [[-3.6, 8.6, '#ff93b4'], [3.2, 8.9, '#ffd27d']]) {
       const [tx, tz] = [x + dx, z + dz];
       at(tx, tz);
       b.cylinder(0.55, 0.55, 0.06, CREAM, { y: 0.78, sides: 24 });
@@ -135,8 +101,6 @@ export function createBeach(terrain, rng, colliders, lamps, smoke) {
       colliders.push({ x: tx, z: tz, r: 0.6 });
       for (const side of [-1, 1]) colliders.push({ x: tx + side * 0.95, z: tz, r: 0.25 });
     }
-    colliders.push({ x, z, hw: 3.3, hd: d + 0.05, yaw, h: 4.6 });
-    lamps.push([x, ground(x, z) + 3, z + 2.6]);
   }
 
   const scenery = b.build(solid, glow);

@@ -5,30 +5,13 @@ const WISH_GIFTS = ['novelo', 'cristal', 'moedas', 'biscoito', 'tarte'];
 const REPAIR = { madeira: 8, flor: 4 };
 const near = (pos, p, r) => Math.hypot(pos.x - p.x, pos.z - p.z) < r;
 
-/** Portas e o que se faz dentro de cada casa. */
+/** O que se faz dentro de cada casa da ilha comum. */
 export function createRooms(game) {
   const { world, save, bag } = game;
   world.setRoomReady('toco', save.guesthouse.ready);
 
+  let where = null; // a sala onde se estava
   const roomId = () => world.roomAt(game.player.position.x, game.player.position.z);
-
-  function bringPets() {
-    for (const a of game.animals.list) if (a.adopted && a.state.follow) game.animals.fetch(a, 1.4);
-  }
-
-  function pass(door) {
-    game.hud.fade(() => {
-      const { player, cam } = game;
-      player.position.set(door.to.x, world.heightAt(door.to.x, door.to.z), door.to.z);
-      player.velocity.set(0, 0, 0);
-      player.yaw = player.object.rotation.y = door.to.yaw;
-      cam.indoors = !door.inside;
-      // Ao sair fica-se de costas para a parede: a câmara vai para a frente.
-      cam.reset(player.position, door.to.yaw + (door.inside ? 0.5 : Math.PI));
-      bringPets();
-      if (!door.inside) game.events.emit('casa:entrou', { id: door.room });
-    });
-  }
 
   const panel = (label, icon, id, data) => ({ id: `abrir-${id}`, label, icon, run: () => game.hud.openPanel(id, data) });
 
@@ -113,10 +96,18 @@ export function createRooms(game) {
     get id() {
       return roomId();
     },
+    /** Entra-se e sai-se a andar: aqui dá-se por isso. */
+    update() {
+      const id = roomId();
+      if (id === where) return;
+      where = id;
+      game.cam.indoors = id !== null;
+      if (id) game.events.emit('casa:entrou', { id });
+    },
     /** Depois de carregar uma gravação feita dentro de casa. */
     restore() {
-      game.cam.indoors = roomId() !== null;
-      if (roomId()) bringPets();
+      where = roomId();
+      game.cam.indoors = where !== null;
     },
     actions(pos) {
       const out = [];
@@ -125,8 +116,6 @@ export function createRooms(game) {
         const at = world.rooms[id].spots[spot];
         if (at && near(pos, at, REACH)) out.push(...use());
       }
-      const door = world.doors.find((d) => near(pos, d, d.r + 0.4));
-      if (door) out.push({ id: door.inside ? 'sair' : 'entrar', label: door.inside ? 'Sair' : `Entrar: ${door.name}`, icon: '🚪', run: () => pass(door) });
       return out;
     },
     /** O que há para usar agora nesta sala: `[{ x, z, icon }]`. */

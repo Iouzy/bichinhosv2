@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
-import { roundDoor } from './buildings.js';
 import { PLACES } from './layout.js';
 import { solidMaterial } from './materials.js';
 
@@ -164,7 +163,7 @@ export function heart(size) {
 }
 
 /** Lua em quarto crescente, de néon. */
-function crescent(b, x, y, z, r, color, options = {}) {
+export function crescent(b, x, y, z, r, color, options = {}) {
   const points = [];
   for (let i = 0; i <= 12; i++) {
     const a = -1.15 - (i / 12) * 3.98;
@@ -269,52 +268,14 @@ export function createVintage(terrain, colliders, lamps) {
   lightString(b, poles[2], poles[3], 14);
   lamps.push([cinema.x - 5, floor + 3.4, cinema.z + 5.5], [cinema.x + 5, floor + 3.4, cinema.z + 5.5]);
 
-  // Loja: uma mala de viagem gigante, com porta e autocolantes de outras paragens.
+  // Um varão à porta da loja. A casa está em `shells.js`.
   {
-    const { x, z: lz, yaw } = loja;
-    b.at(x, ground(x, lz), lz, yaw);
-    const [mw, mh, md] = [6.2, 3.9, 3.1];
-    b.box(mw, mh, md, '#b8674f', { y: mh / 2, radius: 0.32, top: '#d98b69' });
-    for (const px of [-2.05, 2.05]) {
-      b.box(0.36, mh + 0.08, md + 0.08, '#6d3d33', { x: px, y: mh / 2, radius: 0.1 });
-      b.box(0.62, 0.42, 0.1, BRASS, { x: px, y: 3.1, z: md / 2 + 0.06 });
-      b.box(0.34, 0.18, 0.12, '#6d3d33', { x: px, y: 3.1, z: md / 2 + 0.08 });
-    }
-    b.box(mw + 0.05, 0.1, md + 0.05, '#7f4638', { y: 3.45 });
-    for (const px of [-1, 1]) for (const py of [0.32, mh - 0.32]) for (const pz of [-1, 1]) b.ball(0.42, BRASS, { x: px * (mw / 2 - 0.27), y: py, z: pz * (md / 2 - 0.27), sides: 14 });
-    b.tube([[-0.95, mh - 0.1, 0], [-0.85, mh + 0.6, 0], [0, mh + 0.78, 0], [0.85, mh + 0.6, 0], [0.95, mh - 0.1, 0]], 0.17, '#6d3d33', { sides: 10, steps: 24 });
-    for (const px of [-0.95, 0.95]) b.cylinder(0.26, 0.26, 0.12, BRASS, { x: px, y: mh + 0.03 });
-    roundDoor(b, { x: 0, y: 1.2, z: md / 2 + 0.05, color: '#3f8f8a' });
-    // Etiqueta presa à pega.
-    b.box(0.75, 0.46, 0.05, CREAM, { x: 1.35, y: mh + 0.25, z: 0.5, rz: -0.35 });
-    b.add(heart(0.13), '#d9485f', { x: 1.35, y: mh + 0.25, z: 0.535, rz: -0.35 });
-    // Letreiro de néon por cima da porta: lua e corações.
-    const front = md / 2 + 0.13;
-    crescent(b, 0, 3.02, front, 0.36, '#ff9ec4');
-    for (const side of [-1, 1]) b.add(heart(0.16), '#ff7fa8', { x: side * 0.85, y: 3.0, z: front, glow: true });
-    // Autocolantes: palmeiras ao pôr do sol, uma rosa e uma onda.
-    const sticker = (px, py, r, color, rz) => b.add(new THREE.CylinderGeometry(r, r, 0.03, 22).rotateX(Math.PI / 2), color, { x: px, y: py, z: md / 2 + 0.02, rz });
-    sticker(-2.7, 1.9, 0.32, '#ffd27d', 0);
-    b.add(new THREE.CircleGeometry(0.2, 18, 0, Math.PI), '#f2705f', { x: -2.7, y: 1.86, z: md / 2 + 0.04 });
-    b.box(0.5, 0.04, 0.01, '#3f8f8a', { x: -2.7, y: 1.82, z: md / 2 + 0.04 });
-    sticker(2.72, 2.25, 0.28, '#bfe3df', 0);
-    for (let i = 0; i < 6; i++) b.add(new THREE.CircleGeometry(0.075, 10), i ? '#d9485f' : '#a52f48', { x: 2.72 + (i ? Math.cos(i * 1.256) * 0.09 : 0), y: 2.27 + (i ? Math.sin(i * 1.256) * 0.09 : 0), z: md / 2 + 0.045 + (i ? 0 : 0.004) });
-    // Montras de cada lado, com um vestido em cada uma.
-    for (const [px, dress, top] of [[-1.36, '#d9485f', '#ff9aa8'], [1.36, '#4d8f9c', '#a5dbe0']]) {
-      b.box(0.86, 1.75, 0.08, WOOD_DARK, { x: px * 1.0, y: 1.3, z: md / 2 + 0.03 });
-      b.box(0.72, 1.6, 0.05, '#ffe6b8', { x: px, y: 1.3, z: md / 2 + 0.07, glow: true });
-      b.lathe([[0.27, 0.72], [0.2, 0.95], [0.085, 1.28], [0.13, 1.5], [0.1, 1.66]], dress, { x: px, z: md / 2 + 0.16, s: [1, 1, 0.5], sides: 16, top });
-      b.add(new THREE.TorusGeometry(0.09, 0.022, 6, 16).rotateX(Math.PI / 2), CREAM, { x: px, y: 1.28, z: md / 2 + 0.16, s: [1, 1, 0.55] });
-      for (let i = 0; i < 6; i++) b.ball(0.022, CREAM, { x: px + ((i % 3) - 1) * 0.11, y: 0.84 + (i > 2 ? 0.17 : 0), z: md / 2 + 0.29 - (i > 2 ? 0.05 : 0), sides: 6 });
-    }
-    // Lambreta e um varão à porta.
-    b.box(1.9, 0.06, 0.9, '#e4a853', { y: 0.05, z: md / 2 + 0.75, radius: 0.03 });
+    const { x, z: lz } = loja;
+    b.at(x - 0.6, ground(x - 4.4, lz + 5.4), lz + 4.2);
     for (const px of [-4.3, -3.35]) b.cylinder(0.03, 0.04, 1.5, BRASS, { x: px, y: 0.75, z: 1.2, sides: 8 });
     b.add(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 8).rotateZ(Math.PI / 2), BRASS, { x: -3.82, y: 1.5, z: 1.2 });
     ['#ffd27d', '#c86f9c', '#8fd3c4', '#f2705f'].forEach((color, i) => b.lathe([[0.24, 0.55], [0.13, 1.0], [0.15, 1.3], [0.04, 1.42]], color, { x: -4.17 + i * 0.23, z: 1.2, s: [0.4, 1, 1], sides: 12, top: CREAM }));
-    colliders.push({ x, z: lz, hw: mw / 2, hd: md / 2, yaw, h: 4.8 });
-    colliders.push({ x: x + Math.cos(yaw) * -3.82 + Math.sin(yaw) * 1.2, z: lz + Math.sin(yaw) * 3.82 + Math.cos(yaw) * 1.2, r: 0.5 });
-    lamps.push([x + Math.sin(yaw) * 2.6, ground(x, lz) + 3.2, lz + Math.cos(yaw) * 2.6]);
+    colliders.push({ x: x - 4.42, z: lz + 5.4, hw: 0.6, hd: 0.25, yaw: 0 });
   }
 
   const scenery = b.build(solid, glow);

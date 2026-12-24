@@ -14,6 +14,7 @@ import * as school from './life/tricks.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const MAX_PER_SPECIES = 3;
+const PATIENCE = 3; // segundos que se espera por quem vem atrás ao passar uma porta
 /** Caminhas do canto dos bichos, dentro de casa. */
 const YARN_COLORS = ['#e4572e', '#3d8bd4', '#8a5cc7', '#e0a526'];
 const STAGES = { cria: 'Cria', jovem: 'Jovem', adulto: 'Adulto' };
@@ -194,13 +195,18 @@ class Herd {
   room(at) { return this.game.world.roomAt?.(at.x, at.z) ?? null; }
 
   /** Quem anda contigo muda de sala ao mesmo tempo que tu. */
-  crossDoor() {
+  crossDoor(dt) {
     const now = this.room(this.game.player.position);
-    if (now === this.where) return;
-    const first = this.where === undefined;
-    this.where = now;
-    if (first && now === null) return;
-    for (const a of this.list) if (a.adopted && a.state.follow) {
+    if (now !== this.where) {
+      const loaded = this.where === undefined;
+      this.where = now;
+      this.late = loaded && now === null ? 0 : loaded ? 0.01 : PATIENCE;
+      for (const a of this.list) if (a.adopted && a.state.follow) a.quit();
+    }
+    // Vêm atrás de ti pela porta; quem se atrapalhar aparece ao teu lado.
+    if (!this.late || (this.late -= dt) > 0) return;
+    this.late = 0;
+    for (const a of this.list) if (a.adopted && a.state.follow && this.room(a.position) !== now) {
       a.quit();
       this.fetch(a, 1.6);
     }
@@ -870,7 +876,7 @@ class Herd {
     this.face.set(p.x, p.y + 1.05, p.z);
 
     if (this.unborn.length) this.spawn(this.unborn.shift());
-    this.crossDoor();
+    this.crossDoor(dt);
     this.lessons(dt);
     if (!this.game.waiting) {
       if (this.away) this.welcome();
