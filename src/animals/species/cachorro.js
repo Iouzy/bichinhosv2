@@ -77,5 +77,7 @@ export default {
     pirata: { name: 'Pirata', base: '#fff8ee', shade: '#f4e6d3', mask: '#7a4b33', oneEye: true, spots: '#7a4b33', earColor: '#7a4b33', blush: '#f6a08f', nose: '#3c2a30', eyes: ['#6a4027', '#321c14'], line: '#4f3230' },
     carvao: { name: 'Carvão', base: '#4b4a5c', shade: '#3a394a', white: '#fbf4ea', earColor: '#33323f', blush: '#a9647a', nose: '#26222c', eyes: ['#a5703c', '#543217'], line: '#2b2530' },
     tosta: { name: 'Tosta', base: '#f3cf96', shade: '#e7b872', saddle: '#6b5148', white: '#fff6e6', earColor: '#6b5148', blush: '#f29c83', nose: '#3d2c30', eyes: ['#70462b', '#352016'], line: '#54342b' },
+    neblina: { name: 'Neblina', base: '#a9b0c0', shade: '#8f98ab', white: '#fbfaf8', earColor: '#737d94', blush: '#e29aa4', nose: '#33333f', eyes: ['#6db6df', '#2f6d9f'], line: '#454a5c' },
+    mel: { name: 'Mel', base: '#fff0d2', shade: '#f6ddb0', earColor: '#eebd74', blush: '#f7a48c', nose: '#5a3a38', eyes: ['#7a5230', '#3a2617'], line: '#6b4a34' },
   },
 };

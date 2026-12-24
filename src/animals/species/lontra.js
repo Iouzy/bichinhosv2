@@ -68,5 +68,7 @@ export default {
     rio: { name: 'Rio', base: '#8d6549', shade: '#6d4b38', belly: '#f0d9b8', ear: '#d99a86', blush: '#e78f78', nose: '#3b2a2e', eyes: ['#4d3226', '#251712'], line: '#4d2f28' },
     mel: { name: 'Mel', base: '#d9a066', shade: '#bb7f48', belly: '#fff0d6', ear: '#eeaa94', blush: '#f29580', nose: '#5a3a38', eyes: ['#6b432b', '#352016'], line: '#683f2f' },
     prata: { name: 'Prata', base: '#8c93a6', shade: '#6d7489', belly: '#eef0f5', ear: '#d6a0ac', blush: '#dd8f9f', nose: '#2f3040', eyes: ['#3e4c66', '#1e2636'], line: '#3d4052' },
+    chocolate: { name: 'Chocolate', base: '#5a4038', shade: '#432e29', belly: '#e3bf98', ear: '#c08474', blush: '#cf7a6a', nose: '#1f1719', eyes: ['#9a6a35', '#4c3115'], line: '#2f1f1d' },
+    neve: { name: 'Neve', base: '#f6efe6', shade: '#e0d5cb', belly: '#ffffff', ear: '#f3b3aa', blush: '#f7a49c', nose: '#8a5560', eyes: ['#5aa0c8', '#27597c'], line: '#6b5450' },
   },
 };

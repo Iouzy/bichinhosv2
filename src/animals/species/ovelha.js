@@ -85,5 +85,7 @@ export default {
     nuvem: { name: 'Nuvem', wool: '#fff6e8', woolShade: '#eadccb', face: '#f3cfae', muzzle: '#fbe3cb', hoof: '#6d5148', ear: '#f3a9a0', blush: '#f49a8c', nose: '#d97f80', eyes: ['#7a4d33', '#3b2318'], line: '#6b4236' },
     carvao: { name: 'Fuligem', wool: '#5c566b', woolShade: '#464156', face: '#d8b796', muzzle: '#ecd2b6', hoof: '#362f3b', ear: '#d99a94', blush: '#dd8b80', nose: '#7e4c50', eyes: ['#c98d3e', '#6d4317'], line: '#4a3430' },
     algodao: { name: 'Algodão-doce', wool: '#f9c3d6', woolShade: '#efa7c2', face: '#fff0e2', muzzle: '#fffaf2', hoof: '#a56f7d', ear: '#f6a4b4', blush: '#f78fa6', nose: '#e67a92', eyes: ['#5f92d8', '#2e528f'], line: '#7a4a58' },
+    menta: { name: 'Menta', wool: '#c4ead6', woolShade: '#a3d6bf', face: '#fbe9d6', muzzle: '#fff7ec', hoof: '#6d8478', ear: '#f5b0a4', blush: '#f59f90', nose: '#dd8580', eyes: ['#4f8a6c', '#254a38'], line: '#4e6458' },
+    lavanda: { name: 'Lavanda', wool: '#d6cbf2', woolShade: '#bcaee0', face: '#f7e2da', muzzle: '#fff4ee', hoof: '#776a94', ear: '#f2acb8', blush: '#f096a8', nose: '#d47d94', eyes: ['#7a62b5', '#3d2f63'], line: '#564a72' },
   },
 };

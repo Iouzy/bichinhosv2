@@ -77,5 +77,7 @@ export default {
     castanha: { name: 'Castanha', base: '#e9c49a', belly: '#fbe7cb', spine: '#6f4a35', spineTip: '#f3d9ae', paws: '#c98f68', ear: '#f0a596', blush: '#f08f78', nose: '#3b2830', eyes: ['#5a3a2a', '#2b1a16'], line: '#5a372c' },
     areia: { name: 'Areia', base: '#fbe6cb', belly: '#fff6e8', spine: '#c99a68', spineTip: '#fff0d2', paws: '#eebd98', ear: '#f6b5a6', blush: '#f7a08d', nose: '#8a4a52', eyes: ['#7c4c34', '#3e251b'], line: '#6d4638' },
     ardosia: { name: 'Ardósia', base: '#c9c4d2', belly: '#efecf4', spine: '#4a4a66', spineTip: '#c4c8e8', paws: '#a199b0', ear: '#e6a3b0', blush: '#dd8ea3', nose: '#2f2a3a', eyes: ['#48466e', '#232238'], line: '#3f3a50' },
+    morango: { name: 'Morango', base: '#fbd5c4', belly: '#fff0e8', spine: '#b8505a', spineTip: '#ffd3c8', paws: '#e59a8c', ear: '#f5a19c', blush: '#f07f80', nose: '#6b2c3a', eyes: ['#6a3440', '#33181f'], line: '#6b3038' },
+    musgo: { name: 'Musgo', base: '#e8d9b0', belly: '#f8f0d6', spine: '#5d7348', spineTip: '#d6e3a4', paws: '#b9a878', ear: '#eeb096', blush: '#ee957c', nose: '#3a3428', eyes: ['#4c5a2e', '#252d17'], line: '#4a4a30' },
   },
 };
