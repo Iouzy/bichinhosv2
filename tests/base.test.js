@@ -7,12 +7,14 @@ import { newSave, parseSave } from '../src/core/save.js';
 import { createBag } from '../src/items/items.js';
 import { FISH, bites, pickFish, recordFish } from '../src/items/fish.js';
 import { GROW_SECONDS, plotStage } from '../src/items/garden.js';
+import { WOOL } from '../src/quests/story.js';
+import { clearFraction } from '../src/core/FollowCamera.js';
 import { CHAPTERS, createQuests, wishesFor } from '../src/quests/quests.js';
 
 function fakeGame() {
   const save = newSave();
   const events = createEvents();
-  const game = { save, events, clock: createClock(save.clock), bag: createBag(save.bag, events), animals: { list: [] }, notify() {}, addCoins: (n) => (save.coins += n) };
+  const game = { world: { places: {} }, save, events, clock: createClock(save.clock), bag: createBag(save.bag, events), animals: { list: [] }, notify() {}, addCoins: (n) => (save.coins += n) };
   game.quests = createQuests(game);
   return game;
 }
@@ -90,18 +92,36 @@ test('a história faz-se do princípio ao fim só com eventos do jogo', () => {
   for (let guard = 0; game.quests.now() && guard < 200; guard++) {
     const { chapter, step } = game.quests.now();
     const s = CHAPTERS[chapter - 1].steps[step];
-    if (s.event === 'animal:adotado') game.animals.list.push({ adopted: true });
+    if (s.event === 'animal:adotado') game.animals.list.push({ adopted: true, species: s.species });
     if (s.event === 'animal:nome') game.save.seen.nome = true;
-    game.events.emit(s.event, { ...s.match, animal: {} });
+    game.events.emit(s.event, { ...s.match, animal: { species: s.species } });
   }
   assert.equal(game.quests.now(), null);
 });
 
 test('adotar tudo cedo não deixa a história presa', () => {
   const game = fakeGame();
-  game.animals.list.push(...Array.from({ length: 4 }, () => ({ adopted: true })));
+  game.animals.list.push(...Object.keys(WOOL).map((species) => ({ adopted: true, species })));
   game.events.emit('animal:adotado', {});
   assert.equal(game.quests.now().text, CHAPTERS[0].steps[2].text);
+});
+
+test('cada capítulo conta-se uma vez, com o nome do gatinho', () => {
+  const game = fakeGame();
+  assert.equal(game.quests.nextPages().title, CHAPTERS[0].title);
+  assert.equal(game.quests.nextPages(), null);
+  game.animals.list.push({ adopted: true, species: 'gatinho', name: 'Pipoca' });
+  assert.match(game.quests.pagesOf(1).pages[0], /^Pipoca/);
+});
+
+test('a câmara para antes de uma parede e passa por cima do que é baixo', () => {
+  const from = { x: 0, y: 1, z: 0 };
+  const to = { x: 0, y: 3, z: 10 };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+  near(clearFraction(from, to, [{ x: 0, z: 6, r: 2, h: 5 }]), 0.355);
+  near(clearFraction(from, to, [{ x: 0, z: 6, hw: 3, hd: 2, yaw: 0, h: 5 }]), 0.355);
+  assert.equal(clearFraction(from, to, [{ x: 0, z: 6, r: 2, h: 1.5 }]), 1);
+  assert.equal(clearFraction(from, to, [{ x: 9, z: 6, r: 2, h: 5 }]), 1);
 });
 
 test('há três desejos diferentes por dia', () => {

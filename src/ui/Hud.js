@@ -43,6 +43,7 @@ export class Hud {
 
     this.clock = el('div.relogio');
     this.coins = el('div.moedas');
+    this.wool = el('div.las', { role: 'img' });
     this.quest = el('section.missao', { 'aria-live': 'polite' });
     this.pet = el('section.bicho', { hidden: true });
     this.actionsBox = el('div.acoes');
@@ -52,7 +53,7 @@ export class Hud {
     this.night = el('div.noite', { hidden: true }, 'Boa noite');
     const open = (id, icon, label, key) => button(icon, () => this.openPanel(id), 'redondo', { title: `${label} (${key})`, 'aria-label': label });
     root.append(
-      el('header.topo', {}, el('div.placa', {}, this.clock, this.coins), this.quest),
+      el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest),
       el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
       this.pet, this.actionsBox, this.toastBox, this.stick, this.overlay, this.night,
     );
@@ -105,6 +106,23 @@ export class Hud {
     this.coins.textContent = `🪙 ${game.save.coins}`;
     this.updateQuest();
     this.updatePet();
+    this.updateWool();
+    if (!game.paused) this.tellStory();
+  }
+
+  updateWool() {
+    const wool = this.game.quests.wool();
+    const n = wool.filter((w) => w.found).length;
+    if (n === this.woolCount) return;
+    this.woolCount = n;
+    this.wool.setAttribute('aria-label', `Pedaços do fio: ${n} de ${wool.length}`);
+    this.wool.replaceChildren(...wool.map((w) => el('i', { style: w.found ? `background-color:${w.color}` : '' })));
+  }
+
+  /** Abre a página seguinte da história, quando há uma por contar. */
+  tellStory() {
+    const story = this.game.quests.nextPages();
+    if (story) this.openPanel('livro', { ...story, at: 0 });
   }
 
   updateQuest() {
@@ -175,13 +193,26 @@ export class Hud {
     this.game.canvas.focus();
   }
 
+  panel_livro(story) {
+    const last = story.at === story.pages.length - 1;
+    const next = () => {
+      if (last) return this.closePanel();
+      story.at++;
+      this.refresh();
+    };
+    return [story.title, el('div.livro', {},
+      el('p.pagina', {}, story.pages[story.at]),
+      el('footer', {}, el('div.pontos', { 'aria-label': `Página ${story.at + 1} de ${story.pages.length}` }, story.pages.map((_, i) => el(i <= story.at ? 'i.feito' : 'i'))), button(last ? 'Vamos a isso' : 'Continuar', next, 'principal', { 'data-foco': '' })),
+    )];
+  }
+
   panel_ajuda() {
     const touch = matchMedia('(pointer: coarse)').matches;
     const rows = touch
       ? [['Andar', 'polegar esquerdo'], ['Olhar à volta', 'polegar direito'], ['Aproximar', 'dois dedos'], ['Fazer coisas', 'botões em baixo']]
       : [['Andar', 'WASD ou setas'], ['Correr', 'Shift'], ['Olhar à volta', 'arrastar o rato'], ['Aproximar', 'roda do rato'], ['Fazer coisas', 'E, ou 2, 3, 4…']];
-    return ['Bem-vindo à Ilha do Novelo', [
-      el('p', {}, 'Acabaste de chegar. A casa é tua, os vizinhos são simpáticos e há uma caixa de cartão que não para de miar.'),
+    return ['Como se joga', [
+      el('p', {}, 'Segue o fio de lã vermelho: leva-te sempre ao próximo passo da história.'),
       el('dl.teclas', {}, rows.map(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])),
       button('Começar', () => this.closePanel(), 'principal', { 'data-foco': '' }),
     ]];
@@ -288,7 +319,7 @@ export class Hud {
         ? `${f.name}: ${fish[id].n}× apanhado, o maior com ${fish[id].best} cm`
         : `??? (${f.where.join(' ou ')}, ${f.hours[1] - f.hours[0] === 24 ? 'a qualquer hora' : `das ${f.hours[0]} às ${f.hours[1]} h`})`))),
       el('h3', {}, 'História'),
-      el('ol.historia', {}, quests.chapters().map((c) => el(c.done ? 'li.cumprido' : 'li', {}, c.done || c.current ? c.title : '…'))),
+      el('ol.historia', {}, quests.chapters().map((c, i) => el('li', {}, c.done || c.current ? button(`${c.title}${c.done ? ' ✓' : ''}`, () => this.openPanel('livro', { ...quests.pagesOf(i), at: 0 }), 'ligacao') : '…'))),
     ]];
   }
 
