@@ -63,14 +63,14 @@ export const PATHS = [
   [[-18, 2], [-20, -16], [-16, -34], [-10, -52]],
   // Casa, lagoa e bosque de outono.
   [[-18, 2], [-28, 14], [-32, 25], [-46, 26], [-64, 22]],
-  // Casa, loja da mala e cinema ao ar livre.
-  [[2, 24], [12, 35], [22.5, 40.5], [29, 49], [35, 50]],
+  // Da ponte da praia à loja da mala e ao cinema ao ar livre.
+  [[4.7, 36.5], [13, 39.5], [22.5, 41.5], [28.5, 50.5], [35, 51.5]],
   // Da praia ao cinema, pela pista de dança.
   [[8, 57], [14, 57.5], [22, 53.5], [29, 50]],
   // Desvio para o café da praia.
-  [[8, 58], [3, 65], [-4, 67.5]],
+  [[8, 58], [3, 66], [-4, 68.6]],
   // Do café ao miradouro das lanternas.
-  [[-4, 67.5], [-12, 66], [-19, 65]],
+  [[-4, 68.6], [-12, 67.6], [-19, 65]],
   // Desvio para o jardim de rosas.
   [[-19, -21], [-13, -25], [-6, -28]],
   // Desvio para a cascata.

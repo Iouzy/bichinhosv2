@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createWorld } from '../src/world/index.js';
+import { PATHS, PLACES } from '../src/world/layout.js';
 
 const world = createWorld({ scene: new THREE.Scene(), quality: 'baixa' });
 
@@ -42,6 +43,22 @@ test('todos os caminhos se fazem a pé, pontes incluídas', () => {
   for (const d of world.doors) if (!d.inside) assert.ok(reachable(d.x, d.z, 0.7), d.id);
   for (const s of world.secrets) assert.ok(reachable(s.x, s.z, 1.3), s.id);
   for (const p of world.pickups) assert.ok(reachable(p.x, p.z, 1.6), p.id);
+});
+
+test('nenhum caminho desenhado no chão vai dar à água ou a um obstáculo', () => {
+  for (const [k, path] of PATHS.entries()) {
+    path.slice(1).forEach(([bx, bz], i) => {
+      const [ax, az] = path[i];
+      for (let t = 0; t < 1; t += 0.05) {
+        const [x, z] = [ax + (bx - ax) * t, az + (bz - az) * t];
+        // O fim da praia, o novelo da praça e a cascata são destinos, não obstáculos.
+        if (['praca', 'cascata'].some((id) => Math.hypot(PLACES[id].x - x, PLACES[id].z - z) < PLACES[id].r + 3)) continue;
+        const at = { x, z };
+        world.resolve(at, 0.3);
+        assert.ok(!world.isWater(x, z) && Math.hypot(at.x - x, at.z - z) < 1, `caminho ${k} em ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      }
+    });
+  }
 });
 
 test('ninguém fica dentro das casas nem dos troncos', () => {

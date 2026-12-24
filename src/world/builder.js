@@ -99,9 +99,30 @@ export class Builder {
         const mesh = new THREE.Mesh(merge(parts), material);
         mesh.castShadow = name === 'solid' && !id.endsWith('m');
         mesh.receiveShadow = name === 'solid';
+        // As miudezas deixam de se desenhar ao longe (ver `createCulling`).
+        mesh.userData.tiny = id.endsWith('m');
         group.add(mesh);
       }
     }
     return group;
   }
+}
+
+/** Esconde as peças pequenas das zonas que ficam a mais de `reach` metros. */
+export function createCulling(root) {
+  const list = [];
+  root.updateMatrixWorld(true);
+  root.traverse((mesh) => {
+    if (!mesh.userData.tiny) return;
+    mesh.geometry.computeBoundingSphere();
+    const { center, radius } = mesh.geometry.boundingSphere;
+    list.push({ mesh, center: center.clone().applyMatrix4(mesh.matrixWorld), radius });
+  });
+  let reach = 80;
+  return {
+    setReach: (metres) => (reach = metres),
+    update({ x, z }) {
+      for (const { mesh, center, radius } of list) mesh.visible = Math.hypot(center.x - x, center.z - z) - radius < reach;
+    },
+  };
 }
