@@ -17,7 +17,7 @@ export const NATURES = {
 };
 
 /** Ligação a partir da qual já se conhece o feitio do bicho. */
-export const KNOWN_AT = 15;
+export const KNOWN_AT = 30;
 
 export const natureOf = (state) => NATURES[state.nature] ?? NATURES.calmo;
 

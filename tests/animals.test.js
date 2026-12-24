@@ -6,7 +6,7 @@ import { WARDROBE, wool } from '../src/animals/wardrobe.js';
 import { Critter } from '../src/animals/life/Critter.js';
 import { Body } from '../src/animals/sdf.js';
 import { expandBones } from '../src/animals/rig.js';
-import { NATURES, findGift, giftWait } from '../src/animals/life/nature.js';
+import { KNOWN_AT, NATURES, findGift, giftWait } from '../src/animals/life/nature.js';
 import * as family from '../src/animals/life/family.js';
 import * as story from '../src/animals/life/story.js';
 import * as school from '../src/animals/life/tricks.js';
@@ -241,4 +241,9 @@ test('insistir em festas a um bicho já cheio de mimo quase não conta', () => {
   const before = a.bond;
   life.fill(a, 'carinho', 24);
   assert.ok(a.bond - before > 3);
+});
+
+test('o feitio de um bicho não se descobre nos primeiros minutos', () => {
+  // Um gatinho acabado de adotar que come e recebe festas fica perto dos 16.
+  assert.ok(KNOWN_AT > story.LEVELS[1].at);
 });
