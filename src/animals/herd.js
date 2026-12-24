@@ -727,8 +727,8 @@ class Herd {
   daily() {
     const { clock, world } = this.game;
     if (this.saved.request?.day === clock.day) return;
-    // Enquanto se conhece o primeiro gatinho ainda não há pedidos.
-    if (this.game.save?.quests?.chapter === 0) return;
+    // Nos dois primeiros capítulos já há muito que aprender: os pedidos esperam.
+    if (this.game.save?.quests?.chapter < 2) return;
     this.saved.request = story.newRequest(this.saved.list, clock.day, {
       treatsOf: (state) => [SPECIES[state.species].food, ...SPECIES[state.species].treats],
       places: world.places,
