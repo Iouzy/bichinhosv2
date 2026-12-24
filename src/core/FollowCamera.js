@@ -125,15 +125,25 @@ export class FollowCamera {
     this.camera.clearViewOffset();
   }
 
-  /** Volta lenta à ilha, para o ecrã de título. */
-  showcase(dt, world) {
-    this.yaw += dt * 0.05;
-    const { casa } = world.places;
-    const x = casa.x + Math.sin(this.yaw) * 34;
-    const z = casa.z + Math.cos(this.yaw) * 34;
-    const y = world.heightAt(casa.x, casa.z);
-    this.camera.position.set(x, Math.max(y + 13, world.heightAt(x, z) + 5), z);
-    this.camera.lookAt(casa.x, y + 3, casa.z);
+  /**
+   * Ecrã de título: baloiça devagar à frente de `subject` (`{ x, z, yaw, dist }`), que fica
+   * na metade de cima do ecrã, por cima do nome do jogo.
+   */
+  showcase(dt, subject, world) {
+    this.tour = (this.tour ?? 0) + dt;
+    const tall = this.camera.aspect < 1;
+    const { x, z } = subject;
+    const y = world.heightAt(x, z);
+    const yaw = subject.yaw + Math.sin(this.tour * 0.16) * 0.35;
+    const dist = subject.dist * (tall ? 1.15 : 1);
+    const c = this.camera.position;
+    this.blocks ??= (world.colliders ?? []).map((b) => ({ ...b, top: b.y + b.h }));
+    this.head.set(x, y + HEAD, z);
+    c.set(x + Math.sin(yaw) * dist, y + dist * 0.3, z + Math.cos(yaw) * dist);
+    c.lerpVectors(this.head, c, Math.max(0.35, clearFraction(this.head, c, this.blocks)));
+    c.y = Math.max(c.y, world.heightAt(c.x, c.z) + 1.2);
+    this.camera.lookAt(x, y + 0.9, z);
+    this.camera.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.32, tall ? innerHeight * 0.12 : 0, innerWidth, innerHeight);
   }
 
   update(dt, pos, world) {
