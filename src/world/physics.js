@@ -41,6 +41,7 @@ export function createPhysics(terrain, colliders, decks, interiors) {
   const isWater = (x, z) => !interiors.roomAt(x) && deckAt(x, z) === null && waterLevelAt(x, z) !== null;
 
   function pushOut(pos, radius, c) {
+    if (c.off) return;
     if (c.r !== undefined) {
       const dx = pos.x - c.x;
       const dz = pos.z - c.z;

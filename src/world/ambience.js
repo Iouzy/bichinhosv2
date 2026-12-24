@@ -75,7 +75,20 @@ export function createAmbience(rng, smokeSpots) {
       }`,
     THREE.NormalBlending,
   );
-  group.add(motes, falling);
+  const snow = particles(
+    rng,
+    700,
+    { uCenter: center, uTime: time, uSize: { value: 0.085 }, uFall: { value: 1.1 }, uDrift: { value: 0.5 }, uAmount: { value: 0 }, uLight: { value: 1 } },
+    /* glsl */ `
+      varying float vBlink; varying float vShade; uniform float uLight;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        gl_FragColor = vec4(vec3(1.0) * uLight, smoothstep(1.0, 0.4, d) * 0.9);
+        #include <colorspace_fragment>
+      }`,
+    THREE.NormalBlending,
+  );
+  group.add(motes, falling, snow);
 
   const puffs = smokeSpots.flatMap((spot) =>
     Array.from({ length: 7 }, (_, i) => {
@@ -93,7 +106,10 @@ export function createAmbience(rng, smokeSpots) {
   const firefly = new THREE.Color('#d8ff6a');
   const near = (biome, p) => smoothstep(biome.r + 6, biome.r - 8, Math.hypot(p.x - biome.x, p.z - biome.z));
 
-  function update(dt, now, night, position) {
+  function update(dt, now, night, position, snowfall) {
+    snow.visible = snowfall > 0.01;
+    snow.material.uniforms.uAmount.value = snowfall;
+    snow.material.uniforms.uLight.value = 1 - night * 0.45;
     time.value = now;
     center.value.copy(position);
     const glow = motes.material.uniforms;

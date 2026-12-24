@@ -27,7 +27,8 @@ Unidades em metros, `y` para cima. Cada pasta tem um dono e só fala com as outr
 - `setWarmth(0..1)`: novelo desfeito e cores deslavadas em 0, tudo com cor em 1
 - `setTrail({x, z}, {x, z})`: erva rasteira entre os dois pontos; `setTrail()` desliga
 - `colliders`: `[{ x, z, r, y, h }]` dos edifícios altos, para a câmara
-- `weather`: `{ rain, rainbow }`, cada um de 0 a 1
+- `weather`: `{ rain, snow, rainbow }`, cada um de 0 a 1
+- `season`: `{ id, name, day, summer, autumn, winter }`; quatro dias de jogo cada, a começar na primavera. `?estacao=inverno` mostra logo uma
 - `places`: `{ id, name, x, z, r, yaw? }` por id. Ids usados: `casa`, `caixa`, `taca`, `cama`, `lago`, `bosque`, `praia`, `praca`, `horta`, `cais`, `banca`, `vizinho1`, `vizinho2`, `vizinho3`
 - `surfaceAt(x, z)`: nível da água nesse ponto (a lagoa e o rio estão 1 m acima do mar)
 - `doors`: `[{ id, room, name, inside, x, z, r, to: { x, z, yaw } }]`, a porta de fora e a de dentro de cada casa

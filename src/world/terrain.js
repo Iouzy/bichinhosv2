@@ -195,6 +195,7 @@ export function createTerrain(seed) {
     const colors = new Float32Array(SIDE * SIDE * 3);
     // Um só relevo, desenhado em pedaços para saltar os que estão fora da vista.
     const pieces = Array.from({ length: PIECES * PIECES }, () => []);
+    const coarse = pieces.map(() => []); // um quarto dos triângulos, para os gráficos rápidos
     const size = SEGMENTS / PIECES;
     for (let iz = 0; iz < SIDE; iz++) {
       for (let ix = 0; ix < SIDE; ix++) {
@@ -204,6 +205,7 @@ export function createTerrain(seed) {
         if (ix < SEGMENTS && iz < SEGMENTS) {
           const piece = Math.floor(iz / size) * PIECES + Math.floor(ix / size);
           pieces[piece].push(i, i + SIDE, i + 1, i + 1, i + SIDE, i + SIDE + 1);
+          if (ix % 2 === 0 && iz % 2 === 0) coarse[piece].push(i, i + SIDE * 2, i + 2, i + 2, i + SIDE * 2, i + SIDE * 2 + 2);
         }
       }
     }
@@ -235,16 +237,20 @@ export function createTerrain(seed) {
           '#include <color_fragment>',
           `#include <color_fragment>
           float grain = gNoise(vGround.xz * 1.3 + vGround.y) * 0.6 + gNoise(vGround.xz * 6.0 + vGround.y * 3.0) * 0.4;
-          diffuseColor.rgb *= 0.86 + grain * 0.28;`,
+          diffuseColor.rgb *= 0.86 + grain * 0.28;
+          float green = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 6.0, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.7, 1.02, 0.4) * diffuseColor.g, green * uAutumn * 0.6);`,
         );
     };
     const group = new THREE.Group();
     group.name = 'terreno';
     const point = new THREE.Vector3();
-    for (const indices of pieces) {
+    const parts = [];
+    pieces.forEach((indices, n) => {
       const part = new THREE.BufferGeometry();
       for (const name of ['position', 'normal', 'color']) part.setAttribute(name, geometry.attributes[name]);
       part.setIndex(indices);
+      parts.push({ part, fine: part.index, coarse: new THREE.Uint32BufferAttribute(coarse[n], 1) });
       const box = new THREE.Box3();
       for (const i of indices) box.expandByPoint(point.fromArray(positions, i * 3));
       part.boundingBox = box;
@@ -252,8 +258,13 @@ export function createTerrain(seed) {
       const mesh = new THREE.Mesh(part, material);
       mesh.receiveShadow = true;
       group.add(mesh);
-    }
-    return group;
+    });
+    return {
+      group,
+      setDetail(fine) {
+        for (const piece of parts) piece.part.setIndex(fine ? piece.fine : piece.coarse);
+      },
+    };
   }
 
   return {

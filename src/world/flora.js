@@ -201,7 +201,9 @@ export function createFlora(terrain, rng, colliders) {
   group.name = 'plantas';
   const { groundHeightAt, slopeAt, riverDistance, pathDistance, biomeAt } = terrain;
   const wood = solidMaterial();
-  const leaves = plantMaterial({ sway: 0.012, map: leafTexture(rng, { leaves: 75, length: 0.13, width: 0.062 }) });
+  const leafMap = leafTexture(rng, { leaves: 75, length: 0.13, width: 0.062 });
+  const leaves = plantMaterial({ sway: 0.012, map: leafMap });
+  const changing = plantMaterial({ sway: 0.012, map: leafMap, seasonal: true });
   const blossom = plantMaterial({ sway: 0.012, map: leafTexture(rng, { leaves: 130, length: 0.075, width: 0.06 }) });
   const needles = plantMaterial({ sway: 0.012 });
   const petals = plantMaterial({ sway: 0.16 });
@@ -228,8 +230,9 @@ export function createFlora(terrain, rng, colliders) {
   const canopies = [];
   let share = 1;
   const dummy = new THREE.Object3D();
+  const shades = []; // sombras de que se prescinde nos gráficos rápidos
   const small = []; // plantas miúdas, que ao longe nem se veem
-  const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08, reach = Infinity } = {}) => {
+  const plant = (geometry, material, spots, { colors = null, shadow = true, sink = 0.08, reach = Infinity, light = false, blooms = false } = {}) => {
     // Por zonas, para não se desenhar o que está fora da vista.
     const zones = new Map();
     for (const spot of spots) {
@@ -254,7 +257,8 @@ export function createFlora(terrain, rng, colliders) {
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
-      if (reach < Infinity) small.push({ mesh, reach, sphere: mesh.boundingSphere });
+      if (reach < Infinity) small.push({ mesh, reach, blooms, sphere: mesh.boundingSphere });
+      if (light) shades.push(mesh);
       group.add(mesh);
     }
   };
@@ -276,7 +280,7 @@ export function createFlora(terrain, rng, colliders) {
 
   const oaks = block(scatter(9.5, (s) => treeSpot(['prado', 'montanha'])(s) && rng() < 0.62), 0.42);
   plant(trunk('#6b4a35', '#94694a'), wood, oaks);
-  plant(canopy(rng, canopies, roundBlobs, 150, 1.15), leaves, oaks, { colors: palette('#6fb03f', '#4f9a3f', '#8cc24a', '#5ba84c') });
+  plant(canopy(rng, canopies, roundBlobs, 150, 1.15), changing, oaks, { colors: palette('#6fb03f', '#4f9a3f', '#8cc24a', '#5ba84c') });
 
   const cherries = block(scatter(6.6, (s) => treeSpot(['cerejeiras'])(s) && rng() < 0.85, BIOMES.cerejeiras), 0.42);
   plant(trunk('#5a3c3c', '#80585a'), wood, cherries);
@@ -301,7 +305,8 @@ export function createFlora(terrain, rng, colliders) {
   plant(palmCrown(), needles, palms);
 
   const bushes = scatter(6.4, (s) => s.y > 1.9 && s.y < 13 && slopeAt(s.x, s.z) < 0.8 && biomeAt(s.x, s.z) !== 'alfazema' && free(s.x, s.z, 0.6) && rng() < 0.42);
-  plant(canopy(rng, canopies, [[0, 0.45, 0, 0.62], [0.55, 0.32, 0.15, 0.45], [-0.45, 0.34, -0.25, 0.48]], 62, 0.72), leaves, bushes, {
+  plant(canopy(rng, canopies, [[0, 0.45, 0, 0.62], [0.55, 0.32, 0.15, 0.45], [-0.45, 0.34, -0.25, 0.48]], 62, 0.72), changing, bushes, {
+    light: true,
     colors: palette('#5f9f45', '#7db551', '#4b8a4a'),
   });
 
@@ -324,7 +329,7 @@ export function createFlora(terrain, rng, colliders) {
   ];
   for (const [geometry, colors, phase] of kinds) {
     const spots = scatter(1.5, (s) => patchy(s, phase) && meadow(s) && free(s.x, s.z, 0.1) && rng() < 0.75);
-    plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { colors, shadow: false, sink: 0.02, reach: 55 });
+    plant(geometry, petals, spots.map((s) => ({ ...s, s: s.s * 1.25 })), { colors, shadow: false, sink: 0.02, reach: 55, blooms: true });
   }
 
   // Alfazema em filas, à volta do moinho.
@@ -366,13 +371,14 @@ export function createFlora(terrain, rng, colliders) {
   plant(merge([pad]), solidDouble(), floating, { shadow: false, sink: 0 });
   plant(lily, solidDouble(), floating.filter((_, i) => i % 3 === 0), { shadow: false, sink: -0.01 });
 
-  function update(position) {
-    for (const { mesh, reach, sphere } of small) mesh.visible = sphere.center.distanceTo(position) - sphere.radius < reach * share;
+  function update(position, snow) {
+    for (const { mesh, reach, sphere, blooms } of small) mesh.visible = !(blooms && snow > 0.4) && sphere.center.distanceTo(position) - sphere.radius < reach * share;
   }
 
   /** `level` de 0 a 1: quantas folhas e até onde se veem as plantas miúdas. */
   function setDetail(level) {
     share = level;
+    for (const mesh of shades) mesh.castShadow = level === 1;
     for (const geometry of canopies) geometry.setDrawRange(0, Math.round((geometry.attributes.position.count / 6) * level) * 6);
   }
 

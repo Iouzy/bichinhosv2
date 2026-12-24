@@ -49,7 +49,7 @@ export function createGrass(terrain, rng, count = 42000) {
         attribute float tip;
         uniform sampler2D uHeights, uTint;
         uniform vec3 uCenter;
-        uniform float uTime, uWind, uTrailOn;
+        uniform float uTime, uWind, uTrailOn, uSnow;
         uniform vec4 uTrail;
         varying vec3 vBlade;`,
       )
@@ -60,7 +60,7 @@ export function createGrass(terrain, rng, count = 42000) {
         vec2 uv0 = ((spot / ${WORLD_SIZE.toFixed(1)} + 0.5) * ${WORLD_SIZE.toFixed(1)} + 0.5) / ${(WORLD_SIZE + 1).toFixed(1)};
         vec4 ground = texture2D(uTint, uv0);
         float size = smoothstep(${(TILE / 2).toFixed(1)}, ${(TILE * 0.36).toFixed(1)}, distance(spot, uCenter.xz));
-        size *= step(seed.w * 0.85 + 0.12, ground.a) * (0.21 + 0.24 * fract(seed.w * 7.3));
+        size *= step(seed.w * 0.85 + 0.12, ground.a) * (0.21 + 0.24 * fract(seed.w * 7.3)) * (1.0 - uSnow * 0.4);
         // Erva rasteira ao longo do fio-guia.
         vec2 along = uTrail.zw - uTrail.xy;
         float t = clamp(dot(spot - uTrail.xy, along) / max(dot(along, along), 0.01), 0.0, 1.0);
@@ -80,7 +80,7 @@ export function createGrass(terrain, rng, count = 42000) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBlade;')
-      .replace('#include <color_fragment>', 'diffuseColor.rgb = vBlade;');
+      .replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vBlade, vec3(1.7, 1.02, 0.4) * vBlade.g, uAutumn * 0.6);');
   };
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'relva';

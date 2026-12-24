@@ -107,3 +107,15 @@ test('em cada casa chega-se da porta a todos os sítios de uso e volta-se a sair
     }
   }
 });
+
+test('as estações seguem-se por ordem e mudam aos poucos', async () => {
+  const { seasonAt, SEASON_DAYS } = await import('../src/world/seasons.js');
+  const ids = [0, 1, 2, 3, 4].map((n) => seasonAt(1 + n * SEASON_DAYS, 12).id);
+  assert.deepEqual(ids, ['primavera', 'verao', 'outono', 'inverno', 'primavera']);
+  let last = seasonAt(1, 0);
+  for (let h = 1; h < 24 * SEASON_DAYS * 9; h++) {
+    const now = seasonAt(1 + Math.floor(h / 24), h % 24);
+    for (const key of ['summer', 'autumn', 'winter']) assert.ok(Math.abs(now[key] - last[key]) < 0.1, `${key} salta na hora ${h}`);
+    last = now;
+  }
+});
