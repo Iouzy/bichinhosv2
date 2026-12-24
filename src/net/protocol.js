@@ -62,6 +62,7 @@ export function cleanIsland(v, types) {
     home: normalizeHome(v?.home),
     clock: { day: Math.round(num(v?.clock?.day, 1, 1e6, 1)), hour: num(v?.clock?.hour, 0, 23.99, 9) },
     guesthouse: { ready: v?.guesthouse?.ready === true, day: 0 },
+    party: (Array.isArray(v?.party) ? v.party : []).slice(0, 8).map((n) => text(n, 28)).filter(Boolean),
     homes: Object.fromEntries(Object.entries(v?.homes ?? {}).slice(0, 20).map(([k, n]) => [k.slice(0, 20), Math.round(num(n, 0, 3))])),
     chapter: Math.round(num(v?.chapter, 0, 99)),
     found: (Array.isArray(v?.found) ? v.found : []).filter((s) => typeof s === 'string').slice(0, 20).map((s) => s.slice(0, 20)),

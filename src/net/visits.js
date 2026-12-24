@@ -43,14 +43,14 @@ export function visitSave(own, { island }) {
     ...newSave(), ...structuredClone({ coins: own.coins, bag: own.bag, fish: own.fish, look: own.look, name: own.name, track: own.track, muted: own.muted, quality: own.quality, visitDay: own.visitDay, outfits: own.outfits, photos: own.photos ?? {}, gifts: own.gifts ?? {}, duo: own.duo }),
     seen: { ajuda: true, aspeto: true, nome: true }, lastSeen: Date.now(),
     animals: { list: pet ? [structuredClone(pet)] : [], next: 1 },
-    decor: island.decor, home: island.home, clock: island.clock, guesthouse: island.guesthouse, spots: { ...structuredClone(own.spots ?? {}), homes: island.homes }, secrets: island.found,
+    decor: island.decor, home: island.home, clock: island.clock, guesthouse: island.guesthouse, spots: { ...structuredClone(own.spots ?? {}), homes: island.homes }, secrets: island.found, party: island.party, candles: own.candles,
     quests: { chapter: island.chapter, step: 0, n: 0, told: 999 },
   };
 }
 
 /** O que se traz de uma visita volta à tua gravação; a tua ilha fica como estava. */
 export function bringHome(own, save) {
-  for (const k of ['coins', 'bag', 'fish', 'look', 'track', 'muted', 'quality', 'visitDay', 'photos', 'gifts', 'duo', 'outfits']) if (save[k] !== undefined) own[k] = save[k];
+  for (const k of ['coins', 'bag', 'fish', 'look', 'track', 'muted', 'quality', 'visitDay', 'photos', 'gifts', 'duo', 'outfits', 'candles']) if (save[k] !== undefined) own[k] = save[k];
   const pet = save.animals.list.find((a) => a.adopted);
   const mine = pet && own.animals.list.find((a) => a.id === pet.id);
   if (mine) Object.assign(mine, { bond: pet.bond, needs: pet.needs });
@@ -76,7 +76,7 @@ export function createVisits(game) {
 
   const duo = createDuo(game, { puppets, say });
 
-  const island = () => ({ decor: save.decor, home: save.home, clock: { day: game.clock.day, hour: game.clock.hour }, guesthouse: save.guesthouse, chapter: save.quests.chapter, found: save.secrets, homes: save.spots?.homes ?? {} });
+  const island = () => ({ decor: save.decor, home: save.home, clock: { day: game.clock.day, hour: game.clock.hour }, guesthouse: save.guesthouse, chapter: save.quests.chapter, found: save.secrets, homes: save.spots?.homes ?? {}, party: game.dates?.now() ?? [] });
 
   const HEAR = {
     feito: duo.hear.feito,

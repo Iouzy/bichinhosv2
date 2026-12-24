@@ -22,6 +22,7 @@ import { findActions } from './actions.js';
 import { createCinema } from './cinema.js';
 import { createSpots } from './spots.js';
 import { createHints } from './hints.js';
+import { createDates } from '../quests/dates.js';
 import { createPhotos } from './photos.js';
 import { createHomeCinema } from './homeCinema.js';
 import { setDetail } from '../player/shapes.js';
@@ -83,6 +84,7 @@ export class Game {
     this.sound = createSound(this);
     this.quests = createQuests(this);
     this.days = createDays(this);
+    this.dates = createDates(this);
     for (const id of this.save.secrets) this.world.findSecret(id);
     this.warmWorld();
     this.trail = createYarnTrail(this);
@@ -157,6 +159,7 @@ export class Game {
       this.cinema.update(dt);
       this.spots.update(dt);
       this.photos.update(dt);
+      this.dates.update(dt);
       if (!this.spots.flying) this.visitPlaces();
       this.trail.update(dt);
       this.hints.update(dt);

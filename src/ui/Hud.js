@@ -16,6 +16,7 @@ import { SPECIES } from '../animals/species/index.js';
 import { button, el } from './dom.js';
 import { drawMap } from './map.js';
 import { clothesOf } from '../player/look.js';
+import { MAX_DATES } from '../quests/dates.js';
 import { MAX_OUTFITS, Wardrobe } from './Wardrobe.js';
 
 const SEASON_ICONS = { primavera: '🌸', verao: '☀️', outono: '🍂', inverno: '❄️' };
@@ -308,8 +309,9 @@ export class Hud {
     )];
   }
 
-  panel_regresso({ first, gifts, stamps, card, news }) {
+  panel_regresso({ first, gifts, stamps, card, news, party = [] }) {
     return [first ? 'Uma caixa para ti' : 'Que bom ver-te!', [
+      party.length > 0 && el('p.festa', {}, `🎂 Hoje é dia especial: ${party.join(' e ')}! Há bolo na praça, à espera de quem sopre as velas.`),
       el('p', {}, first ? 'Por cada dia em que vieres à ilha, há uma caixa destas à tua espera. Se um dia não puderes, não faz mal: ela espera.' : 'Os teus bichos sentiram a tua falta. Está tudo como deixaste.'),
       news.length > 0 && el('ul.novas', {}, news.slice(0, 4).map((n) => el('li', {}, n.text, n.gift && ` (${ITEMS[n.gift.kind].icon} ${n.gift.n})`))),
       el('ul.grelha', {}, gifts.map((g) => el('li', {}, el('span.grande', {}, g.icon), el('b', {}, g.type ? DECOR[g.type].name : g.text)))),
@@ -639,6 +641,7 @@ export class Hud {
       button(`Música: ${TRACKS[game.sound.track].name}`, () => this.openPanel('discos')),
       button(`Gráficos: ${game.quality === 'alta' ? 'bonitos' : 'rápidos'}`, again(() => game.setQuality(game.quality === 'alta' ? 'baixa' : 'alta'))),
       button('Como se joga', () => this.openPanel('ajuda')),
+      game.visit ? null : button('Dias especiais', () => this.openPanel('datas')),
       button('Levar o jogo para outro sítio', () => this.openPanel('mala')),
       button('Créditos', () => this.openPanel('creditos')),
     )];
@@ -755,6 +758,24 @@ export class Hud {
       }),
       el('h3', {}, 'Dar uma prenda'),
       items.length ? el('div.gestos', {}, items.map(([k, it]) => button(`${it.icon} ${it.name} (${bag.count(k)})`, () => (visits.give(id, k), this.refresh())))) : el('p', {}, 'A tua mochila está vazia.'),
+    )];
+  }
+
+  panel_datas() {
+    const { dates } = this.game;
+    const list = dates.list();
+    const name = el('input', { placeholder: 'Anos da Rosa', maxLength: 28, 'aria-label': 'O que se festeja', autocomplete: 'off', required: true });
+    const day = el('input', { type: 'date', 'aria-label': 'Data', required: true });
+    const when = (d) => (d.left === 0 ? 'É hoje! Há bolo na praça.' : d.left === 1 ? 'É amanhã' : `Faltam ${d.left} dias`);
+    return ['Dias especiais', el('div.mala', {},
+      el('p', {}, 'Marca os dias que importam. Quando chegarem, a ilha faz uma festa.'),
+      list.length > 0 && el('ul.lista', {}, list.map((d) => el('li', {}, el('span.grande', {}, '🎂'), el('span.nome', {}, el('b', {}, d.name), el('small', {}, `${d.day.split('-').reverse().join('/')} · ${when(d)}`)),
+        button('✕', () => (dates.remove(d.i), this.refresh()), 'botao', { 'aria-label': `Apagar ${d.name}` })))),
+      list.length < MAX_DATES && el('form.mala', { onsubmit: (e) => {
+        e.preventDefault();
+        if (dates.add(name.value, day.value)) this.refresh();
+        else this.toast('Escreve um nome e escolhe uma data.');
+      } }, name, day, el('button.principal', { type: 'submit' }, 'Marcar este dia')),
     )];
   }
 
