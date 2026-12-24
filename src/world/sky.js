@@ -11,7 +11,6 @@ export function createSky(light) {
     uNight: { value: 0 },
     uTime: { value: 0 },
     uCloudiness: { value: 0.35 },
-    uRainbow: { value: 0 },
     uShower: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
@@ -28,7 +27,7 @@ export function createSky(light) {
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
       uniform vec3 uTop, uHorizon, uSunColor, uSun, uMoon;
-      uniform float uNight, uTime, uCloudiness, uRainbow, uShower;
+      uniform float uNight, uTime, uCloudiness, uShower;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -86,14 +85,6 @@ export function createSky(light) {
           vec3 shade = mix(uTop, uHorizon, 0.62) * mix(0.92, 0.7, uNight);
           vec3 bright = mix(mix(uHorizon, vec3(1.0), 0.72) * mix(vec3(1.0), uSunColor, 0.35), uHorizon * 1.15, uNight);
           color = mix(color, mix(shade, bright, lit), shape * smoothstep(0.015, 0.2, dir.y) * 0.92);
-        }
-        if (uRainbow > 0.0) {
-          // Arco do lado contrário ao sol, com o centro abaixo do horizonte.
-          vec3 center = normalize(vec3(-uSun.x, -0.22, -uSun.z) + vec3(0.0001, 0.0, 0.0));
-          float band = (acos(clamp(dot(dir, center), -1.0, 1.0)) - 0.62) / 0.075;
-          vec3 hue = clamp(abs(fract((1.0 - band) * 0.78 + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-          float inside = smoothstep(0.0, 0.25, band) * smoothstep(1.0, 0.75, band);
-          color = mix(color, color * 0.72 + hue * 0.5, inside * uRainbow * 0.6 * smoothstep(0.0, 0.12, dir.y));
         }
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>

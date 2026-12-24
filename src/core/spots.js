@@ -2,6 +2,7 @@ import { canMake } from '../items/recipes.js';
 import { FIRESIDE } from '../quests/fireside.js';
 import { CONSTELLATIONS, STARS } from '../world/lanterns.js';
 import { EGGS, STAGES } from '../world/festivals.js';
+import { HUES } from '../world/rainbow.js';
 import { SEASON_DAYS } from '../world/seasons.js';
 import { SWING } from '../world/details.js';
 import { FULL } from '../world/roses.js';
@@ -33,6 +34,7 @@ const SEA_GIFTS = [['concha', 2], ['madeira', 3], ['peixe', 1], ['novelo', 1], [
 const PAW = { bond: 40, coins: 15, all: 150 }; // amizade que acende uma pedra
 const PUMPKIN = { days: 4, coins: 30, gifts: { sopa: 2, semente: 4 } };
 const STAR_BOND = 3;
+const RAINBOW = { bond: 3, coins: 20, all: 150 };
 const EGG_COINS = 25;
 const BUILT = { bond: 4, coins: 40 }; // o castelo ou o iglu prontos
 const NEWS = [
@@ -51,12 +53,14 @@ const nightOf = ({ hour, day }) => (hour < NIGHT.to ? day - 1 : day);
 /** O que se faz com os bichos na fogueira, no café, no jardim de rosas, no miradouro, nas termas, no baloiço e no barco. */
 export function createSpots(game) {
   const { save, bag, clock, animals, events, world } = game;
-  const state = (save.spots = { tales: [], night: null, snack: null, tastes: {}, roses: {}, watered: {}, lanterns: 0, lit: null, done: {}, paws: [], pumpkin: 0, season: null, ...save.spots });
+  const state = (save.spots = { tales: [], night: null, snack: null, tastes: {}, roses: {}, watered: {}, lanterns: 0, lit: null, done: {}, paws: [], pumpkin: 0, season: null, hues: 0, ...save.spots });
   for (const [species, stage] of Object.entries(state.roses)) world.roses.grow(species, stage, true);
   world.lanterns.setCount(state.lanterns);
   for (const species of state.paws) world.stones.light(species, true);
   world.pumpkin.grow(state.pumpkin, true);
-  const { festivals } = world;
+  const { festivals, rainbow } = world;
+  rainbow.paint(Math.min(state.hues, HUES.length), true);
+  let landed = null; // o dia do arco-íris que está no céu
   let rising = null; // a lanterna que ainda vai a caminho do céu
   const { pedras, praia, vizinho3, fogueira, termas, baloico, barco, lanternas } = world.places;
   let rest = null; // onde estás sentado: { id, t } e, no baloiço, a altura e a fase
@@ -281,6 +285,37 @@ export function createSpots(game) {
     game.notify('Hoje chovem estrelas! Da praia, do farol ou do miradouro veem-se melhor. 🌠');
   }
 
+  /** Depois da chuva, o arco-íris assenta num sítio da ilha até se desfazer. */
+  function follow() {
+    if (world.weather.rainbow < 0.1) return (landed = null);
+    if (landed === clock.day) return;
+    landed = clock.day;
+    const taken = state.done.arcoiris === clock.day;
+    rainbow.land(clock.day, state.hues % HUES.length, taken);
+    if (!taken && !game.visit) game.notify('Um arco-íris! A ponta assentou na ilha, e dizem que há lá qualquer coisa. 🌈');
+  }
+
+  /** O cesto da ponta do arco traz lã de uma cor, que pinta mais uma bandeirinha da praça. */
+  function treasure() {
+    const hue = HUES[state.hues % HUES.length];
+    state.done.arcoiris = clock.day;
+    state.hues += 1;
+    rainbow.end.taken = true;
+    rainbow.paint(Math.min(state.hues, HUES.length));
+    const friends = company();
+    const last = state.hues === HUES.length;
+    for (const a of friends) {
+      closer(a, last ? RAINBOW.bond * 3 : RAINBOW.bond);
+      animals.effects.burst('estrela', a.body.above(), 8, { spread: 0.35 });
+    }
+    game.player.face(rainbow.end);
+    game.player.play('apanhar');
+    game.addCoins(last ? RAINBOW.all : RAINBOW.coins);
+    bag.add('novelo', 1);
+    game.notify(last ? 'Já tens as sete cores! As bandeirinhas da praça são um arco-íris inteiro. 🌈' : state.hues < HUES.length ? `Lã ${hue.name}! Na praça há uma bandeirinha à espera desta cor (${state.hues}/${HUES.length}). 🌈` : `Um novelo ${hue.name}, ainda quentinho do sol! 🌈`);
+    events.emit('arcoiris', { n: state.hues });
+  }
+
   /** O mar deixa sempre qualquer coisa ao pé do barco; quem tem bom faro encontra a dobrar. */
   function comb() {
     state.done.barco = clock.day;
@@ -385,6 +420,7 @@ export function createSpots(game) {
   return {
     update(dt) {
       lookUp();
+      follow();
       turnSeason();
       if (rest && !game.player.seat) leave();
       if (rest) {
@@ -407,6 +443,7 @@ export function createSpots(game) {
       if (Math.hypot(world.pumpkin.x - pos.x, world.pumpkin.z - pos.z) < 2.7) return pumpkin();
       // Na ilha de outra pessoa fica-se a gozar os sítios, sem mexer no que é dela.
       if (game.visit) return nook(pos).filter((a) => ['fogueira', 'termas', 'baloico'].includes(a.id));
+      if (rainbow.end.here && Math.hypot(rainbow.end.x - pos.x, rainbow.end.z - pos.z) < 2) return [{ id: 'arcoiris', label: 'Abrir o cesto do arco-íris', icon: '🌈', run: treasure }];
       return [...wish(pos), ...seasonal(pos), ...nook(pos)];
     },
     /** O que se faz já sentado. */
@@ -444,6 +481,7 @@ export function createSpots(game) {
         { icon: '🎬', text: 'Ver o filme ao luar', place: places.cinema, done: save.film === clock.day, later: !night && 'à noite' },
       ];
       if (world.weather.stars > 0.3) list.unshift({ icon: '🌠', text: 'Pedir um desejo às estrelas', place: lanternas, done: state.done.estrelas === tonight });
+      if (landed) list.unshift({ icon: '🌈', text: 'Procurar a ponta do arco-íris', place: rainbow.end, done: today('arcoiris') });
       return list.map((it) => ({ later: false, ...it, place: { r: 1, ...it.place } }));
     },
     /** As histórias já ouvidas, para reler no diário. */

@@ -18,7 +18,7 @@ export function weatherAt(day, hour) {
   const t = now - block;
   const rain = rainsIn(block) ? smoothstep(0, 0.12, t) * smoothstep(1, 0.86, t) : 0;
   const sunny = smoothstep(6.5, 8, hour) * smoothstep(19, 17.5, hour);
-  const after = rainsIn(block - 1) && !rainsIn(block) ? smoothstep(0, 0.06, t) * smoothstep(0.55, 0.35, t) : 0;
+  const after = rainsIn(block - 1) && !rainsIn(block) ? smoothstep(0, 0.06, t) * smoothstep(1, 0.8, t) : 0;
   return { rain, rainbow: after * sunny };
 }
 

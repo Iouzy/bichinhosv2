@@ -16,7 +16,7 @@ function visit(species = 'gatinho') {
   const pet = { species, name: 'Mimi', adopted: true, body: { above: () => null }, state: { follow: true, bond: 10, needs: { fome: 20, carinho: 20, diversao: 20, sono: 50 } } };
   const player = { position: { x: 0, y: 0, z: 0 }, object: { rotation: { x: 0 } }, yaw: 0, seat: null, play() {}, face() {}, sit({ x, z, seat }) { this.seat = seat; this.position = { x, y: 0, z }; } };
   const seen = [];
-  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { season: { id: 'verao' }, festivals: { eggs: [0, 1, 2, 3, 4].map((id) => ({ id, x: 500, z: id * 5, found: false })), castle: { x: 600, z: 0, build() {} }, igloo: { x: 700, z: 0, build() {} }, leaves: { x: 800, z: 0 }, layEggs() {}, jump() {} }, places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0, r: 4 }, roseiral: { x: 50, z: 0, r: 8 }, cafe: { x: 900, z: 0, r: 5 }, gruta: { x: 950, z: 0, r: 3 }, cinema: { x: 990, z: 0, r: 8 }, praia: { x: 300, z: 0, r: 5 }, vizinho3: { x: 400, z: 0, r: 3 }, pedras: { x: 200, z: 0, r: 5 }, barco: { x: -90, z: 0 }, termas: { seats: [{ x: 0, z: 90, yaw: 0, y: -0.1 }] }, baloico: { seats: [{ x: 0, z: -90, yaw: 0, y: 0.6 }] } }, weather: { stars: 0 }, pumpkin: { x: 0, z: 300, grow() {} }, stones: { list: [{ species, x: 204, z: 0 }], light() {} }, swing: { rotation: { x: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
+  const game = { save, events, player, clock: createClock(save.clock), bag: createBag(save.bag, events), addCoins: (n) => (save.coins += n), world: { season: { id: 'verao' }, festivals: { eggs: [0, 1, 2, 3, 4].map((id) => ({ id, x: 500, z: id * 5, found: false })), castle: { x: 600, z: 0, build() {} }, igloo: { x: 700, z: 0, build() {} }, leaves: { x: 800, z: 0 }, layEggs() {}, jump() {} }, places: { fogueira: { seats: [{ x: 1, z: 0, yaw: 0, y: 0.4 }] }, lanternas: { x: 90, z: 0, r: 4 }, roseiral: { x: 50, z: 0, r: 8 }, cafe: { x: 900, z: 0, r: 5 }, gruta: { x: 950, z: 0, r: 3 }, cinema: { x: 990, z: 0, r: 8 }, praia: { x: 300, z: 0, r: 5 }, vizinho3: { x: 400, z: 0, r: 3 }, pedras: { x: 200, z: 0, r: 5 }, barco: { x: -90, z: 0 }, termas: { seats: [{ x: 0, z: 90, yaw: 0, y: -0.1 }] }, baloico: { seats: [{ x: 0, z: -90, yaw: 0, y: 0.6 }] } }, weather: { stars: 0, rainbow: 0 }, rainbow: { end: { x: 1200, z: 0, r: 1, here: false }, paint() {}, land() { this.end.here = true; } }, pumpkin: { x: 0, z: 300, grow() {} }, stones: { list: [{ species, x: 204, z: 0 }], light() {} }, swing: { rotation: { x: 0 } }, roses: { bushes: [{ species, x: 50, z: 0 }], grow() {} }, lanterns: { flying: false, setCount() {}, launch() {} } }, cam: { reset() {} }, hud: { openPanel: (id) => seen.push(id) }, animals: { list: [pet], fetch() {}, effects: { burst() {} } }, notify() {} };
   return { game, pet, seen, spots: createSpots(game) };
 }
 
@@ -204,4 +204,23 @@ test('numa visita só se aproveitam os sítios, sem levar nada', () => {
   game.visit = { owner: 'Outra' };
   assert.deepEqual(spots.actions({ x: -90, z: 1 }), []);
   assert.equal(spots.actions({ x: 0, z: 0 })[0].id, 'fogueira');
+});
+
+test('cada arco-íris dá uma cor, e só uma vez por dia', () => {
+  const { game, pet, spots } = visit();
+  const at = { x: 1200, z: 1 };
+  spots.update(0.1);
+  assert.deepEqual(spots.actions(at), []);
+  game.world.weather.rainbow = 1;
+  for (let n = 1; n <= 7; n++) {
+    spots.update(0.1);
+    assert.equal(spots.agenda()[0].done, false);
+    spots.actions(at)[0].run();
+    assert.equal(game.save.spots.hues, n);
+    assert.equal(spots.agenda()[0].done, true);
+    assert.equal(game.world.rainbow.end.taken, true);
+    game.clock.skip(24);
+  }
+  assert.equal(game.save.coins, 10 + 6 * 20 + 150);
+  assert.equal(pet.state.bond, 10 + 6 * 3 + 9);
 });
