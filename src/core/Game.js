@@ -19,6 +19,7 @@ import { createRooms } from './rooms.js';
 import { createSound } from '../audio/sound.js';
 import { findActions } from './actions.js';
 import { createCinema } from './cinema.js';
+import { createSpots } from './spots.js';
 import { createHomeCinema } from './homeCinema.js';
 import { setDetail } from '../player/shapes.js';
 import { Hud } from '../ui/Hud.js';
@@ -60,6 +61,7 @@ export class Game {
     this.garden = createGarden(this);
     this.fishing = createFishing(this);
     this.cinema = createCinema(this);
+    this.spots = createSpots(this);
     this.homeCinema = createHomeCinema(this);
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
