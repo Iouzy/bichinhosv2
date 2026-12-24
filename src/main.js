@@ -14,6 +14,11 @@ const play = title.querySelector('button');
 const cloud = await openCloud();
 let save = loadSave();
 if (cloud?.text) save = newest(save, parseSave(cloud.text));
+// Acabado de apagar: a data só serviu para ganhar às gravações antigas. Começa-se mesmo do princípio.
+if (save.fresh) {
+  delete save.fresh;
+  delete save.lastSeen;
+}
 if (params.has('novo')) {
   clearSave();
   save = newSave();

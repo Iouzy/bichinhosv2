@@ -340,7 +340,7 @@ export class Hud {
     const touch = matchMedia('(pointer: coarse)').matches;
     const rows = touch
       ? [['Andar', 'polegar esquerdo'], ['Olhar à volta', 'polegar direito'], ['Aproximar', 'dois dedos'], ['Fazer coisas', 'botões em baixo']]
-      : [['Andar', 'WASD ou setas'], ['Correr', 'Shift'], ['Olhar à volta', 'arrastar o rato'], ['Aproximar', 'roda do rato'], ['Fazer coisas', 'E, ou 2, 3, 4…']];
+      : [['Andar', 'WASD ou setas'], ['Correr', 'Shift'], ['Olhar à volta', 'mexer o rato'], ['Soltar o rato', 'Esc'], ['Aproximar', 'roda do rato'], ['Fazer coisas', 'E, ou 2, 3, 4…']];
     return ['Como se joga', [
       el('p', {}, 'Segue o fio de lã vermelho: leva-te sempre ao próximo passo da história.'),
       el('dl.teclas', {}, rows.map(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])),
@@ -644,6 +644,24 @@ export class Hud {
       game.visit ? null : button('Dias especiais', () => this.openPanel('datas')),
       button('Levar o jogo para outro sítio', () => this.openPanel('mala')),
       button('Créditos', () => this.openPanel('creditos')),
+      game.visit ? null : button('Apagar o progresso todo', () => this.openPanel('apagar'), 'botao.perigo'),
+    )];
+  }
+
+  /** Pede confirmação antes de apagar o jogo. */
+  panel_apagar() {
+    const { game } = this;
+    const pets = game.animals.list.filter((a) => a.adopted).length;
+    const erase = button('Sim, apagar tudo', () => {
+      erase.disabled = true;
+      erase.textContent = 'A apagar…';
+      game.eraseAll();
+    }, 'botao.perigo');
+    return ['Apagar tudo?', el('div.opcoes', {},
+      el('p', {}, `Estás no dia ${game.clock.day}, com ${pets} ${pets === 1 ? 'bicho' : 'bichos'}. Desaparecem os bichos, a casa, a horta, as moedas, a roupa, as fotografias e a história, e começas do princípio. Não dá para voltar atrás.`),
+      button('Não, ficar com o meu jogo', () => this.openPanel('opcoes'), 'principal'),
+      button('Guardar primeiro uma cópia', () => this.openPanel('mala')),
+      erase,
     )];
   }
 

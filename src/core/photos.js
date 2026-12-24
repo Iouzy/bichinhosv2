@@ -24,6 +24,14 @@ export function createShoebox(storage = globalThis.localStorage) {
   }
   return {
     get: (id) => images[id] ?? null,
+    clear() {
+      images = {};
+      try {
+        storage.removeItem(KEY);
+      } catch {
+        // sem armazenamento não há nada para apagar
+      }
+    },
     set(id, image) {
       if (image) images[id] = image;
       else delete images[id];
@@ -130,6 +138,7 @@ export function createPhotos(game, shoebox = createShoebox()) {
   }
 
   return {
+    forget: () => shoebox.clear(),
     update(dt) {
       if (!posing || (posing.t += dt) < POSE) return;
       const now = posing;

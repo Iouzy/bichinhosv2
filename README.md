@@ -14,7 +14,7 @@ npm test
 | Ação | Teclado e rato | Toque |
 | --- | --- | --- |
 | Andar | WASD ou setas (Shift corre) | polegar esquerdo |
-| Olhar à volta | arrastar | polegar direito |
+| Olhar à volta | mexer o rato (Esc solta-o, um clique volta a prendê-lo) | polegar direito |
 | Aproximar | roda do rato | dois dedos |
 | Fazer coisas | E, ou 2, 3, 4… | botões em baixo |
 | Mochila, oficina, diário, mapa, guarda-roupa | B, C, J, M, G | botões em cima |

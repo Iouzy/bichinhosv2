@@ -23,20 +23,23 @@ export async function openCloud(host = globalThis.claude) {
     };
     const found = await within(open(), WAIT);
     if (!found) return null;
-    let busy = false;
+    let busy = null;
     let last = 0;
     return {
       text: found.text,
       async store(save, now = false) {
-        if (busy || (!now && Date.now() - last < EVERY)) return;
-        busy = true;
+        if (!now && (busy || Date.now() - last < EVERY)) return;
+        await busy;
+        let done;
+        busy = new Promise((yes) => (done = yes));
         last = Date.now();
         try {
           await found.doc.set({ save: JSON.stringify(save) });
         } catch {
           // fica a gravação do browser; tenta-se outra vez na próxima
         }
-        busy = false;
+        busy = null;
+        done();
       },
     };
   } catch {

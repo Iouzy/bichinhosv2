@@ -13,6 +13,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--mar); 
 [hidden] { display: none !important; }
 #palco { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+#palco.a-olhar { cursor: none; }
 #ui button { font: inherit; color: inherit; border: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 #ui button:disabled { opacity: 0.45; cursor: default; }
 #ui :focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; }
@@ -151,6 +152,7 @@ input { font: 650 20px var(--titulo); padding: 12px 14px; border: 2px solid var(
 .mapa { width: 100%; border-radius: 16px; display: block; }
 .legenda { font-size: 14px; text-align: center; }
 .opcoes { display: grid; gap: 12px; }
+#ui .botao.perigo { background: #b3261e; color: #fff; }
 fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 legend { font: 700 15px var(--titulo); padding: 0 0 6px; }
 #ui .cor { width: 44px; height: 44px; border-radius: 50%; }

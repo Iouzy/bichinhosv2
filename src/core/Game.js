@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createPace } from './pace.js';
 import { createEvents } from './events.js';
 import { createClock } from './clock.js';
-import { writeSave } from './save.js';
+import { newSave, writeSave } from './save.js';
 import { FollowCamera } from './FollowCamera.js';
 import { Input } from './Input.js';
 import { createWorld } from '../world/index.js';
@@ -151,6 +151,7 @@ export class Game {
   /** Sai do ecrã de título e começa a jogar. */
   begin() {
     this.waiting = false;
+    this.input.lock();
     this.uiRoot.hidden = false;
     this.camera.clearViewOffset();
     // Da primeira vez chega-se virado para a caixa, com a casa logo atrás dela.
@@ -164,6 +165,7 @@ export class Game {
 
   /** Avança o jogo `dt` segundos, sem desenhar. */
   step(dt) {
+    this.input.update(dt);
     if (this.waiting) {
       this.cam.showcase(dt, this.portrait(), this.world);
       this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
@@ -268,6 +270,13 @@ export class Game {
     writeSave(save);
     await this.cloud?.store(save, true);
     location.reload();
+  }
+
+  /** Apaga tudo e começa do princípio. Só ficam os gráficos escolhidos, que são do aparelho. */
+  async eraseAll() {
+    this.visits.close();
+    this.photos.forget();
+    await this.replaceSave({ ...newSave(), quality: this.save.quality, fresh: true });
   }
 
   persist(leaving = false) {

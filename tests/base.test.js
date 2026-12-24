@@ -342,3 +342,13 @@ test('os dias especiais contam até à próxima vez, mesmo a 29 de fevereiro', (
   assert.deepEqual([monthDay('1999-02-29'), monthDay('02-29'), monthDay('2026-13-01'), monthDay('2026-04-31'), monthDay('')], ['02-29', '02-29', null, null, null]);
   assert.deepEqual([daysUntil('12-24', '2026-12-24'), daysUntil('12-23', '2026-12-24'), daysUntil('01-01', '2026-12-31'), daysUntil('02-29', '2027-02-28')], [0, 364, 1, 1]);
 });
+
+test('ao sair, a gravação na conta espera pela que ainda vai a meio e fica a última', async () => {
+  const { openCloud } = await import('../src/core/cloud.js');
+  const written = [];
+  const doc = { get: async () => ({ exists: false }), set: (d) => new Promise((yes) => setTimeout(() => (written.push(JSON.parse(d.save).n), yes()), 20)) };
+  const cloud = await openCloud({ use: async (what) => (what === 'db' ? { doc: () => doc } : { id: async () => 'eu' }) });
+  cloud.store({ n: 1 });
+  await cloud.store({ n: 2 }, true);
+  assert.deepEqual(written, [1, 2]);
+});
