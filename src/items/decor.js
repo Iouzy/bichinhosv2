@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { bake } from '../player/bake.js';
+import { BUILD_FURNITURE, FURNITURE } from './furniture.js';
 import { makeYarnBall } from '../quests/YarnTrail.js';
 
 /** Coisas que se constroem e se põem onde se quiser. `r` é o raio que ocupam e `special` o que só se faz na bancada do Xavier. */
@@ -6,10 +8,11 @@ export const DECOR = {
   caminha: { name: 'Caminha fofa', icon: '🛏️', cost: { madeira: 3, flor: 3 }, r: 0.6, text: 'Para uma sesta ao sol' },
   arranhador: { name: 'Arranhador', icon: '🐾', cost: { madeira: 4 }, r: 0.45, text: 'As unhas agradecem' },
   casota: { name: 'Casota', icon: '🏡', special: true, cost: { madeira: 8, concha: 2 }, r: 0.95, text: 'Um telhado só para bichos' },
-  banco: { name: 'Banco', icon: '🪑', cost: { madeira: 4 }, r: 0.75, text: 'Para ver o mar' },
+  banco: { name: 'Banco', icon: '🪑', cost: { madeira: 4 }, r: 0.75, seat: { y: 0.5, z: 0 }, text: 'Para ver o mar' },
   lanterna: { name: 'Lanterna', icon: '🏮', special: true, cost: { madeira: 2, concha: 3 }, r: 0.3, text: 'Acende-se ao anoitecer' },
   vaso: { name: 'Vaso de flores', icon: '🪴', cost: { flor: 5 }, r: 0.35, text: 'Cor à porta de casa' },
   novelao: { name: 'Novelo gigante', icon: '🧶', special: true, cost: { novelo: 2, madeira: 2 }, r: 0.8, text: 'O orgulho da ilha' },
+  ...FURNITURE,
 };
 
 const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
@@ -23,6 +26,7 @@ function part(parent, geo, material, x = 0, y = 0, z = 0) {
 }
 
 const BUILD = {
+  ...BUILD_FURNITURE,
   caminha(g) {
     part(g, new THREE.TorusGeometry(0.42, 0.15, 14, 32).rotateX(Math.PI / 2), mat('#2aa1a8'), 0, 0.15);
     part(g, new THREE.SphereGeometry(0.42, 24, 12).scale(1, 0.3, 1), mat('#fff1d6'), 0, 0.12);
@@ -80,7 +84,8 @@ const BUILD = {
 export function buildDecor(type) {
   const g = new THREE.Group();
   BUILD[type](g);
-  return g;
+  // Um móvel são dezenas de peças: junta-se tudo, menos o que se acende.
+  return FURNITURE[type] && !FURNITURE[type].glow ? bake(g) : g;
 }
 
 export function createDecor(game) {
@@ -104,6 +109,7 @@ export function createDecor(game) {
   world.resolve = (pos, radius) => {
     resolveWorld(pos, radius);
     for (const { item, r } of list) {
+      if (DECOR[item.type].flat) continue;
       const dx = pos.x - item.x;
       const dz = pos.z - item.z;
       const d = Math.hypot(dx, dz);
@@ -116,13 +122,14 @@ export function createDecor(game) {
   };
 
   const probe = new THREE.Vector3();
-  function fits(x, z, r) {
+  function fits(x, z, r, flat) {
+    if (flat) return !world.isWater(x, z);
     if (world.isWater(x, z)) return false;
     world.resolve(probe.set(x, 0, z), r * 0.8);
     return Math.hypot(probe.x - x, probe.z - z) < 0.02;
   }
 
-  const canPay = (type) => Object.entries(DECOR[type].cost).every(([k, n]) => game.bag.count(k) >= n);
+  const canPay = (type) => Object.entries(DECOR[type].cost).every(([k, n]) => (k === 'moedas' ? game.save.coins : game.bag.count(k)) >= n);
 
   function clearGhost() {
     if (ghost) group.remove(ghost.object);
@@ -146,7 +153,7 @@ export function createDecor(game) {
   function confirm() {
     const { type, object, yaw, moving } = ghost;
     if (!ghost.ok) return game.notify('Aqui não cabe. Experimenta um pouco mais ao lado.');
-    if (!moving) for (const [k, n] of Object.entries(DECOR[type].cost)) game.bag.take(k, n);
+    if (!moving) for (const [k, n] of Object.entries(DECOR[type].cost)) k === 'moedas' ? game.addCoins(-n) : game.bag.take(k, n);
     const item = { type, x: object.position.x, z: object.position.z, yaw };
     clearGhost();
     saved.push(item);
@@ -192,8 +199,14 @@ export function createDecor(game) {
           { id: 'cancelar', label: 'Cancelar', icon: '✖️', run: cancel },
         ];
       }
-      const entry = list.find((d) => Math.hypot(d.item.x - pos.x, d.item.z - pos.z) < d.r + 0.8);
-      return entry ? [{ id: 'mudar', label: `Mudar ${DECOR[entry.item.type].name.toLowerCase()}`, icon: '✋', run: () => move(entry) }] : [];
+      const far = (d) => Math.hypot(d.item.x - pos.x, d.item.z - pos.z) - d.r;
+      const entry = list.filter((d) => far(d) < (DECOR[d.item.type].flat ? 0 : 0.8)).sort((a, b) => !!DECOR[a.item.type].flat - !!DECOR[b.item.type].flat || far(a) - far(b))[0];
+      if (!entry) return [];
+      const out = [];
+      const { seat, name } = DECOR[entry.item.type];
+      if (seat) out.push({ id: 'sentar', label: 'Sentar', icon: '🪑', run: () => game.player.sit({ ...entry.item, seat }) });
+      out.push({ id: 'mudar', label: `Mudar ${name.toLowerCase()}`, icon: '✋', run: () => move(entry) });
+      return out;
     },
     update() {
       const dark = game.clock.hour < 6.5 || game.clock.hour > 18.5;
@@ -205,7 +218,7 @@ export function createDecor(game) {
       const z = p.z + Math.cos(game.player.yaw) * (r + 1.1);
       ghost.object.position.set(x, world.heightAt(x, z), z);
       ghost.object.rotation.y = ghost.yaw;
-      ghost.ok = fits(x, z, r);
+      ghost.ok = fits(x, z, DECOR[ghost.type].home ? r * 0.8 : r, DECOR[ghost.type].flat);
       ghost.object.traverse((o) => o.material?.emissive?.set(ghost.ok ? '#000000' : '#b00020'));
     },
   };

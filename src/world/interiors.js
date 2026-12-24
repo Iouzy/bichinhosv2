@@ -13,6 +13,25 @@ const WOOD = '#a9774b';
 const WOOD_DARK = '#6d4730';
 const CREAM = '#fff3dc';
 
+const tint = (color, k) => `#${new THREE.Color(color).lerp(new THREE.Color('#ffffff'), k).getHexString()}`;
+
+/** Desenho do papel de parede, por cima de uma parede com `width` de largo. */
+function wallpaper(b, width, { pattern, second }) {
+  if (pattern === 'lambrim') {
+    b.box(width, 0.95, 0.02, second, { y: 0.55, z: 0.005 });
+    b.box(width, 0.08, 0.06, WOOD_DARK, { y: 1.05, z: 0.015 });
+    const n = Math.round(width / 0.45);
+    for (let i = 1; i < n; i++) b.box(0.02, 0.8, 0.02, WOOD_DARK, { x: -width / 2 + (i * width) / n, y: 0.6, z: 0.012 });
+    return;
+  }
+  const n = Math.round(width / 0.5);
+  for (let i = 0; i < n; i++) {
+    const x = -width / 2 + ((i + 0.5) * width) / n;
+    if (pattern === 'riscas') b.box(0.2, HEIGHT - 0.28, 0.01, second, { x, y: HEIGHT / 2 + 0.06, z: 0.004 });
+    if (pattern === 'bolinhas') for (let j = 0; j < 6; j++) b.add(new THREE.CircleGeometry(0.075, 16), second, { x: x + (j % 2 ? 0.125 : -0.125), y: 0.42 + j * 0.45, z: 0.008 });
+  }
+}
+
 /* ---------- Peças de mobília. `b` já está na origem certa; +z aponta para o meio da sala. ---------- */
 
 function rug(b, r, colors, options = {}) {
@@ -174,7 +193,7 @@ const ROOMS = {
         b.lathe([[0.09, 1.37], [0.12, 1.5], [0.05, 1.66]], '#4d9ea8', { x: -0.55, z: 0.4 });
       });
       wall(WEST, (b) => {
-        bed(b, { x: 1.9, blanket: '#e8685f', stripe: '#ffd9a0' });
+        bed(b, { x: 1.9, blanket: this.style?.bed ?? '#e8685f', stripe: '#ffd9a0' });
         roundWindow(b, { x: 0.2 });
         // Espelho de corpo inteiro.
         b.add(new THREE.CircleGeometry(0.5, 32), '#dff3f5', { x: -1.5, y: 1.15, z: 0.24, s: [0.85, 1.9, 1] });
@@ -198,7 +217,8 @@ const ROOMS = {
         roundWindow(b, { x: 1.6 });
       });
       inside((b) => {
-        rug(b, 1.75, ['#c9405a', '#f7dcc2', '#e8685f', '#f7dcc2', '#f0a04b']);
+        const main = this.style?.rug ?? '#c9405a';
+        rug(b, 1.75, [main, '#f7dcc2', tint(main, 0.25), '#f7dcc2', tint(main, 0.5)]);
         armchair(b, { x: 1.9, z: -3.2, ry: -0.5, color: '#4d8f9c', top: '#8cc7cc' });
         // Torre do gato: um pilar de corda com poleiros.
         b.box(0.95, 0.1, 0.95, WOOD, { x: 4.1, y: 0.05, z: 3.2 });
@@ -546,6 +566,7 @@ export function createInteriors() {
       };
       const panel = (width) => (b) => {
         b.box(width, HEIGHT, 0.12, def.wall[0], { y: HEIGHT / 2, z: -0.06, top: def.wall[1] });
+        if (def.style) wallpaper(b, width, def.style);
         b.box(width, 0.2, 0.18, WOOD_DARK, { y: 0.1, z: -0.03 });
         b.box(width, 0.14, 0.24, WOOD, { y: HEIGHT, z: -0.06 });
       };
@@ -592,6 +613,18 @@ export function createInteriors() {
           finish(b, holder);
         },
       });
+    };
+
+    /** Muda as cores. A sala volta a montar-se da próxima vez que for desenhada. */
+    room.restyle = (style) => {
+      def.style = style;
+      def.wall = [style.wall, tint(style.wall, 0.3)];
+      def.floor = style.floor;
+      root.traverse((o) => o.geometry?.dispose());
+      root.clear();
+      room.walls = [];
+      room.spinning = [];
+      room.built = false;
     };
 
     const [place, yaw, distance] = OUTSIDE[id];

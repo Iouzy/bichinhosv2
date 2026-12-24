@@ -30,6 +30,25 @@ export class Player {
     this.yaw = Math.atan2(x - this.position.x, z - this.position.z);
   }
 
+  /** Senta-se num móvel, virado para onde ele está virado. Levanta-se ao andar. */
+  sit({ x, z, yaw, seat }) {
+    this.seat = seat;
+    this.back = { x: this.position.x, z: this.position.z };
+    this.yaw = this.object.rotation.y = yaw;
+    this.velocity.set(0, 0, 0);
+    this.position.set(x + Math.sin(yaw) * seat.z, this.game.world.heightAt(x, z), z + Math.cos(yaw) * seat.z);
+    this.person.speed = 0;
+    this.person.sit(seat.y);
+  }
+
+  stand() {
+    if (!this.seat) return;
+    this.seat = null;
+    this.position.x = this.back.x;
+    this.position.z = this.back.z;
+    this.person.stop();
+  }
+
   setLook(look) {
     this.game.save.look = look;
     this.person.setLook(look);
@@ -37,6 +56,8 @@ export class Player {
 
   update(dt, move, camYaw) {
     const { world } = this.game;
+    if (this.seat && !move.x && !move.z) return this.person.animate(dt);
+    this.stand();
     if (move.x || move.z) this.person.stop();
     const max = move.run ? RUN : WALK;
     const wantX = (move.x * Math.cos(camYaw) + move.z * Math.sin(camYaw)) * max;
