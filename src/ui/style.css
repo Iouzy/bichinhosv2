@@ -167,9 +167,11 @@ input[type='range'] { width: 100%; min-width: 0; padding: 0; border: 0; backgrou
 .livre { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: conic-gradient(#f2545b, #ffb627, #46a758, #3f8fd6, #7b5ea7, #f2545b); }
 .livre input { width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; cursor: pointer; }
 .livre:focus-within { outline: 3px solid var(--sol); outline-offset: 2px; }
-.conjunto { display: flex; gap: 8px; align-items: center; }
-.conjunto .amostra { display: flex; flex: 1; height: 44px; border-radius: 12px; overflow: hidden; }
-.conjunto .amostra i { flex: 1; }
+.montra { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.conjunto { position: relative; }
+#ui .vestuario { display: grid; gap: 4px; width: 100%; height: 100%; align-content: start; justify-items: center; padding: 0 5px 8px; border-radius: 14px; background: #dcefec; overflow: hidden; font-size: 14px; line-height: 1.2; white-space: normal; }
+.retrato { width: calc(100% + 10px); margin: 0 -5px; height: auto; aspect-ratio: 15 / 22; background: #dcefec; }
+#ui .conjunto .fechar { position: absolute; top: 0; right: 0; }
 @media (orientation: portrait) {
   .janela:has(.aspeto, .decorar) { place-items: end stretch; padding: 0; }
   .folha:has(.aspeto, .decorar) { width: 100%; height: 54vh; border-radius: 20px 20px 0 0; }

@@ -324,3 +324,12 @@ test('a resolução baixa só quando adianta', () => {
   run(capped, () => 1 / 30, 20);
   assert.equal(capped.scale, 1);
 });
+
+test('os conjuntos guardados numa visita juntam-se aos que já havia', () => {
+  const own = newSave();
+  own.outfits = [{ from: 'Ana' }];
+  const save = visitSave(own, { island: { decor: [], home: {}, clock: { day: 1, hour: 9 }, guesthouse: {}, chapter: 1, found: [] } });
+  save.outfits.push({ from: 'Rui' });
+  bringHome(own, save);
+  assert.deepEqual(own.outfits.map((o) => o.from), ['Ana', 'Rui']);
+});
