@@ -20,7 +20,7 @@ export const CHOICES = {
     name: 'Penteado',
     options: {
       careca: 'Sem cabelo', rapado: 'Rapado', curto: 'Curto', espetado: 'Espetado', risca: 'Risca ao lado', ondas: 'Ondas', bob: 'Pelo queixo', comprido: 'Comprido', rabo: 'Rabo de cavalo',
-      carrapito: 'Carrapito', dois: 'Dois carrapitos', trancas: 'Tranças', caracois: 'Caracóis', afro: 'Afro', rastas: 'Rastas',
+      carrapito: 'Carrapito', dois: 'Dois carrapitos', trancas: 'Tranças', caracois: 'Caracóis', afro: 'Afro', estrela: 'Ondas de cinema', colmeia: 'Colmeia', permanente: 'Permanente', rastas: 'Rastas',
     },
   },
   fringe: { name: 'Franja', options: { nenhuma: 'Nenhuma', madeixas: 'Madeixas', reta: 'Reta', lado: 'Para o lado', cortina: 'Cortina' } },
@@ -39,22 +39,22 @@ export const TINTS = {
 const none = 'nenhum';
 /** Peças de roupa por lugar. */
 export const SLOTS = {
-  top: { name: 'Parte de cima', options: { tshirt: 'T-shirt', manga: 'Camisola', camisa: 'Camisa', alcas: 'Alças', gola: 'Gola alta', capuz: 'Camisola com capuz', curtinho: 'Top curto' } },
-  bottom: { name: 'Parte de baixo', options: { calcas: 'Calças', largas: 'Calças largas', calcoes: 'Calções', saia: 'Saia curta', saiaMidi: 'Saia rodada', saiaLonga: 'Saia comprida', justas: 'Leggings', tutu: 'Tutu', kilt: 'Kilt' } },
-  dress: { name: 'Vestidos e macacões', options: { [none]: 'Nenhum', curto: 'Vestido curto', rodado: 'Vestido rodado', comprido: 'Vestido comprido', baile: 'Vestido de baile', sereia: 'Vestido sereia', folhos: 'Vestido de folhos', quimono: 'Quimono', macacao: 'Macacão', jardineiras: 'Jardineiras' } },
-  coat: { name: 'Casacos', options: { [none]: 'Nenhum', casaco: 'Casaco', gabardina: 'Gabardina', colete: 'Colete', blazer: 'Blazer' } },
-  shoes: { name: 'Calçado', options: { tenis: 'Ténis', galochas: 'Galochas', botas: 'Botas', saltos: 'Saltos altos', cunha: 'Botins de salto', sabrinas: 'Sabrinas', sapatos: 'Sapatos', sandalias: 'Sandálias', plataformas: 'Plataformas', altas: 'Botas altas', pantufas: 'Pantufas de coelho', descalco: 'Pés descalços' } },
+  top: { name: 'Parte de cima', options: { tshirt: 'T-shirt', manga: 'Camisola', camisa: 'Camisa', alcas: 'Alças', gola: 'Gola alta', capuz: 'Camisola com capuz', curtinho: 'Top curto', croche: 'Top de croché', folgada: 'Camisola folgada' } },
+  bottom: { name: 'Parte de baixo', options: { calcas: 'Calças', largas: 'Calças largas', calcoes: 'Calções', saia: 'Saia curta', saiaMidi: 'Saia rodada', saiaLonga: 'Saia comprida', justas: 'Leggings', tutu: 'Tutu', kilt: 'Kilt', evase: 'Calças à boca de sino', ganga: 'Ganga de cintura subida' } },
+  dress: { name: 'Vestidos e macacões', options: { [none]: 'Nenhum', curto: 'Vestido curto', rodado: 'Vestido rodado', comprido: 'Vestido comprido', baile: 'Vestido de baile', sereia: 'Vestido sereia', folhos: 'Vestido de folhos', quimono: 'Quimono', cha: 'Vestido de chá', cetim: 'Vestido de cetim', renda: 'Vestido de renda', baileRetro: 'Vestido de gala anos 80', macacao: 'Macacão', jardineiras: 'Jardineiras' } },
+  coat: { name: 'Casacos', options: { [none]: 'Nenhum', casaco: 'Casaco', gabardina: 'Gabardina', colete: 'Colete', blazer: 'Blazer', blusao: 'Blusão de ganga', cabedal: 'Casaco de cabedal', pelinho: 'Casaco de pelo falso' } },
+  shoes: { name: 'Calçado', options: { tenis: 'Ténis', galochas: 'Galochas', botas: 'Botas', saltos: 'Saltos altos', cunha: 'Botins de salto', sabrinas: 'Sabrinas', sapatos: 'Sapatos', sandalias: 'Sandálias', plataformas: 'Plataformas', altas: 'Botas altas', pantufas: 'Pantufas de coelho', boneca: 'Sapatos de boneca', patins: 'Patins', descalco: 'Pés descalços' } },
   socks: { name: 'Meias', options: { [none]: 'Nenhumas', curtas: 'Curtas', joelho: 'Pelo joelho', collants: 'Collants' } },
   gloves: { name: 'Luvas', options: { [none]: 'Nenhumas', curtas: 'Curtas', compridas: 'Compridas', pulseiras: 'Pulseiras' } },
   bag: { name: 'Malas', options: { [none]: 'Nenhuma', mao: 'Mala de mão', tiracolo: 'A tiracolo', cesto: 'Cestinho' } },
-  hat: { name: 'Chapéus', options: { [none]: 'Nenhum', palha: 'Palha', gorro: 'Gorro', bone: 'Boné', boina: 'Boina', cartola: 'Cartola', bruxa: 'Mago', cozinha: 'Cozinha', flores: 'Coroa de flores', laco: 'Laço', orelhas: 'Orelhas de gato', coroa: 'Coroa', vaqueiro: 'Vaqueiro', coco: 'Coco', coelho: 'Orelhas de coelho', tiara: 'Tiara', fones: 'Auscultadores', natal: 'Gorro de Natal' } },
-  glasses: { name: 'Óculos', options: { [none]: 'Nenhuns', redondos: 'Redondos', quadrados: 'Quadrados', sol: 'De sol', coracao: 'Corações' } },
-  neck: { name: 'Pescoço', options: { [none]: 'Nada', cachecol: 'Cachecol', gravata: 'Gravata', laco: 'Laço', colar: 'Colar', lenco: 'Lenço' } },
-  ears: { name: 'Brincos', options: { [none]: 'Nenhuns', perolas: 'Pérolas', argolas: 'Argolas', estrelas: 'Estrelas' } },
+  hat: { name: 'Chapéus', options: { [none]: 'Nenhum', palha: 'Palha', gorro: 'Gorro', bone: 'Boné', boina: 'Boina', cartola: 'Cartola', bruxa: 'Mago', cozinha: 'Cozinha', flores: 'Coroa de flores', laco: 'Laço', orelhas: 'Orelhas de gato', coroa: 'Coroa', vaqueiro: 'Vaqueiro', coco: 'Coco', coelho: 'Orelhas de coelho', tiara: 'Tiara', fones: 'Auscultadores', natal: 'Gorro de Natal', lencoCabeca: 'Lenço na cabeça', bandolete: 'Bandolete', rosas: 'Coroa de rosas', abaLarga: 'Aba larga' } },
+  glasses: { name: 'Óculos', options: { [none]: 'Nenhuns', redondos: 'Redondos', quadrados: 'Quadrados', sol: 'De sol', coracao: 'Corações', gato: 'Olho de gato', redondosSol: 'Redondos de sol' } },
+  neck: { name: 'Pescoço', options: { [none]: 'Nada', cachecol: 'Cachecol', gravata: 'Gravata', laco: 'Laço', colar: 'Colar', lenco: 'Lenço', perolas: 'Pérolas', gargantilha: 'Gargantilha', medalhao: 'Medalhão' } },
+  ears: { name: 'Brincos', options: { [none]: 'Nenhuns', perolas: 'Pérolas', argolas: 'Argolas', estrelas: 'Estrelas', gotas: 'Gotas', coracoes: 'Corações' } },
   back: { name: 'Costas', options: { [none]: 'Nada', mochila: 'Mochila', capa: 'Capa', asas: 'Asas' } },
 };
 
-export const PATTERNS = { liso: 'Liso', riscas: 'Riscas', bolinhas: 'Bolinhas', xadrez: 'Xadrez', flores: 'Flores', coracoes: 'Corações', estrelas: 'Estrelas' };
+export const PATTERNS = { liso: 'Liso', riscas: 'Riscas', bolinhas: 'Bolinhas', xadrez: 'Xadrez', flores: 'Flores', coracoes: 'Corações', estrelas: 'Estrelas', rosas: 'Rosas', cerejas: 'Cerejas', luas: 'Luas', arcade: 'Anos 80', leopardo: 'Leopardo' };
 /** Lugares onde o padrão se vê. */
 export const PATTERNED = ['top', 'bottom', 'dress', 'coat', 'hat', 'neck', 'back', 'socks'];
 export const CLOTH_COLORS = ['#fff4e2', '#ffb627', '#f08a3c', '#e4572e', '#d8454c', '#f28fa5', '#c74b8b', '#7b5ea7', '#27476e', '#3f8fd6', '#2aa1a8', '#4b8f6b', '#a5c94f', '#8a5a3a', '#8f979c', '#24262e'];
@@ -83,6 +83,18 @@ export const PRESETS = {
 };
 export const DEFAULT_LOOK = PRESETS.mulher.look;
 
+/** Conjuntos completos com ar antigo. Mudam a roupa e o penteado, nunca o corpo nem a cara. */
+const nothing = { coat: wear(none), hat: wear(none), glasses: wear(none), neck: wear(none), ears: wear(none), back: wear(none), socks: wear(none), gloves: wear(none), bag: wear(none), dress: wear(none) };
+export const STYLES = {
+  cha: { name: 'Tarde de verão', icon: '🌹', look: { ...nothing, hairStyle: 'estrela', fringe: 'lado', dress: wear('cha', '#fff4e2', '#d8454c', 'rosas'), shoes: wear('boneca', '#d8454c', '#24262e'), hat: wear('rosas', '#d8454c', '#f28fa5'), neck: wear('perolas', '#fff4e2'), ears: wear('perolas', '#fff4e2') } },
+  estrada: { name: 'Estrada fora', icon: '🚗', look: { ...nothing, hairStyle: 'estrela', fringe: 'cortina', top: wear('curtinho', '#fff4e2', '#d8454c'), bottom: wear('ganga', '#5f86b3', '#fff4e2'), coat: wear('blusao', '#7ba0c9', '#fff4e2'), shoes: wear('tenis', '#d8454c', '#fff4e2'), glasses: wear('coracao', '#d8454c'), ears: wear('argolas', '#ffc94d') } },
+  cinema: { name: 'Noite de estreia', icon: '🎬', look: { ...nothing, hairStyle: 'estrela', fringe: 'lado', dress: wear('cetim', '#8f1f35', '#24262e'), coat: wear('pelinho', '#fff4e2', '#fff4e2'), shoes: wear('saltos', '#24262e', '#24262e'), gloves: wear('compridas', '#24262e', '#ffc94d'), neck: wear('perolas', '#fff4e2'), ears: wear('gotas', '#ffc94d') } },
+  baile80: { name: 'Baile de 1986', icon: '🪩', look: { ...nothing, hairStyle: 'permanente', fringe: 'madeixas', dress: wear('baileRetro', '#c74b8b', '#7b5ea7'), shoes: wear('saltos', '#c74b8b', '#c74b8b'), gloves: wear('curtas', '#24262e', '#c74b8b'), ears: wear('estrelas', '#ffc94d') } },
+  noventa: { name: 'Cassete de 1995', icon: '📼', look: { ...nothing, hairStyle: 'bob', fringe: 'nenhuma', dress: wear('cetim', '#24262e', '#8f979c', 'flores'), coat: wear('casaco', '#8a5a3a', '#6b3f2a'), shoes: wear('botas', '#24262e'), socks: wear('curtas', '#fff4e2', '#fff4e2'), neck: wear('gargantilha', '#24262e', '#ffc94d'), glasses: wear('redondosSol', '#24262e') } },
+  patins: { name: 'Pista de patins', icon: '🛼', look: { ...nothing, hairStyle: 'rabo', fringe: 'madeixas', top: wear('folgada', '#2aa1a8', '#f28fa5', 'arcade'), bottom: wear('justas', '#c74b8b'), shoes: wear('patins', '#fff4e2', '#d8454c'), socks: wear('joelho', '#fff4e2', '#d8454c'), hat: wear('bandolete', '#ffb627') } },
+  motard: { name: 'Jaqueta e brilhantina', icon: '🏍️', look: { ...nothing, hairStyle: 'risca', fringe: 'nenhuma', top: wear('tshirt', '#fff4e2'), bottom: wear('ganga', '#3d5f8c', '#fff4e2'), coat: wear('cabedal', '#24262e', '#8f979c'), shoes: wear('botas', '#24262e'), glasses: wear('sol', '#24262e') } },
+  discoteca: { name: 'Febre de sábado', icon: '🕺', look: { ...nothing, hairStyle: 'ondas', fringe: 'nenhuma', top: wear('camisa', '#e4572e', '#ffb627', 'arcade'), bottom: wear('evase', '#fff4e2'), coat: wear('colete', '#fff4e2'), shoes: wear('sapatos', '#fff4e2', '#8a5a3a'), neck: wear('medalhao', '#ffc94d') } },
+};
 const isColor = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 
 /** Completa e corrige um aspeto guardado. Nunca lança erros. */

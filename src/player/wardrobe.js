@@ -96,6 +96,23 @@ const TOP = {
     put(rig.spine, new THREE.CapsuleGeometry(0.036, 0.085, 4, 14).rotateZ(Math.PI / 2).scale(1, 1, 0.3), trim, 0, 0.095, m.front(0.095, 0.024));
     for (const s of [-1, 1]) put(rig.spine, new THREE.CapsuleGeometry(0.005, 0.07, 3, 8), trim, s * 0.03, 0.345, m.front(0.33, 0.03));
   },
+  croche(rig, it, cloth) {
+    const { m } = rig;
+    put(rig.spine, torsoShell(m, 0.17, 0.33, 0.012), cloth);
+    for (const y of [0.18, 0.215, 0.25]) put(rig.spine, ring(m.radius(y) + 0.012, 0.007).scale(1, 1, m.flat), plain(it.color2), 0, y);
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      put(rig.spine, ball(0.014, 8, 6), plain(it.color2), Math.sin(a) * (m.radius(0.17) + 0.014), 0.163, Math.cos(a) * (m.radius(0.17) + 0.014) * m.flat);
+    }
+    for (const s of [-1, 1]) put(rig.spine, new THREE.TorusGeometry(0.093, 0.008, 8, 20, Math.PI).rotateY(Math.PI / 2), plain(it.color), s * m.shoulder * 0.5, 0.32, 0).scale.set(1, 0.95, (m.chest * m.flat) / 0.1);
+  },
+  folgada(rig, it, cloth) {
+    const { m } = rig;
+    put(rig.spine, torsoShell(m, -0.04, 0.39, 0.036), cloth);
+    put(rig.spine, ring(m.radius(-0.03) + 0.026, 0.017).scale(1, 1, m.flat), plain(it.color2), 0, -0.035);
+    put(rig.spine, ring(m.shoulder * 0.74, 0.014).scale(1, 1, 0.8), plain(it.color2), 0, 0.388).rotation.z = 0.12;
+    sleeves(rig, cloth, 1.7, 0.03);
+  },
   curtinho(rig, it, cloth) {
     const { m } = rig;
     put(rig.spine, torsoShell(m, 0.18, 0.385, 0.012), cloth);
@@ -109,6 +126,20 @@ const BOTTOM = {
   largas: (rig, it, cloth) => legs(rig, cloth, 2.08, 0.017, 0.045),
   calcoes: (rig, it, cloth) => legs(rig, cloth, 0.68, 0.016),
   justas: (rig, it, cloth) => legs(rig, cloth, 1.98, 0.006),
+  evase(rig, it, cloth) {
+    legs(rig, cloth, 1.2, 0.009);
+    if (rig.tuck) return;
+    const { m } = rig;
+    for (const { knee } of rig.legs) put(knee, lathe([[m.kneeR + 0.012, 0.0], [m.kneeR + 0.014, -0.08], [m.ankleR + 0.05, -0.2], [0.125, -m.shin - 0.035]], { seg: 24 }), fabric(it, 4, 3, DOUBLE));
+  },
+  ganga(rig, it, cloth) {
+    const { m } = rig;
+    legs(rig, cloth, 1.85, 0.014, 0.008);
+    put(rig.spine, torsoShell(m, 0.08, 0.185, 0.015), cloth);
+    put(rig.spine, ring(m.radius(0.175) + 0.013, 0.012).scale(1, 1, m.flat), plain('#6b3f2a', 0.5), 0, 0.172);
+    put(rig.spine, new THREE.TorusGeometry(0.018, 0.005, 6, 4).rotateZ(Math.PI / 4), plain('#ffc94d', 0.3), 0, 0.172, m.front(0.172, 0.03));
+    if (!rig.tuck) for (const { knee } of rig.legs) put(knee, ring(0.07, 0.013, 22), plain(it.color2), 0, -m.shin * 0.85);
+  },
   tutu(rig, it) {
     legs(rig, plain(it.color), 0.3, 0.008);
     for (const [y, spread, color] of [[0.03, 0.2, it.color2], [0.0, 0.225, it.color], [-0.03, 0.2, it.color2]]) {
@@ -154,6 +185,67 @@ const DRESS = {
     frill.castShadow = false;
     const g = skirt(rig, it, 0.82, 0.34, { folds: 10, depth: 0.055 });
     put(g, pleats([[rig.m.waist + 0.03, 0.005], [rig.m.hip + 0.13, -0.16], [rig.m.hip + 0.235, -0.34]], { folds: 10, depth: 0.06, flat: 0.9 }), plain(it.color2, 0.8, DOUBLE));
+  },
+  cha(rig, it, cloth) {
+    const { m } = rig;
+    // Decote em coração, alças largas e saia de roda com combinação
+    put(rig.spine, torsoShell(m, 0.1, 0.33, 0.013), cloth);
+    for (const s of [-1, 1]) {
+      put(rig.spine, ball(1, 18, 12).scale(m.chest * 0.45, 0.034, 0.02), cloth, s * m.chest * 0.42, 0.322, m.front(0.315, -0.004));
+      put(rig.spine, new THREE.TorusGeometry(0.093, 0.016, 8, 20, Math.PI).rotateY(Math.PI / 2), plain(it.color2), s * m.shoulder * 0.62, 0.32, 0).scale.set(1.3, 0.95, (m.chest * m.flat) / 0.1);
+    }
+    const g = skirt(rig, it, 0.5, 0.24, { folds: 13, depth: 0.05 });
+    put(g, pleats([[m.hip + 0.2, -0.42], [m.hip + 0.235, -0.5], [m.hip + 0.25, -0.54]], { folds: 13, depth: 0.05, flat: 0.88 }), plain('#ffffff', 0.9, DOUBLE));
+    put(rig.spine, torsoShell(m, 0.105, 0.145, 0.02), plain(it.color2));
+    for (const s of [-1, 1]) put(rig.spine, new THREE.ConeGeometry(0.04, 0.075, 14).rotateZ(s * Math.PI / 2).scale(1, 1, 0.45), plain(it.color2), s * 0.036, 0.13, -m.radius(0.13) * m.flat - 0.035);
+  },
+  cetim(rig, it) {
+    const { m } = rig;
+    const satin = { ...DOUBLE, roughness: 0.32 };
+    put(rig.spine, torsoShell(m, 0.1, 0.315, 0.01), fabric(it, 5, 3, satin));
+    for (const s of [-1, 1]) put(rig.spine, new THREE.TorusGeometry(0.093, 0.0055, 8, 20, Math.PI).rotateY(Math.PI / 2), plain(it.color2, 0.4), s * m.shoulder * 0.5, 0.31, 0).scale.set(1, 1, (m.chest * m.flat) / 0.1);
+    put(rig.spine, ring(m.radius(0.312) + 0.011, 0.006).scale(1, 1, m.flat), plain(it.color2, 0.4), 0, 0.314);
+    const g = new THREE.Group();
+    g.position.y = 0.125;
+    rig.hips.add(g);
+    put(g, pleats([[m.radius(0.125) + 0.01, 0.01], [m.hip + 0.022, -0.13], [m.hip + 0.03, -0.36], [m.hip + 0.075, -0.64]], { folds: 7, depth: 0.05, flat: 0.88 }), fabric(it, 6, 4, satin));
+    put(g, pleats([[m.hip + 0.066, -0.62], [m.hip + 0.085, -0.672]], { folds: 16, depth: 0.05, flat: 0.88 }), plain(it.color2, 0.5, DOUBLE));
+    rig.swing.push({ part: g, amount: 0.05 });
+  },
+  renda(rig, it, cloth) {
+    const { m } = rig;
+    const lace = plain(it.color2, 0.9, DOUBLE);
+    bodice(rig, it, cloth);
+    put(rig.spine, pleats([[0.072, 0.42], [m.shoulder * 0.86, 0.385], [m.shoulder * 1.0, 0.335]], { folds: 16, depth: 0.05, flat: 0.86 }), lace);
+    for (const { shoulder, elbow } of rig.arms) {
+      put(shoulder, sleeve(m.armR + 0.012, m.elbowR + 0.018, m.upperArm), cloth);
+      put(elbow, pleats([[m.elbowR + 0.018, 0.01], [m.wristR + 0.045, -0.11], [m.wristR + 0.075, -0.17]], { folds: 7, depth: 0.09 }), lace);
+    }
+    const g = skirt(rig, it, 0.52, 0.12, { folds: 10, depth: 0.045 });
+    for (const [y, r] of [[-0.42, 0.115], [-0.56, 0.16]]) put(g, pleats([[m.hip + r - 0.02, y], [m.hip + r + 0.03, y - 0.12], [m.hip + r + 0.05, y - 0.2]], { folds: 18, depth: 0.05, flat: 0.88 }), lace);
+    put(rig.spine, ring(m.radius(0.125) + 0.02, 0.009).scale(1, 1, m.flat), plain('#8a5a3a'), 0, 0.125);
+  },
+  baileRetro(rig, it) {
+    const { m } = rig;
+    const satin = { ...DOUBLE, roughness: 0.35 };
+    const shine = plain(it.color2, 0.35, DOUBLE);
+    put(rig.spine, torsoShell(m, 0.1, 0.37, 0.013), fabric(it, 5, 3, satin));
+    for (const { shoulder } of rig.arms) {
+      put(shoulder, ball(m.armR * 2.35, 22, 16).scale(1, 0.92, 1), plain(it.color, 0.35), 0, -0.018);
+      put(shoulder, ring(m.armR + 0.02, 0.01, 20), shine, 0, -0.1);
+    }
+    const g = skirt(rig, it, 0.36, 0.26, { folds: 9, depth: 0.02 });
+    put(g, pleats([[m.hip + 0.283, -0.325], [m.hip + 0.32, -0.38], [m.hip + 0.34, -0.45]], { folds: 20, depth: 0.05, flat: 0.88 }), shine);
+    // O laço enorme na anca
+    const bow = new THREE.Group();
+    bow.position.set(m.hip * 0.75, 0.0, m.hip * 0.88 + 0.03);
+    bow.rotation.set(0, 0.5, -0.25);
+    g.add(bow);
+    for (const s of [-1, 1]) {
+      put(bow, new THREE.ConeGeometry(0.075, 0.13, 18).rotateZ(s * Math.PI / 2).scale(1, 1, 0.5), plain(it.color2, 0.35), s * 0.066);
+      put(bow, new THREE.CapsuleGeometry(0.025, 0.12, 4, 12).scale(1, 1, 0.35), plain(it.color2, 0.35), s * 0.045, -0.1).rotation.z = s * 0.35;
+    }
+    put(bow, ball(0.03), plain(it.color2, 0.35), 0, 0, 0.012);
   },
   sereia(rig, it, cloth) {
     const { m } = rig;
@@ -233,6 +325,56 @@ const COAT = {
     sleeves(rig, cloth, 1.9, 0.024);
     put(rig.spine, lathe([[0.068, 0.4], [0.098, 0.43], [0.085, 0.462]], { gap: 1.2 }), cloth);
   },
+  blusao(rig, it, cloth) {
+    const { m } = rig;
+    const seam = plain(it.color2);
+    put(rig.spine, torsoShell(m, 0.07, 0.408, 0.03, { gap: 0.7 }), cloth);
+    put(rig.spine, torsoShell(m, 0.05, 0.09, 0.034, { gap: 0.7 }), plain(it.color, 0.9, DOUBLE));
+    sleeves(rig, cloth, 1.85, 0.022);
+    put(rig.spine, lathe([[0.066, 0.4], [0.1, 0.425], [0.088, 0.452]], { gap: 1.1 }), plain(it.color, 0.9, DOUBLE));
+    for (const s of [-1, 1]) {
+      const x = s * m.chest * 0.6;
+      const pocket = put(rig.spine, new THREE.BoxGeometry(0.056, 0.03, 0.008), plain(it.color), x, 0.3, m.front(0.3, 0.028) * 0.86);
+      pocket.rotation.y = s * 0.55;
+      put(rig.spine, ball(0.007, 8, 6), plain('#ffc94d', 0.3), x, 0.293, m.front(0.3, 0.036) * 0.88);
+    }
+    for (const { elbow } of rig.arms) put(elbow, ring(m.wristR + 0.03, 0.01, 18), seam, 0, -m.foreArm * 0.83);
+  },
+  cabedal(rig, it) {
+    const { m } = rig;
+    const hide = plain(it.color, 0.3, DOUBLE);
+    const metal = () => plain(it.color2, 0.25, { metalness: 0.4 });
+    put(rig.spine, torsoShell(m, 0.05, 0.41, 0.03, { gap: 0.6 }), hide);
+    sleeves(rig, plain(it.color, 0.3), 1.9, 0.022);
+    for (const s of [-1, 1]) {
+      const lapel = put(rig.spine, new THREE.BoxGeometry(0.052, 0.13, 0.01), plain(it.color, 0.3), s * 0.06, 0.35, m.front(0.34, 0.034) * 0.96);
+      lapel.rotation.set(-0.15, s * 0.4, s * 0.45);
+      put(rig.spine, ball(0.007, 8, 6), metal(), s * 0.08, 0.325, m.front(0.33, 0.042) * 0.95);
+      put(rig.spine, new THREE.CapsuleGeometry(0.004, 0.26, 3, 6), metal(), s * 0.052, 0.17, m.front(0.17, 0.034) * 0.97);
+    }
+    put(rig.spine, torsoShell(m, 0.05, 0.085, 0.036, { gap: 0.5 }), hide);
+    put(rig.spine, new THREE.TorusGeometry(0.018, 0.005, 6, 4).rotateZ(Math.PI / 4), metal(), 0.055, 0.067, m.front(0.067, 0.044) * 0.96);
+    put(rig.spine, lathe([[0.066, 0.4], [0.092, 0.43], [0.08, 0.465]], { gap: 1.3 }), hide);
+  },
+  pelinho(rig, it, cloth) {
+    const { m } = rig;
+    const fluff = plain(it.color, 1);
+    put(rig.spine, torsoShell(m, 0.02, 0.4, 0.036, { gap: 0.8 }), cloth);
+    for (let row = 0; row < 7; row++) for (let i = 0; i < 17; i++) {
+      const y = 0.035 + row * 0.058;
+      const a = 0.45 + ((i + (row % 2) * 0.5) / 17) * (Math.PI * 2 - 0.9);
+      const r = m.radius(y) + 0.034;
+      put(rig.spine, ball(0.036, 8, 6), fluff, Math.sin(a) * r, y, Math.cos(a) * r * m.flat);
+    }
+    for (const { shoulder, elbow } of rig.arms) {
+      for (let i = 0; i < 5; i++) put(shoulder, ball(m.armR + 0.028, 12, 8).scale(1, 0.75, 1), fluff, 0, -i * 0.045);
+      for (let i = 0; i < 4; i++) put(elbow, ball(m.elbowR + 0.03, 12, 8).scale(1, 0.75, 1), fluff, 0, -i * 0.044);
+    }
+    for (let i = 0; i < 11; i++) {
+      const a = 0.65 + (i / 10) * (Math.PI * 2 - 1.3);
+      put(rig.spine, ball(0.042, 10, 8), plain(it.color2, 1), Math.sin(a) * 0.092, 0.425, Math.cos(a) * 0.082);
+    }
+  },
   colete(rig, it, cloth) {
     put(rig.spine, torsoShell(rig.m, 0.0, 0.385, 0.026, { gap: 0.5 }), cloth);
   },
@@ -260,15 +402,17 @@ const SHOES = {
     put(f, new THREE.CapsuleGeometry(0.048, 0.076, 4, 18).rotateX(Math.PI / 2).scale(1, 0.32, 1), plain(it.color2), 0, -0.066, 0.034);
     for (const z of [0.03, 0.052]) put(f, new THREE.CapsuleGeometry(0.004, 0.036, 3, 6).rotateZ(Math.PI / 2), plain(it.color2), 0, 0.004 - (z - 0.03) * 0.5, z);
   },
-  galochas(f, it) {
+  galochas(f, it, rig) {
     const rubber = plain(it.color, 0.28);
-    put(f, lathe([[0.043, -0.04], [0.045, 0.05], [0.056, 0.17], [0.056, 0.178]], { seg: 22 }), rubber, 0, 0, -0.006);
+    const calf = Math.max(0.056, rig.m.shinR + 0.017);
+    put(f, lathe([[0.048, -0.04], [0.05, 0.05], [calf, 0.15], [calf, 0.178]], { seg: 22 }), rubber, 0, 0, -0.006);
     put(f, ball(1, 18, 12).scale(0.05, 0.048, 0.092), rubber, 0, -0.035, 0.034);
-    put(f, ring(0.056, 0.009, 22), plain(it.color2, 0.4), 0, 0.175, -0.006);
+    put(f, ring(calf, 0.009, 22), plain(it.color2, 0.4), 0, 0.175, -0.006);
   },
-  botas(f, it) {
+  botas(f, it, rig) {
     const leather = plain(it.color, 0.55);
-    put(f, lathe([[0.043, -0.04], [0.042, 0.03], [0.052, 0.12], [0.051, 0.126]], { seg: 22 }), leather, 0, 0, -0.006);
+    const [calf, ankle] = [Math.max(0.052, rig.m.shinR + 0.015), rig.m.ankleR + 0.014];
+    put(f, lathe([[ankle, -0.04], [ankle, 0.03], [calf, 0.12], [calf - 0.001, 0.126]], { seg: 22 }), leather, 0, 0, -0.006);
     put(f, ball(1, 18, 12).scale(0.046, 0.044, 0.09), leather, 0, -0.035, 0.036);
     put(f, new THREE.BoxGeometry(0.074, 0.02, 0.06), plain('#2c1d17'), 0, -0.07, -0.02);
     put(f, new THREE.CapsuleGeometry(0.044, 0.05, 4, 16).rotateX(Math.PI / 2).scale(1, 0.22, 1), plain('#2c1d17'), 0, -0.07, 0.05);
@@ -327,6 +471,25 @@ const SHOES = {
     put(f, new THREE.CapsuleGeometry(0.042, 0.06, 4, 16).rotateX(Math.PI / 2).scale(1, 0.22, 1), plain(it.color2, 0.5), 0, -0.071, 0.045);
     put(f, ring(m.kneeR + 0.021, 0.008, 24), plain(it.color2, 0.5), 0, 0.3);
   },
+  boneca(f, it, rig) {
+    const shine = plain(it.color, 0.2);
+    put(f, ball(1, 16, 12).scale(0.036, 0.034, 0.07), rig.skin, 0, -0.04, 0.03);
+    put(f, new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, Math.PI * 0.4, Math.PI * 0.6).scale(0.045, 0.045, 0.086), plain(it.color, 0.2, DOUBLE), 0, -0.034, 0.035);
+    put(f, ball(1, 16, 10).scale(0.041, 0.028, 0.034), shine, 0, -0.03, 0.082);
+    put(f, new THREE.TorusGeometry(0.038, 0.007, 8, 18, Math.PI), shine, 0, -0.03, 0.022);
+    put(f, ball(0.008, 8, 6), plain('#ffc94d', 0.3), 0.038, -0.028, 0.022);
+    put(f, new THREE.BoxGeometry(0.058, 0.026, 0.045), plain(it.color2, 0.4), 0, -0.07, -0.02);
+  },
+  patins(f, it, rig) {
+    const boot = plain(it.color, 0.4);
+    const calf = Math.max(0.054, rig.m.shinR + 0.016);
+    put(f, lathe([[0.048, -0.04], [0.048, 0.04], [calf, 0.12], [calf - 0.001, 0.126]], { seg: 22 }), boot, 0, 0, -0.006);
+    put(f, ball(1, 18, 12).scale(0.047, 0.044, 0.088), boot, 0, -0.035, 0.034);
+    for (let i = 0; i < 4; i++) put(f, new THREE.CapsuleGeometry(0.005, 0.034, 3, 6).rotateZ(Math.PI / 2), plain(it.color2), 0, 0.09 - i * 0.032, 0.046 + (i > 2 ? 0.012 : 0));
+    put(f, new THREE.BoxGeometry(0.06, 0.016, 0.17), plain(it.color2, 0.4), 0, -0.076, 0.025);
+    for (const z of [-0.03, 0.08]) for (const s of [-1, 1]) put(f, new THREE.CylinderGeometry(0.026, 0.026, 0.024, 16).rotateZ(Math.PI / 2), plain(it.color2, 0.5), s * 0.034, -0.106, z);
+    put(f, ball(0.02, 12, 8), plain(it.color2, 0.6), 0, -0.088, 0.122);
+  },
   pantufas(f, it) {
     const fluff = plain(it.color, 1);
     put(f, ball(1, 20, 14).scale(0.06, 0.05, 0.098), fluff, 0, -0.032, 0.032);
@@ -340,13 +503,13 @@ const SHOES = {
   },
 };
 /** Quanto o salto levanta a pessoa. */
-export const LIFT = { saltos: 0.072, cunha: 0.048, plataformas: 0.062 };
+export const LIFT = { saltos: 0.072, cunha: 0.048, plataformas: 0.062, patins: 0.052 };
 
 /** Meias, por baixo do calçado e das calças. */
 const SOCKS = { curtas: 0.45, joelho: 1, collants: 2 };
 
-function socks(rig, item) {
-  const reach = SOCKS[item.id];
+function socks(rig, item, trousers) {
+  const reach = trousers && SOCKS[item.id] ? SOCKS.curtas : SOCKS[item.id]; // por baixo das calças só se vê o tornozelo
   if (!reach) return;
   const { m } = rig;
   const cloth = fabric(item, 3, 4, DOUBLE);
@@ -358,6 +521,8 @@ function socks(rig, item) {
     if (reach < 2) put(knee, ring(r(top) + 0.001, 0.007, 20), plain(item.color2), 0, top);
   }
 }
+
+const TROUSERS = new Set(['calcas', 'largas', 'justas', 'evase', 'ganga']);
 
 function gloves(rig, item) {
   if (item.id === 'nenhum') return;
@@ -418,7 +583,7 @@ const BAG = {
 };
 
 /** Chapéus que tapam o cimo da cabeça: o cabelo por baixo tem de baixar. */
-export const COVERS = new Set(['palha', 'gorro', 'bone', 'boina', 'cartola', 'bruxa', 'cozinha', 'vaqueiro', 'coco', 'natal']);
+export const COVERS = new Set(['palha', 'gorro', 'bone', 'boina', 'cartola', 'bruxa', 'cozinha', 'vaqueiro', 'coco', 'natal', 'abaLarga']);
 
 const HAT = {
   palha(h, it) {
@@ -499,6 +664,43 @@ const HAT = {
     put(h, crown, fabric(it, 8, 3, DOUBLE));
     put(h, ring(0.186, 0.014), plain(it.color2), 0, 0.01);
   },
+  lencoCabeca(h, it) {
+    const cloth = fabric(it, 6, 3, DOUBLE);
+    put(h, new THREE.SphereGeometry(R * 1.13, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.52).rotateX(-0.42), cloth, 0, -0.085, -0.006);
+    const knot = new THREE.Group();
+    knot.position.set(0, -0.31, 0.125);
+    h.add(knot);
+    put(knot, ball(0.02), plain(it.color));
+    for (const s of [-1, 1]) put(knot, new THREE.ConeGeometry(0.025, 0.09, 12).scale(1, 1, 0.4), plain(it.color), s * 0.03, -0.04).rotation.z = s * 0.5;
+    put(h, new THREE.TorusGeometry(R * 1.09, 0.022, 10, 44).scale(1, 1.02, 1.5), plain(it.color), 0, -R * 0.5, 0.045).rotation.x = 0.14;
+  },
+  bandolete(h, it) {
+    put(h, new THREE.TorusGeometry(R * 1.1, 0.02, 10, 36, Math.PI).scale(1, 1, 1.4), fabric(it, 10, 1), 0, -R * 0.48, 0.045);
+  },
+  rosas(h, it) {
+    put(h, ring(R * 1.06, 0.012), plain('#4b8f3f'), 0, 0.01);
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * Math.PI * 2;
+      const big = Math.cos(a) > 0 ? 1.2 : 0.9;
+      const rose = new THREE.Group();
+      rose.position.set(Math.sin(a) * R * 1.09, 0.02, Math.cos(a) * R * 1.09);
+      rose.rotation.set(0.5, a, 0, 'YXZ');
+      rose.scale.setScalar(big);
+      h.add(rose);
+      const color = i % 3 === 1 ? it.color2 : it.color;
+      put(rose, ball(1, 14, 10).scale(0.04, 0.03, 0.04), plain(color, 0.75));
+      put(rose, new THREE.TorusGeometry(0.024, 0.011, 8, 16).rotateX(Math.PI / 2), plain(color, 0.6), 0, 0.02);
+      put(rose, ball(0.014, 10, 8), plain(color, 0.6), 0, 0.027);
+      put(rose, ball(1, 10, 8).scale(0.03, 0.006, 0.014), plain('#5d9a4b'), 0.042, -0.006);
+    }
+  },
+  abaLarga(h, it) {
+    const brim = pleats([[0.18, 0.0], [0.33, -0.02], [0.46, -0.05]], { folds: 3, depth: 0.07 });
+    put(h, brim, plain(it.color, 0.9, DOUBLE));
+    put(h, lathe([[0.0001, 0.14], [0.12, 0.135], [0.175, 0.07], [0.19, -0.02]]), fabric(it, 8, 3, DOUBLE));
+    put(h, new THREE.CylinderGeometry(0.187, 0.193, 0.045, 32, 1, true), plain(it.color2), 0, 0.022);
+    for (const s of [-1, 1]) put(h, new THREE.ConeGeometry(0.035, 0.07, 14).rotateX(s * Math.PI / 2).scale(0.45, 1, 1), plain(it.color2), 0.2, 0.025, s * 0.035);
+  },
   natal(h, it) {
     const fluff = plain(it.color2, 1);
     put(h, new THREE.SphereGeometry(R * 1.13, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), fabric(it, 8, 4), 0, -0.03);
@@ -556,6 +758,13 @@ const HAT = {
 };
 
 const GLASSES = {
+  gato: () => {
+    const g = new THREE.TorusGeometry(0.043, 0.008, 8, 28).scale(1.15, 0.78, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getX(i) > 0 && p.getY(i) > 0) p.setY(i, p.getY(i) + p.getX(i) * 0.55);
+    g.computeVertexNormals();
+    return g;
+  },
   redondos: () => new THREE.TorusGeometry(0.042, 0.0055, 8, 28),
   quadrados: () => new THREE.TorusGeometry(0.05, 0.0065, 6, 4).rotateZ(Math.PI / 4).scale(1.08, 0.9, 1),
 };
@@ -568,6 +777,9 @@ function heartShape(r) {
   return s;
 }
 
+/** A mesma forma vista ao espelho, com as faces ainda para fora. */
+const mirrored = (geo) => geo.rotateY(Math.PI);
+
 function glasses(head, it) {
   if (it.id === 'nenhum') return;
   const frame = plain(it.color, 0.35);
@@ -577,7 +789,11 @@ function glasses(head, it) {
     lens.position.set(s * 0.077, 0.004, z - 0.012);
     lens.rotation.y = s * 0.3;
     head.add(lens);
-    if (GLASSES[it.id]) put(lens, GLASSES[it.id](), frame);
+    if (GLASSES[it.id]) put(lens, s < 0 ? mirrored(GLASSES[it.id]()) : GLASSES[it.id](), frame);
+    else if (it.id === 'redondosSol') {
+      put(lens, new THREE.TorusGeometry(0.04, 0.005, 8, 28), plain('#ffc94d', 0.3));
+      put(lens, new THREE.CylinderGeometry(0.039, 0.039, 0.006, 26).rotateX(Math.PI / 2), plain(it.color, 0.12));
+    }
     else {
       const shape = it.id === 'sol' ? new THREE.CapsuleGeometry(0.031, 0.026, 4, 20).rotateZ(Math.PI / 2).scale(1, 1, 0.25) : new THREE.ExtrudeGeometry(heartShape(0.043), { depth: 0.008, bevelSize: 0.004, bevelThickness: 0.003 });
       put(lens, shape, plain(it.color, 0.12));
@@ -611,6 +827,26 @@ const NECK = {
     for (const s of [-1, 1]) put(g, new THREE.ConeGeometry(0.032, 0.056, 14).rotateZ(s * Math.PI / 2).scale(1, 1, 0.5), fabric(it, 3, 2), s * 0.028);
     put(g, ball(0.0145), plain(it.color2));
   },
+  perolas(rig, it) {
+    for (const [r, y, n] of [[0.075, 0.422, 20], [0.092, 0.402, 24]]) for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      put(rig.spine, ball(0.0098, 10, 8), plain(it.color, 0.12), Math.sin(a) * r, y - Math.max(0, Math.cos(a)) * 0.014, Math.cos(a) * r);
+    }
+  },
+  gargantilha(rig, it) {
+    put(rig.spine, new THREE.CylinderGeometry(0.0565, 0.0585, 0.017, 26, 1, true), plain(it.color, 0.6, DOUBLE), 0, 0.446);
+    put(rig.spine, ball(1, 10, 8).scale(0.011, 0.014, 0.006), plain(it.color2, 0.2), 0, 0.434, 0.062);
+  },
+  medalhao(rig, it) {
+    const { m } = rig;
+    const gold = plain(it.color, 0.22, { metalness: 0.4 });
+    const low = m.front(0.29, 0.022);
+    for (const s of [-1, 1]) for (let i = 0; i < 12; i++) {
+      const t = i / 11;
+      put(rig.spine, ball(0.0065, 8, 6), gold, s * 0.068 * (1 - t), 0.415 - t * 0.115, THREE.MathUtils.lerp(0.035, low, Math.sqrt(t)));
+    }
+    put(rig.spine, new THREE.CylinderGeometry(0.026, 0.026, 0.009, 24).rotateX(Math.PI / 2), gold, 0, 0.278, m.front(0.278, 0.026));
+  },
   colar(rig, it) {
     for (let i = 0; i < 17; i++) {
       const a = (i / 17) * Math.PI * 2;
@@ -626,6 +862,11 @@ const NECK = {
 
 const EARS = {
   perolas: (g, it) => put(g, ball(0.013, 12, 10), plain(it.color, 0.15)),
+  gotas: (g, it) => {
+    put(g, ball(0.009, 10, 8), plain(it.color, 0.2));
+    put(g, lathe([[0.0001, -0.012], [0.007, -0.03], [0.0125, -0.05], [0.0001, -0.062]], { seg: 12 }), plain(it.color, 0.15));
+  },
+  coracoes: (g, it) => put(g, new THREE.ExtrudeGeometry(heartShape(0.017), { depth: 0.004, bevelSize: 0.002, bevelThickness: 0.002 }), plain(it.color, 0.2), 0, -0.018, -0.002),
   argolas: (g, it) => put(g, new THREE.TorusGeometry(0.026, 0.0045, 8, 24).rotateY(Math.PI / 2), plain(it.color, 0.2, { metalness: 0.4 }), 0, -0.026),
   estrelas: (g, it) => {
     for (let i = 0; i < 5; i++) put(g, new THREE.ConeGeometry(0.008, 0.022, 6).translate(0, 0.014, 0), plain(it.color, 0.25), 0.004, -0.018).rotation.set((i * Math.PI * 2) / 5, 0, 0);
@@ -677,7 +918,8 @@ export function dress(rig, look) {
     DRESS[gown.id](rig, gown, cloth);
   } else BOTTOM[look.bottom.id](rig, look.bottom, fabric(look.bottom, 4, 4));
   if (look.coat.id !== 'nenhum') COAT[look.coat.id](rig, look.coat, fabric(look.coat, 5, 4, DOUBLE));
-  socks(rig, look.socks);
+  const trousers = gown.id === 'nenhum' ? TROUSERS.has(look.bottom.id) : ['jardineiras', 'macacao'].includes(gown.id);
+  socks(rig, look.socks, trousers);
   gloves(rig, look.gloves);
   BAG[look.bag.id]?.(rig, look.bag);
   for (const { foot } of rig.legs) SHOES[look.shoes.id](foot, look.shoes, look.socks.id === 'nenhum' ? rig : { ...rig, skin: plain(look.socks.color) });

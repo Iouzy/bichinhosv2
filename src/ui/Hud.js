@@ -191,9 +191,10 @@ export class Hud {
   }
 
   refresh() {
-    const top = this.overlay.querySelector('.corpo')?.scrollTop ?? 0;
+    const scroller = () => this.overlay.querySelector('.decorar') ?? this.overlay.querySelector('.corpo');
+    const top = scroller()?.scrollTop ?? 0;
     this.openPanel(this.panel.id, this.panel.data);
-    this.overlay.querySelector('.corpo').scrollTop = top;
+    scroller().scrollTop = top;
   }
 
   closePanel() {
