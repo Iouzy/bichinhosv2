@@ -8,10 +8,12 @@ import { WARDROBE, findOption, wool } from './wardrobe.js';
 import * as life from './life/needs.js';
 
 const MAX_PER_SPECIES = 3;
+/** Caminhas do canto dos bichos, dentro de casa. */
+const PET_BEDS = [{ x: 1004.25, z: 1.9 }, { x: 1002.7, z: 3.6 }, { x: 1004.3, z: 0.95 }];
 const YARN_COLORS = ['#e4572e', '#3d8bd4', '#8a5cc7', '#e0a526'];
 const STAGES = { cria: 'Cria', jovem: 'Jovem', adulto: 'Adulto' };
-const FOOD_ICONS = { racao: '🥣', cenoura: '🥕', milho: '🌽', maca: '🍎', peixe: '🐟', biscoito: '🍪', baga: '🫐', flor: '🌼', cogumelo: '🍄' };
-const FOOD_NAMES = { racao: 'ração', cenoura: 'cenouras', milho: 'milho', maca: 'maçãs' };
+const FOOD_ICONS = { racao: '🥣', cenoura: '🥕', milho: '🌽', maca: '🍎', peixe: '🐟', biscoito: '🍪', concha: '🐚', baga: '🫐', flor: '🌼', cogumelo: '🍄' };
+const FOOD_NAMES = { racao: 'ração', cenoura: 'cenouras', milho: 'milho', maca: 'maçãs', flor: 'flores', peixe: 'peixe', baga: 'bagas' };
 
 /** Todos os bichos da ilha: os que vivem contigo e os que ainda andam à solta. */
 export function createAnimals(game) {
@@ -66,7 +68,7 @@ class Herd {
       animal.place(box.x, box.z);
       animal.position.y += this.boxLift;
     } else if (state.adopted && state.follow) this.fetch(animal, 1.2 + this.list.length * 0.4);
-    else if (state.x !== null && !world.isWater(state.x, state.z)) animal.place(state.x, state.z);
+    else if (state.x !== null && this.room(state) === null && !world.isWater(state.x, state.z)) animal.place(state.x, state.z);
     else this.dropNear(animal, home, home.r * 0.6);
     // Quem anda à solta traz um pedacinho do fio perdido; em casa fica com um laço dessa cor.
     state.wear ??= { pescoco: { id: state.adopted ? 'laco' : 'fio', color: wool(state.species) } };
@@ -106,13 +108,65 @@ class Herd {
   fetch(animal, r = 5) {
     const { player, cam } = this.game;
     const a = cam ? cam.yaw + (Math.random() - 0.5) * 0.8 : this.heading + Math.PI;
-    this.dropNear(animal, { x: player.position.x + Math.sin(a) * r, z: player.position.z + Math.cos(a) * r }, 0.8);
+    // Dentro de casa há pouco espaço: aparece logo ao teu lado.
+    const k = this.room(player.position) ? 1.3 : r;
+    this.dropNear(animal, { x: player.position.x + Math.sin(a) * k, z: player.position.z + Math.cos(a) * k }, 0.8);
+    animal.body.group.rotation.y = animal.yaw = a + Math.PI;
     animal.stop();
   }
 
+  room(at) { return this.game.world.roomAt?.(at.x, at.z) ?? null; }
+
+  /** Quem anda contigo muda de sala ao mesmo tempo que tu. */
+  crossDoor() {
+    const now = this.room(this.game.player.position);
+    if (now === this.where) return;
+    const first = this.where === undefined;
+    this.where = now;
+    if (first && now === null) return;
+    const { rooms, places } = this.game.world;
+    for (const a of this.list) {
+      if (!a.adopted) continue;
+      // Os que ficam em casa andam no alpendre ou lá dentro, conforme onde estiveres.
+      if (!a.state.follow && now !== null && now !== 'casa') continue;
+      a.task?.bowl?.hide();
+      a.task?.yarn?.hide();
+      a.task = null; a.asleep = false; a.bed = null;
+      a.body.play('parado');
+      if (a.state.follow) { this.fetch(a, 1.6); continue; }
+      const at = now === 'casa' ? rooms.casa.spots.bichos : places.casa;
+      a.home = { x: at.x, z: at.z, r: now === 'casa' ? 1.2 : 6 };
+      this.dropNear(a, a.home, a.home.r * 0.6);
+      a.stop();
+    }
+  }
+
+  /** Um amigo livre por perto, para brincar. */
+  palFor(animal) {
+    return this.list.find((o) => o !== animal && o.adopted && !o.task && !o.asleep && !o.goal && !o.onWater() && o.position.distanceTo(animal.position) < 5) ?? null;
+  }
+
+  toyFor(animal) {
+    const near = (this.game.decor?.list ?? []).filter(({ item }) => (item.type === 'arranhador' || item.type === 'novelao') && Math.hypot(item.x - animal.position.x, item.z - animal.position.z) < 9);
+    const pick = near[Math.floor(Math.random() * near.length)];
+    return pick ? { ...pick.item, r: pick.r } : null;
+  }
+
+  chaseGame(a, b) {
+    const at = a.position.clone().lerp(b.position, 0.5), angle = Math.random() * 6;
+    a.begin('apanhada', { pal: b, lead: true, at, angle });
+    b.begin('apanhada', { pal: a, lead: false, at, angle: angle + 3 });
+  }
+
+  greet(a, b) {
+    a.begin('ola', { pal: b, lead: true });
+    b.begin('ola', { pal: a, lead: false });
+  }
+
   bedFor(animal) {
-    const spots = (this.game.decor?.list ?? []).map((d) => d.item).filter((i) => i.type === 'caminha' || i.type === 'casota');
-    const mine = this.list.filter((a) => a.adopted && !a.state.follow).indexOf(animal);
+    const mine = this.list.filter((a) => a.adopted && (this.where === 'casa' || !a.state.follow)).indexOf(animal);
+    if (this.where === 'casa') return PET_BEDS[mine] ? { ...PET_BEDS[mine], lift: 0.1 } : null;
+    const spots = (this.game.decor?.list ?? []).map((d) => d.item).filter((i) => i.type === 'caminha').map((i) => ({ x: i.x, z: i.z, lift: 0.18 }));
     if (spots[mine]) return spots[mine];
     const bed = this.game.world.places.cama;
     return bed && { x: bed.x + Math.sin(mine * 1.3 + 0.6) * 1.1, z: bed.z + Math.cos(mine * 1.3 + 0.6) * 1.1 };
@@ -380,6 +434,8 @@ class Herd {
     }
     this.last.copy(p);
     this.face.set(p.x, p.y + 1.05, p.z);
+
+    this.crossDoor();
 
     const night = clock.hour < 6 || clock.hour >= 21.5;
     const followers = this.list.filter((a) => a.adopted && a.state.follow);

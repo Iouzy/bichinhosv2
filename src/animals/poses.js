@@ -273,6 +273,19 @@ export const ACTIONS = {
     },
   },
 
+  /** De pé, a afiar as unhas num poste. */
+  arranhar: {
+    duration: 3.2,
+    pose(P, t, A) {
+      if (A.biped) { ACTIONS.cocar.pose(P, t * 0.75, A); return; }
+      const k = bell(0, 0.5, 2.7, 3.2, t), pull = sin(t * 9);
+      P.look = 1 - k;
+      P.pitch -= 0.95 * k; P.y += 0.32 * k; P.z += 0.1 * k; P.neckPitch += 0.35 * k; P.headPitch += 0.25 * k;
+      P.FLy += k * (2.1 + 0.35 * pull); P.FRy += k * (2.1 - 0.35 * pull); P.FLz += 0.35 * k; P.FRz += 0.35 * k; P.FLp -= k; P.FRp -= k;
+      P.BLz += 0.2 * k; P.BRz += 0.2 * k; P.eyesHappy += k; P.earBack += 0.35 * k; P.tailLift -= 0.5 * k; P.tailSway += 0.5 * k;
+    },
+  },
+
   cocar: {
     duration: 2.4,
     pose(P, t, A) {

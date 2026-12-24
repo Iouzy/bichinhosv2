@@ -74,6 +74,9 @@ export const WISHES = {
   pato: 'Tem saudades de companhia. Traz os teus bichos.',
   ourico: 'É envergonhado. Fica quietinho até ele espreitar.',
   cachorro: 'Perdeu a vontade de brincar. Atira-lhe um novelo.',
+  ovelha: 'Perdeu o rebanho e quer mimo. Faz-lhe festas.',
+  lontra: 'Procura a pedrinha preferida. Uma concha alegra-a.',
+  coruja: 'De dia tem sono. Visita-a ao fim da tarde.',
 };
 
 /** Soma confiança até um limite (estar perto não chega; é preciso comida e mimo). */

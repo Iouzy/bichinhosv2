@@ -41,6 +41,9 @@ export class Critter {
 
   get sleeping() { return this.asleep; }
 
+  /** Sala onde está, ou null se estiver na ilha. */
+  get room() { return this.game.world.roomAt?.(this.position.x, this.position.z) ?? null; }
+
   place(x, z) {
     this.position.set(x, this.ground(x, z), z);
     this.state.x = x; this.state.z = z;
@@ -63,11 +66,12 @@ export class Critter {
 
   stop() { this.goal = null; this.pace = 0; }
 
-  sleep() { this.asleep = true; this.stop(); this.body.play('dormir'); this.body.lookAt(null); }
+  sleep(bed = null) { this.asleep = true; this.bed = bed; this.stop(); this.body.play('dormir'); this.body.lookAt(null); }
 
   wakeUp() {
     if (!this.asleep) return;
     this.asleep = false;
+    this.bed = null;
     this.body.play('parado');
     this.body.play('espreguicar');
   }
@@ -93,7 +97,7 @@ export class Critter {
       if (this.think <= 0) {
         this.think = GRID_STEP;
         if (state.adopted) this.decideAtHome(d, player, playerSpeed, night, slot);
-        else this.decideWild(d, player, playerSpeed);
+        else this.decideWild(d, player, playerSpeed, night);
       }
     }
 
@@ -106,7 +110,7 @@ export class Critter {
 
   wildMood(d) {
     if (this.state.trust > 60) return 'feliz';
-    if (this.species === 'cachorro' || (this.species === 'pato' && !this.herd.company())) return 'triste';
+    if (this.species === 'cachorro' || this.species === 'ovelha' || (this.species === 'pato' && !this.herd.company())) return 'triste';
     return d < 7 ? 'curioso' : 'contente';
   }
 
@@ -142,12 +146,21 @@ export class Critter {
       if (playerSpeed > 0.8) return;
     }
     if (this.goal || this.wait > 0 || body.action !== body.resting) return;
-    if (state.needs.sono < 14 || (night && state.needs.sono < 85)) return this.goToBed();
+    // A coruja troca o dia pela noite.
+    const bedtime = body.species.nocturnal ? !night && state.needs.sono < 45 : night && state.needs.sono < 85;
+    if (state.needs.sono < 14 || bedtime) return this.goToBed();
+    if (playerSpeed < 0.8 && Math.random() < 0.4 && this.socialise()) return;
     this.idle(state.follow ? player : this.home, state.follow ? 2.6 : 5);
   }
 
-  decideWild(d, player, playerSpeed) {
+  decideWild(d, player, playerSpeed, night) {
     const { state, body } = this;
+    const { hour } = this.game.clock;
+    // A coruja dorme de dia, mas acorda se lá fores com calma e comida.
+    if (body.species.nocturnal && hour > 8 && hour < 16.5) {
+      if (!this.asleep && d > 6 && !this.goal && body.action === body.resting) this.sleep();
+      if (this.asleep) { if (d < 2.4) this.wakeUp(); return; }
+    } else if (this.asleep) this.wakeUp();
     // Correr assusta quem ainda não te conhece, e o coelho mais do que todos.
     const shy = this.species === 'coelho' ? 6.5 : 3.6;
     if (this.species === 'ourico' ? this.hide(d, playerSpeed) : d < shy && playerSpeed > 4.8 && state.trust < 70) {
@@ -218,10 +231,31 @@ export class Critter {
     body.play(pickOne(options));
   }
 
+  /** Procura um amigo ou um brinquedo por perto. */
+  socialise() {
+    if (this.onWater() || this.state.needs.sono < 30) return false;
+    const pal = this.herd.palFor(this);
+    if (pal && Math.random() < 0.65) {
+      if (Math.random() < 0.5) this.herd.chaseGame(this, pal);
+      else this.herd.greet(this, pal);
+      return true;
+    }
+    const toy = this.herd.toyFor(this);
+    if (!toy) return false;
+    this.go(toy.x, toy.z, { near: toy.r + this.body.radius * 0.8, done: () => {
+      if (flat(toy, this.position) > toy.r + 1) return;
+      this.yaw = atan2(toy.x - this.position.x, toy.z - this.position.z);
+      this.body.play(toy.type === 'arranhador' ? 'arranhar' : 'brincar');
+      this.state.needs.diversao = min(100, this.state.needs.diversao + 12);
+      this.wait = 4;
+    } });
+    return true;
+  }
+
   goToBed() {
-    const bed = this.state.follow ? null : this.herd.bedFor(this);
-    if (bed && flat(bed, this.position) > 0.4) this.go(bed.x, bed.z, { done: () => this.sleep() });
-    else this.sleep();
+    const bed = this.state.follow && this.herd.where !== 'casa' ? null : this.herd.bedFor(this);
+    if (bed && flat(bed, this.position) > 0.4) this.go(bed.x, bed.z, { near: 0.45, done: () => this.sleep(flat(bed, this.position) < 1.5 ? bed : null) });
+    else this.sleep(bed);
   }
 
   // ---- fazer ---------------------------------------------------------------
@@ -256,6 +290,8 @@ export class Critter {
         }
         break;
       case 'novelo': this.chase(dt); break;
+      case 'apanhada': this.tag(dt); break;
+      case 'ola': this.sayHello(dt); break;
       case 'fugir':
         if (!this.goal || task.t > 4) {
           this.task = null;
@@ -265,6 +301,44 @@ export class Critter {
         break;
       default: this.task = null;
     }
+  }
+
+  /** Um foge e o outro corre atrás; a meio trocam. */
+  tag(dt) {
+    const { task, body } = this, { pal } = task;
+    if (task.t > 8 || pal.task?.kind !== 'apanhada' || pal.task.pal !== this) {
+      this.task = null;
+      this.stop();
+      body.play(Math.random() < 0.5 ? 'saltar' : 'rebolar');
+      this.state.needs.diversao = min(100, this.state.needs.diversao + 15);
+      this.wait = 3;
+      return;
+    }
+    body.setMood('feliz');
+    const running = task.t < 4 ? task.lead : !task.lead;
+    if (!running) { this.go(pal.position.x, pal.position.z, { run: true, near: 0.6 }); return; }
+    if (this.goal) return;
+    task.angle += 1.1 + Math.random() * 0.6;
+    const r = 1.8 + Math.random(), x = task.at.x + sin(task.angle) * r, z = task.at.z + cos(task.angle) * r;
+    if (!this.water(x, z)) this.go(x, z, { run: true, near: 0.4 });
+  }
+
+  /** Dois bichos encostam o nariz e ficam contentes. */
+  sayHello(dt) {
+    const { task, body } = this, { pal } = task;
+    const reach = body.radius + pal.body.radius + 0.22;
+    if (!task.met) {
+      if (flat(pal.position, this.position) > reach + 0.15 && task.t < 5) {
+        if (task.lead) this.go(pal.position.x, pal.position.z, { near: reach }); else this.turnTo(pal.position, dt);
+        return;
+      }
+      task.met = true; task.t = 0;
+      this.stop();
+      body.play(task.lead ? 'cheirar' : 'festas');
+      if (task.lead) this.herd.effects.burst('coracao', body.above(), 3);
+    }
+    this.turnTo(pal.position, dt);
+    if (task.t > 3) { this.task = null; this.wait = 2; this.state.needs.carinho = min(100, this.state.needs.carinho + 6); }
   }
 
   chase(dt) {
@@ -335,7 +409,11 @@ export class Critter {
       this.game.world.resolve(p, body.radius);
       if (!species.swims && this.water(p.x, p.z) && !this.water(x0, z0)) { p.x = x0; p.z = z0; }
     }
-    const moved = dt ? hypot(p.x - x0, p.z - z0) / dt : 0;
+    if (this.asleep && this.bed) {
+      const k = 1 - exp(-3 * dt);
+      p.x += (this.bed.x - p.x) * k; p.z += (this.bed.z - p.z) * k;
+    }
+    const moved = dt && !this.asleep ? hypot(p.x - x0, p.z - z0) / dt : 0;
 
     if (this.goal) {
       // Preso num obstáculo: contorna para um lado; se não der, desiste.
@@ -348,7 +426,7 @@ export class Critter {
     if (swim && body.action !== 'nadar' && !this.task?.eating) body.play('nadar');
     else if (!swim && body.action === 'nadar') body.play('parado');
 
-    const y = this.ground(p.x, p.z) + (this.boxed ? this.herd.boxLift : 0);
+    const y = this.ground(p.x, p.z) + (this.boxed ? this.herd.boxLift : this.asleep ? this.bed?.lift ?? 0 : 0);
     p.y += (y - p.y) * (1 - exp(-16 * dt));
     const g = body.group, ahead = 0.3;
     g.rotation.y += angle(this.yaw - g.rotation.y) * (1 - exp(-14 * dt));

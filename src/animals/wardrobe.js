@@ -36,7 +36,7 @@ export const WARDROBE = [
 ];
 
 /** Cor do pedacinho de lã que cada espécie trazia quando se perdeu. */
-const WOOL = { gatinho: '#e2342f', coelho: '#ffd02e', pato: '#3a86e0', ourico: '#f58220', cachorro: '#3fae52' };
+const WOOL = { gatinho: '#e2342f', coelho: '#ffd02e', pato: '#3a86e0', ourico: '#f58220', cachorro: '#3fae52', ovelha: '#a259d9', lontra: '#25b8b0', coruja: '#f06aa8' };
 export const wool = (species) => WOOL[species] ?? '#e2342f';
 
 export const findOption = (slot, id) => WARDROBE.find((s) => s.slot === slot)?.options.find((o) => o.id === id) ?? null;
@@ -198,7 +198,7 @@ function measure(shape, species) {
   const up = body.normal(top.x, top.y, top.z).lerp(V(0, 1, 0), 0.55).normalize();
   return (shape.measures = {
     neck: center, axis, front, neckPoint, radius: typical, top, up, hat: fit.hat ?? 1,
-    chest: at('chest'), hips: at('hips'), bodyBone: at('body'), sleeve: fit.sleeve ?? 0.52,
+    chest: at('chest'), hips: at('hips'), bodyBone: at('body'), sleeve: fit.sleeve ?? 0.52, upright: !!fit.upright,
   });
 }
 
@@ -302,6 +302,7 @@ const CLOTH = {
   },
   camisola(m, c) {
     const zone = covered(m), back = m.hips.z + 0.012;
+    if (m.upright) return { field: (x, y, z) => min(zone(x, y, z), y - m.chest.y * m.sleeve), push: () => 0.0068, pattern: (x, y) => sin(y * 190) - 0.2, tones: [c, WHITE, pale(c, 0.85)] };
     return { field: (x, y, z) => min(zone(x, y, z), z - back, y - m.chest.y * m.sleeve), push: () => 0.0068, pattern: (x, y, z) => sin((z - y * 0.15) * 190) - 0.2, tones: [c, WHITE, pale(c, 0.85)] };
   },
   colete(m, c) {
@@ -311,28 +312,33 @@ const CLOTH = {
   },
   capa(m, c) {
     const zone = covered(m), end = m.hips.z - 0.055;
+    if (m.upright) return { field: (x, y, z) => min(zone(x, y, z), y - m.chest.y * 0.5, m.neck.z + 0.02 - z), push: (x, y) => 0.008 + 0.022 * smooth(m.neck.y, m.chest.y * 0.5, y) * (1 + 0.35 * sin(x * 130)), tones: [c, c, GOLD] };
     return { field: (x, y, z) => min(zone(x, y, z), z - end, y - m.chest.y * 0.86, m.neck.z + 0.05 - z), push: (x, y, z) => 0.008 + 0.018 * smooth(m.neck.z, end, z) * (1 + 0.35 * sin(x * 130)), tones: [c, c, GOLD] };
   },
   vestido(m, c) {
     const zone = covered(m), back = m.bodyBone.z - 0.03;
+    if (m.upright) return { field: (x, y, z) => min(zone(x, y, z), y - m.chest.y * 0.7), push: () => 0.0068, pattern: (x, y, z) => dots(Math.atan2(x, z - m.chest.z) * m.radius, y, 0.024, 0.2), tones: [c, WHITE, WHITE] };
     return { field: (x, y, z) => min(zone(x, y, z), z - back, y - m.chest.y * 0.66), push: () => 0.0068, pattern: (x, y, z, a = Math.atan2(x, y - m.chest.y) * m.radius) => dots(a, z, 0.024, 0.2), tones: [c, WHITE, WHITE] };
   },
 };
 
 /** Saia de folhos à volta da cintura. */
 function skirt(shape, m, c) {
-  const z0 = m.bodyBone.z - 0.022, center = V(0, m.bodyBone.y, z0), parts = [];
+  // Nos bichos de pé a saia cai para baixo; nos de quatro patas abre-se para trás.
+  const along = m.upright ? V(0, -1, 0) : V(0, 0, -1), up = m.upright ? V(0, 0, 1) : V(0, 1, 0);
+  const center = m.upright ? V(0, m.chest.y * 0.76, m.bodyBone.z) : V(0, m.bodyBone.y, m.bodyBone.z - 0.022), parts = [], at = V(0, 0, 0);
   const spokes = 96;
   [[0.044, 0.044, c], [0.056, 0.03, pale(c, 0.6)]].forEach(([length, flare, color], layer) => {
     const pos = [], idx = [];
     for (let i = 0; i <= spokes; i++) {
-      const a = (i / spokes) * PI * 2, dx = sin(a), dy = cos(a);
+      const a = (i / spokes) * PI * 2, dir = V(sin(a), 0, 0).addScaledVector(up, cos(a));
       let r = 0.03;
-      while (r < 0.2 && shape.body.distance(dx * r, center.y + dy * r, z0) < 0) r += 0.002;
+      while (r < 0.2 && shape.body.distance(...at.copy(center).addScaledVector(dir, r)) < 0) r += 0.002;
       for (let k = 0; k <= 5; k++) {
         const t = k / 5, wave = sin(a * 12 + layer) * 0.0085 * t;
         const out = r + 0.004 + flare * t + wave;
-        pos.push(dx * out, max(0.02, center.y + dy * out), z0 + 0.004 - length * t + cos(a * 12 + layer) * 0.004 * t);
+        at.copy(center).addScaledVector(dir, out).addScaledVector(along, length * t - 0.004 - cos(a * 12 + layer) * 0.004 * t);
+        pos.push(at.x, max(0.02, at.y), at.z);
       }
       if (i < spokes) for (let k = 0; k < 5; k++) { const p = i * 6 + k; idx.push(p, p + 6, p + 1, p + 1, p + 6, p + 7); }
     }
