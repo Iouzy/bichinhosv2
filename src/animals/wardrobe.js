@@ -33,6 +33,16 @@ export const WARDROBE = [
     { id: 'vestido', name: 'Vestido com saia', icon: '👗', tintable: true, color: '#f07ba0' },
     { id: 'colete', name: 'Colete', icon: '🦺', tintable: true, color: '#5b8f5a' },
   ] },
+  { slot: 'cara', name: 'Óculos', options: [
+    { id: 'redondos', name: 'Óculos redondos', icon: '👓', tintable: true, color: '#7a4a2c' },
+    { id: 'sol', name: 'Óculos de sol', icon: '🕶️', tintable: true, color: '#2f2b3a' },
+    { id: 'coracoes', name: 'Óculos de corações', icon: '💗', tintable: true, color: '#ef4f7c' },
+  ] },
+  { slot: 'patas', name: 'Patas', options: [
+    { id: 'botinhas', name: 'Botinhas', icon: '🥾', tintable: true, color: '#e0a526' },
+    { id: 'meias', name: 'Meias às riscas', icon: '🧦', tintable: true, color: '#d9483b' },
+    { id: 'sapatinhos', name: 'Sapatinhos com laço', icon: '👞', tintable: true, color: '#c8324a' },
+  ] },
 ];
 
 /** Cor do pedacinho de lã que cada espécie trazia quando se perdeu. */
@@ -98,7 +108,7 @@ function shell(shape, { field, push, pattern = () => -1, tones }) {
   for (let v = 0; v < count; v++) {
     // A roupa nunca sobe para a cabeça.
     const head = headBones.reduce((sum, b) => sum + shape.weights[v * bones + b], 0);
-    f[v] = shape.tips?.[v] ? -1 : min(field(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]), (0.3 - head) * 0.06);
+    f[v] = shape.tips?.[v] ? -1 : min(field(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], v), (0.3 - head) * 0.06);
   }
   const ids = new Map(), pos = [], nor = [], weave = [], wei = [], index = [];
   const add = (a, b, t) => {
@@ -109,7 +119,7 @@ function shell(shape, { field, push, pattern = () => -1, tones }) {
     const inside = max(0, f[a] + (f[b] - f[a]) * t);
     // Na bainha o tecido encosta à pele, por isso não se vê por baixo.
     const out = 0.0008 + push(...p, inside) * sqrt(smooth(0, 0.008, inside));
-    pos.push(p[0] + n[0] * out, p[1] + n[1] * out, p[2] + n[2] * out);
+    pos.push(p[0] + n[0] * out, max(p[1] + n[1] * out, min(p[1], 0.001)), p[2] + n[2] * out);
     nor.push(...n);
     weave.push(inside, pattern(...p));
     for (let k = 0; k < bones; k++) wei.push(mix(shape.weights, bones, k));
@@ -351,6 +361,53 @@ function skirt(shape, m, c) {
   return mergeGeometries(parts);
 }
 
+/** Armação à medida dos olhos de cada espécie, em coordenadas da cabeça. */
+function glasses(shape, species, id, c) {
+  const { at, dir, w, h } = species.face.eye;
+  const size = max(w, h) * (id === 'coracoes' ? 1.3 : 1.16), wire = max(0.0022, size * 0.085);
+  // Olham quase em frente, mesmo quando os olhos estão mais para os lados.
+  const look = V(...dir).normalize().lerp(V(0, 0, 1), 0.35).normalize();
+  const eye = shape.body.hit(V(...at).addScaledVector(look, 0.2), look.clone().negate(), 0.6);
+  const lensAt = eye.clone().addScaledVector(look, 0.013);
+  const x = V(0, 1, 0).cross(look).normalize(), place = new THREE.Matrix4().makeBasis(x, look.clone().cross(x), look).setPosition(lensAt);
+  let rim = new THREE.TorusGeometry(size, wire, 8, 36), lens = null;
+  if (id === 'coracoes') {
+    const heart = Array.from({ length: 40 }, (_, i) => { const t = (i / 40) * PI * 2; return V(sin(t) ** 3 * size * 1.02, ((13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)) / 15 + 0.1) * size, 0); });
+    rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(heart, true), 60, wire, 8, true);
+    lens = new THREE.ShapeGeometry(new THREE.Shape(heart.map((p) => new THREE.Vector2(p.x, p.y))));
+  } else if (id === 'sol') lens = new THREE.CircleGeometry(size, 32);
+  const half = [paintAll(rim, c)];
+  if (lens) half.push(paintAll(lens, id === 'sol' ? '#39405c' : pale(c, 0.35)));
+  const lensGroup = mergeGeometries(half).applyMatrix4(place);
+  // Haste: do lado da lente até à face, por trás do olho.
+  const outer = V(size, 0, 0).applyMatrix4(place), back = V(outer.x * 1.35, outer.y + 0.004, species.fit?.hatZ ?? shape.bones[shape.boneIndex.get('head')].at.z);
+  const end = shape.body.hit(V(0.4, back.y, back.z), V(-1, 0, 0), 0.6) ?? back;
+  const mid = outer.clone().lerp(end, 0.5); mid.x = max(outer.x, end.x) + 0.004;
+  const arm = paintAll(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(outer, mid, end), 12, wire * 0.9, 6), c);
+  const side = mergeGeometries([lensGroup, arm]);
+  const other = side.clone().scale(-1, 1, 1);
+  for (const { array, itemSize } of Object.values(other.attributes)) for (let i = 0; i < array.length; i += itemSize * 3) for (let k = 0; k < itemSize; k++) [array[i + k], array[i + itemSize + k]] = [array[i + itemSize + k], array[i + k]];
+  const inner = V(-size, 0, 0).applyMatrix4(place);
+  const top = V(0, inner.y + size * 0.22, inner.z + 0.004), from = V(max(inner.x, 0.001), inner.y, inner.z);
+  const bridge = paintAll(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, top, V(-from.x, from.y, from.z)), 10, wire, 6), c);
+  return mergeGeometries([side, other, bridge]);
+}
+
+/** Calçado: a pele das patas até certa altura, com sola e bainha. */
+const SHOES = {
+  botinhas: (hip, c) => ({ top: hip * 0.42, push: () => 0.0055, pattern: (x, y) => 0.007 - y, tones: [c, shade(c, 0.45), WHITE] }),
+  meias: (hip, c) => ({ top: hip * 0.55, push: () => 0.0032, pattern: (x, y) => sin(y * 330), tones: [c, WHITE, c] }),
+  sapatinhos: (hip, c) => ({ top: hip * 0.24, push: () => 0.005, pattern: (x, y) => 0.006 - y, tones: [c, shade(c, 0.4), c] }),
+};
+
+function shoes(shape, id, c) {
+  const at = (n) => shape.bones[shape.boneIndex.get(n)].at, bones = shape.bones.length;
+  const legs = shape.bones.flatMap((b, i) => (/^[FB][LR]\d/.test(b.name) ? [i] : []));
+  const { top, ...look } = SHOES[id](at('BL1').y, c);
+  const leg = (v) => legs.reduce((sum, b) => sum + shape.weights[v * bones + b], 0);
+  return shell(shape, { ...look, field: (x, y, z, v) => min(top - y, (leg(v) - 0.5) * 0.08) });
+}
+
 const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
 
 /** Tecido: o padrão e a bainha decidem-se por pixel, para as riscas ficarem direitas. */
@@ -392,8 +449,25 @@ export function dress(animal, slot, id, color) {
     bones.head.add(mesh);
     made.push(mesh);
   }
+  if (slot === 'cara') {
+    const mesh = new THREE.Mesh(glasses(shape, species, id, tone).translate(...bones.head.userData.at.clone().negate()), material);
+    bones.head.add(mesh);
+    made.push(mesh);
+  }
+  if (slot === 'patas') {
+    wearSkin(shoes(shape, id, tone), cloth);
+    if (id === 'sapatinhos') for (const name of ['FL3', 'FR3', 'BL3', 'BR3']) {
+      const foot = bones[name];
+      if (!foot) continue;
+      const { x, y, z } = foot.userData.at, front = shape.body.hit(V(x, y + 0.004, z + 0.2), V(0, 0, -1), 0.4);
+      if (!front) continue;
+      const mesh = new THREE.Mesh(bow(0.016, new THREE.Color(pale(tone, 0.8)), pale(tone, 0.6)).translate(front.x - x, front.y - y + 0.004, front.z - z + 0.004), material);
+      foot.add(mesh);
+      made.push(mesh);
+    }
+  }
   if (NECK[id] && slot === 'pescoco') wearSkin(skinTo(shape, mergeGeometries(NECK[id](m, tone))));
-  if (CLOTH[id]) {
+  if (CLOTH[id] && slot !== 'cara' && slot !== 'patas') {
     const piece = CLOTH[id](m, tone);
     const thick = species.fit?.cloth ?? 0;
     const { push } = piece;
