@@ -445,9 +445,9 @@ export class Hud {
     )];
   }
 
-  panel_aspeto() {
+  panel_aspeto(tab) {
     const { player } = this.game;
-    this.wardrobe = new Wardrobe(this.game, () => this.closePanel());
+    this.wardrobe = new Wardrobe(this.game, () => this.closePanel(), tab);
     player.play('vaidade');
     return ['Guarda-roupa', this.wardrobe.node];
   }

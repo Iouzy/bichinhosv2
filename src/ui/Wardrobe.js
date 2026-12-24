@@ -18,11 +18,11 @@ const MAX_OUTFITS = 8;
 
 /** O guarda-roupa: muda-se uma coisa e vê-se logo na personagem. */
 export class Wardrobe {
-  constructor(game, onDone) {
+  constructor(game, onDone, tab = 'corpo') {
     this.game = game;
     this.onDone = onDone;
     this.look = normalizeLook(game.save.look);
-    this.tab = 'corpo';
+    this.tab = tab;
     this.past = [];
     this.body = el('div.pecas');
     this.tabs = el('div.separadores', { role: 'tablist' });

@@ -187,6 +187,10 @@ export function createDecor(game) {
     get placing() {
       return !!ghost;
     },
+    /** Esconde o que tapava a personagem quando se escolhe a roupa. `null` volta a mostrar. */
+    clearAround(pos) {
+      for (const { item, object } of list) object.visible = !pos || Math.hypot(item.x - pos.x, item.z - pos.z) > 3;
+    },
     /** Antes de gravar: o que está na mão a mudar de sítio não se pode perder. */
     flush() {
       if (ghost?.moving) cancel();

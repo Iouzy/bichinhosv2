@@ -1,3 +1,4 @@
+import { STYLES, normalizeLook } from '../player/look.js';
 import { normalizeHome } from '../items/home.js';
 
 const REACH = 1.3;
@@ -48,6 +49,17 @@ export function createRooms(game) {
       aquario: () => [panel('Ver a coleção de peixes', '🐠', 'peixes')],
     },
     moinho: { tear: () => [panel('Usar o tear', '🧵', 'fazer', { place: 'tear', title: 'O tear do moinho' })] },
+    loja: {
+      espelho: () => [panel('Experimentar roupa vintage', '👗', 'aspeto', 'vintage')],
+      varao: () => [{ id: 'sorte', label: 'Vestir um conjunto à sorte', icon: '🎲', run: () => {
+        const styles = Object.values(STYLES).filter((s) => s.look.dress.id !== game.player.person.look.dress.id || s.look.top?.id !== game.player.person.look.top.id);
+        const style = styles[Math.floor(Math.random() * styles.length)];
+        game.player.setLook(normalizeLook({ ...save.look, ...style.look }));
+        game.player.play('vaidade');
+        game.notify(`${style.icon} ${style.name}: fica-te a matar!`);
+      } }],
+      giradiscos: () => [panel('Escolher um disco', '🎶', 'discos')],
+    },
     toco: { tapete: guesthouse },
   };
 
