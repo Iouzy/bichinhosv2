@@ -12,7 +12,7 @@ const TOGETHER = 'juntos:'; // seguido do dia real: uma fotografia com visitas p
 const KEEP = 12; // quantas dessas se guardam
 
 /** Os sítios que têm lugar no álbum, pela ordem das páginas. */
-export const SIGHTS = ['praca', 'roseiral', 'lago', 'baloico', 'praia', 'cafe', 'lanternas', 'pista', 'barco', 'cinema', 'cascata', 'moinho', 'vizinho3', 'bosque', 'arvore', 'pedras', 'termas', 'outono', 'cais'];
+export const SIGHTS = ['praca', 'roseiral', 'lago', 'baloico', 'praia', 'cafe', 'lanternas', 'pista', 'balao', 'barco', 'cinema', 'cascata', 'moinho', 'vizinho3', 'bosque', 'arvore', 'pedras', 'termas', 'outono', 'cais'];
 
 /** As imagens ficam neste aparelho, à parte da gravação, para ela continuar leve. */
 export function createShoebox(storage = globalThis.localStorage) {

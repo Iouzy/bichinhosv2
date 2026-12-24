@@ -33,27 +33,57 @@ export function sampleCurve(points, step = 1.5) {
   return curve.getSpacedPoints(count).map((p) => [p.x, p.z]);
 }
 
-export function distanceToLine(line, x, z) {
-  let best = Infinity;
-  for (let i = 1; i < line.length; i++) {
-    const [ax, az] = line[i - 1];
-    const dx = line[i][0] - ax;
-    const dz = line[i][1] - az;
-    const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
-    best = Math.min(best, (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2);
-  }
-  return Math.sqrt(best);
+const RUN = 8; // troços por caixa
+
+/** Devolve `(x, z) => distância` à mais próxima de várias linhas. Salta as caixas de troços que já estão mais longe do que o melhor. */
+export function distanceToLines(lines) {
+  const runs = lines.flatMap((line) => {
+    const list = [];
+    for (let i = 0; i < line.length - 1; i += RUN) {
+      const points = line.slice(i, i + RUN + 1);
+      const [xs, zs] = [points.map((p) => p[0]), points.map((p) => p[1])];
+      list.push({ points, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+    }
+    return list;
+  });
+  let last = runs[0]; // pontos seguidos costumam ficar perto do mesmo troço
+  return (x, z) => {
+    let best = Infinity;
+    const visit = ({ points }) => {
+      let closer = false;
+      for (let i = 1; i < points.length; i++) {
+        const [ax, az] = points[i - 1];
+        const dx = points[i][0] - ax;
+        const dz = points[i][1] - az;
+        const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
+        const d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
+        if (d >= best) continue;
+        best = d;
+        closer = true;
+      }
+      return closer;
+    };
+    const first = last;
+    visit(first);
+    for (const run of runs) {
+      if (run === first) continue;
+      const out = Math.max(run.x0 - x, 0, x - run.x1) ** 2 + Math.max(run.z0 - z, 0, z - run.z1) ** 2;
+      if (out < best && visit(run)) last = run;
+    }
+    return Math.sqrt(best);
+  };
 }
 
 export function createTerrain(seed) {
   const { noise, fbm } = createNoise(seed);
   const river = sampleCurve(RIVER);
+  const toRiver = distanceToLines([river]);
   const paths = PATHS.map((points) => sampleCurve(points));
   const near = (place, x, z) => Math.hypot(x - place.x, z - place.z);
 
   const riverDistance = (x, z) =>
-    Math.min(distanceToLine(river, x, z) - 2.3, near(PLACES.lagoa, x, z) - 13, near(PLACES.cascata, x, z) - 4);
-  const pathDistance = (x, z) => Math.min(...paths.map((line) => distanceToLine(line, x, z)));
+    Math.min(toRiver(x, z) - 2.3, near(PLACES.lagoa, x, z) - 13, near(PLACES.cascata, x, z) - 4);
+  const pathDistance = distanceToLines(paths);
 
   function shape(x, z) {
     const angle = Math.atan2(z, x);

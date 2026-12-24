@@ -1,5 +1,6 @@
 import { canMake } from '../items/recipes.js';
 import { createDance } from './dance.js';
+import { createFlight } from './flight.js';
 import { FIRESIDE } from '../quests/fireside.js';
 import { CONSTELLATIONS, STARS } from '../world/lanterns.js';
 import { EGGS, STAGES } from '../world/festivals.js';
@@ -63,6 +64,7 @@ export function createSpots(game) {
   rainbow.paint(Math.min(state.hues, HUES.length), true);
   let landed = null; // o dia do arco-íris que está no céu
   const dance = createDance(game, state);
+  const flight = createFlight(game, state);
   let rising = null; // a lanterna que ainda vai a caminho do céu
   const { pedras, praia, vizinho3, fogueira, termas, baloico, barco, lanternas } = world.places;
   let rest = null; // onde estás sentado: { id, t } e, no baloiço, a altura e a fase
@@ -420,6 +422,16 @@ export function createSpots(game) {
   }
 
   return {
+    get flying() {
+      return flight.active;
+    },
+    get ground() {
+      return flight.ground;
+    },
+    /** Bichos por conhecer, vistos do balão. */
+    get sights() {
+      return flight.sights;
+    },
     get dancing() {
       return dance.active;
     },
@@ -428,6 +440,7 @@ export function createSpots(game) {
       follow();
       turnSeason();
       dance.update(dt);
+      flight.update(dt);
       if (rest && !game.player.seat) leave();
       if (rest) {
         rest.t += dt;
@@ -441,6 +454,7 @@ export function createSpots(game) {
     },
     actions(pos) {
       if (dance.active) return dance.actions(pos);
+      if (flight.active) return flight.actions(pos);
       const bush = world.roses.bushes.find((it) => Math.hypot(it.x - pos.x, it.z - pos.z) < 1.7);
       if (bush) return rose(bush);
       if (Math.hypot(pedras.x - pos.x, pedras.z - pos.z) < pedras.r + 1.5) {
@@ -451,7 +465,7 @@ export function createSpots(game) {
       // Na ilha de outra pessoa fica-se a gozar os sítios, sem mexer no que é dela.
       if (game.visit) return nook(pos).filter((a) => ['fogueira', 'termas', 'baloico'].includes(a.id));
       if (rainbow.end.here && Math.hypot(rainbow.end.x - pos.x, rainbow.end.z - pos.z) < 2) return [{ id: 'arcoiris', label: 'Abrir o cesto do arco-íris', icon: '🌈', run: treasure }];
-      return [...dance.actions(pos), ...wish(pos), ...seasonal(pos), ...nook(pos)];
+      return [...dance.actions(pos), ...flight.actions(pos), ...wish(pos), ...seasonal(pos), ...nook(pos)];
     },
     /** O que se faz já sentado. */
     seated() {
@@ -484,6 +498,7 @@ export function createSpots(game) {
         { icon: '🌸', text: 'Andar de baloiço', place: baloico, done: today('baloico') },
         { icon: '🎃', text: state.pumpkin === PUMPKIN.days ? 'Colher a abóbora gigante' : 'Regar a abóbora gigante', place: { x: world.pumpkin.x, z: world.pumpkin.z, r: 1.5 }, done: today('abobora') },
         { icon: '🪩', text: 'Dançar na pista com os bichos', place: places.pista, done: today('pista') },
+        { icon: '🎈', text: 'Dar uma volta de balão', place: { x: world.balloon.position.x, z: world.balloon.position.z, r: 2 }, done: today('balao') },
         { icon: '🔥', text: 'Ouvir uma história à fogueira', place: fogueira, done: state.night === tonight, later: !night && 'à noite' },
         { icon: '🏮', text: 'Lançar uma lanterna', place: lanternas, done: state.lit === tonight, later: !night && 'à noite' },
         { icon: '🎬', text: 'Ver o filme ao luar', place: places.cinema, done: save.film === clock.day, later: !night && 'à noite' },

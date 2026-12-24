@@ -32,6 +32,7 @@ export const PLACES = {
   loja: { x: 21, z: 36, r: 5, yaw: 0.5 },
   roseiral: { x: -2, z: -28, r: 8 },
   lanternas: { x: -21, z: 67, r: 4.5 },
+  balao: { x: -24, z: -43, r: 5.5 },
   pista: { x: 18.5, z: 54.5, r: 4.6, yaw: 0.5 },
 };
 
@@ -71,6 +72,8 @@ export const PATHS = [
   [[8, 58], [3, 66], [-4, 68.6]],
   // Do café ao miradouro das lanternas.
   [[-4, 68.6], [-12, 67.6], [-19, 65]],
+  // Desvio para o balão.
+  [[-15.5, -36], [-20, -40.5]],
   // Desvio para o jardim de rosas.
   [[-19, -21], [-13, -25], [-6, -28]],
   // Desvio para a cascata.
@@ -112,4 +115,5 @@ export const FLAT = [
   [PLACES.roseiral, 2.8],
   [PLACES.lanternas, 1.5],
   [PLACES.pista, 2.3],
+  [PLACES.balao, 3.6],
 ];
