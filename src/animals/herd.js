@@ -21,6 +21,12 @@ const FOOD_ICONS = { racao: '🥣', cenoura: '🥕', milho: '🌽', maca: '🍎'
 const GIFT_ICONS = { madeira: '🪵', novelo: '🧶' };
 const FOOD_NAMES = { racao: 'ração', cenoura: 'cenouras', milho: 'milho', maca: 'maçãs', flor: 'flores', peixe: 'peixe', baga: 'bagas', cogumelo: 'cogumelos' };
 
+/** Onde se arranja cada comida. */
+const WHERE = { ...Object.fromEntries(['racao', 'maca', 'milho', 'biscoito'].map((k) => [k, ' Há na banca da praça.'])), cenoura: ' Cresce na horta.', peixe: ' Pesca-se na lagoa ou no cais.', baga: ' Apanha-se nos arbustos da ilha.', flor: ' Apanha-se nos prados.' };
+
+/** O que se faz pela ilha e sabe melhor com companhia. */
+const ADVENTURES = ['missao:passo', 'segredo', 'horta:colheu', 'peixe:apanhado', 'receita:feita', 'obra', 'balao', 'barco', 'fogueira', 'filme', 'estrelas', 'lanterna', 'danca', 'foto'];
+
 /** Todos os bichos da ilha: os que vivem contigo e os que ainda andam à solta. */
 export function createAnimals(game) {
   setBodyDetail(game.quality === 'baixa' ? 1.45 : 1);
@@ -63,6 +69,7 @@ class Herd {
     for (const name of ['animal:brincou', 'animal:comeu', 'animal:truque', 'animal:aula', 'animal:vestiu', 'animal:jogo']) {
       game.events.on(name, (e) => e.animal && this.answered(name, e));
     }
+    for (const name of ADVENTURES) game.events.on(name, () => this.shared());
 
     game.events.on('dormiu', () => this.slept());
   }
@@ -295,7 +302,7 @@ class Herd {
     for (const a of this.list) {
       const d = Math.hypot(a.position.x - pos.x, a.position.z - pos.z);
       // Quem ainda não vive contigo tem prioridade sobre quem te segue sempre.
-      const s = a.adopted ? d : d * (a.state.trust >= 100 ? 0.15 : 0.45);
+      const s = a.adopted ? d : d * (a.state.trust >= 100 ? 0.1 : 0.2);
       if (d < r && s < score) { best = a; score = s; }
     }
     return best;
@@ -376,6 +383,27 @@ class Herd {
     this.game.notify(`Encontraste ${animal.name} em ${time} segundos!${record ? ' É o teu recorde 🏆' : ''}`);
     this.remember(animal, 'escondidas');
     this.game.events.emit('animal:jogo', { animal, game: 'escondidas', seconds: time });
+  }
+
+  /** Viveu-se qualquer coisa juntos: quem veio contigo fica mais chegado, até um tanto por dia. */
+  shared() {
+    const { player, clock } = this.game;
+    for (const a of this.list) {
+      if (!a.adopted || !a.state.follow || a.asleep || a.position.distanceTo(player.position) > 14) continue;
+      if (a.together?.day !== clock.day) a.together = { day: clock.day, bond: 0 };
+      if (a.together.bond >= 9) continue;
+      a.together.bond += 1.5;
+      a.state.bond = Math.min(100, a.state.bond + 1.5);
+      a.body.setMood('feliz');
+      this.effects.burst('coracao', a.body.above(), 3);
+    }
+  }
+
+  /** Repetir logo a seguir pouco adianta, e convém dizê-lo. */
+  tooSoon(animal) {
+    if (animal.toldSoon && performance.now() - animal.toldSoon < 15000) return;
+    animal.toldSoon = performance.now();
+    this.game.notify(`${animal.body.species.name}: já teve disto há pouco. Dá-lhe um bocadinho ou experimenta outra coisa.`);
   }
 
   /** Botões dos truques: a lição seguinte, os que já sabe e a saída, sempre cinco no máximo. */
@@ -461,7 +489,11 @@ class Herd {
         if (!animal.asleep) { animal.begin('festas', { hug }); body.setMood('apaixonado'); body.play('festas'); }
         this.effects.burst('coracao', body.above(), hug ? 9 : 4);
         if (state.adopted) { life.fill(state, 'carinho', hug ? 36 : 24); this.pleased(animal, 'festas'); }
-        else this.addTrust(animal, animal.lastPet && performance.now() - animal.lastPet < 8000 ? 2 : 12);
+        else {
+          const soon = animal.lastPet && performance.now() - animal.lastPet < 8000;
+          this.addTrust(animal, soon ? 2 : 12);
+          if (soon && state.trust < 100) this.tooSoon(animal);
+        }
         animal.lastPet = performance.now();
         events.emit('animal:festas', { animal });
         break;
@@ -481,7 +513,11 @@ class Herd {
         animal.begin('novelo', { yarn, count: 0 });
         body.setMood('feliz');
         if (state.adopted) { life.fill(state, 'diversao', this.game.bag.count('novelo') ? 45 : 32); this.pleased(animal, 'brincar'); }
-        else this.addTrust(animal, animal.lastPlay && performance.now() - animal.lastPlay < 20000 ? 4 : 26);
+        else {
+          const soon = animal.lastPlay && performance.now() - animal.lastPlay < 20000;
+          this.addTrust(animal, soon ? 4 : 26);
+          if (soon && state.trust < 100) this.tooSoon(animal);
+        }
         animal.lastPlay = performance.now();
         events.emit('animal:brincou', { animal });
         break;
@@ -512,7 +548,7 @@ class Herd {
     const kind = this.foodFor(animal);
     if (!kind) {
       const wanted = body.species.food;
-      this.game.notify(`${animal.adopted ? animal.name : `O ${body.species.name.toLowerCase()}`} gosta de ${FOOD_NAMES[wanted]} ${FOOD_ICONS[wanted]}, mas não tens na mochila.`);
+      this.game.notify(`${animal.adopted ? animal.name : `O ${body.species.name.toLowerCase()}`} gosta de ${FOOD_NAMES[wanted]} ${FOOD_ICONS[wanted]}, mas não tens na mochila.${WHERE[wanted] ?? ''}`);
       return;
     }
     bag.take(kind, 1);
@@ -600,7 +636,8 @@ class Herd {
       level: { index: story.levelOf(state), name: story.LEVELS[story.levelOf(state)].name },
       request: this.saved.request?.animal === animal.id ? story.describeRequest(this.saved.request) : null,
       friend: this.friendOf(animal)?.name ?? null,
-      wish: state.adopted ? null : life.WISHES[state.species] ?? null,
+      boxed: !!animal.boxed,
+      wish: state.adopted ? null : animal.boxed ? 'Está sozinho e quer ir contigo.' : life.WISHES[state.species] ?? null,
       needs: Object.entries(life.NEEDS).map(([id, n]) => ({ id, label: n.label, icon: n.icon, value: Math.round(state.needs[id]) })),
     };
   }
@@ -725,6 +762,8 @@ class Herd {
   daily() {
     const { clock, world } = this.game;
     if (this.saved.request?.day === clock.day) return;
+    // Ao princípio há muito que aprender: os pedidos só começam quando já há um amigo.
+    if (!this.saved.list.some((a) => a.adopted && a.bond >= story.LEVELS[1].at)) return;
     this.saved.request = story.newRequest(this.saved.list, clock.day, {
       treatsOf: (state) => [SPECIES[state.species].food, ...SPECIES[state.species].treats],
       places: world.places,

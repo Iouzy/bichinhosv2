@@ -6,7 +6,8 @@ import { WARDROBE, wool } from '../src/animals/wardrobe.js';
 import { Critter } from '../src/animals/life/Critter.js';
 import { Body } from '../src/animals/sdf.js';
 import { expandBones } from '../src/animals/rig.js';
-import { NATURES, findGift, giftWait } from '../src/animals/life/nature.js';
+import { KNOWN_AT, NATURES, findGift, giftWait } from '../src/animals/life/nature.js';
+import { Ring, Train, hasRoom } from '../src/animals/life/play.js';
 import * as family from '../src/animals/life/family.js';
 import * as story from '../src/animals/life/story.js';
 import * as school from '../src/animals/life/tricks.js';
@@ -241,4 +242,49 @@ test('insistir em festas a um bicho já cheio de mimo quase não conta', () => {
   const before = a.bond;
   life.fill(a, 'carinho', 24);
   assert.ok(a.bond - before > 3);
+});
+
+test('o feitio de um bicho não se descobre nos primeiros minutos', () => {
+  // Um gatinho acabado de adotar que come e recebe festas fica perto dos 16.
+  assert.ok(KNOWN_AT > story.LEVELS[1].at);
+});
+
+/** Um bicho de faz de conta que chega sempre onde o mandam. */
+const puppet = (x, z) => {
+  const c = { position: { x, z }, state: { needs: { diversao: 40 } }, body: { radius: 0.3, species: { walk: 1 }, setMood() {}, play(a) { c.did = a; } }, goal: null, stop() { c.goal = null; }, turnTo() {}, go(gx, gz) { c.goal = { gx, gz }; c.position = { x: gx, z: gz }; } };
+  return c;
+};
+const playOut = (game, members) => {
+  for (const c of members) c.task = { game };
+  let t = 0;
+  while (game.step(0.1) && t < 60) { for (const c of game.members) game.guide(c, 0.1); t += 0.1; }
+  return t;
+};
+
+test('a roda dá a volta, dança no fim e solta toda a gente', () => {
+  const pets = [puppet(2, 0), puppet(-2, 1), puppet(0, -2)];
+  let ok = null;
+  const t = playOut(new Ring(pets, { x: 0, z: 0 }, { player: { x: 0, z: 0 }, done: (happy) => { ok = happy; } }), pets);
+  assert.ok(t > 10 && t < 22, `${t}`);
+  assert.equal(ok, true);
+  assert.ok(pets.every((c) => c.did === 'dancar' && c.task === null && c.state.needs.diversao > 40));
+});
+
+test('a roda acaba se saíres do meio, e a fila se ficar só um', () => {
+  const player = { x: 0, z: 0 }, pets = [puppet(2, 0), puppet(-2, 0)];
+  const ring = new Ring(pets, player, { player });
+  for (const c of pets) c.task = { game: ring };
+  assert.ok(ring.step(0.1));
+  player.x = 9;
+  assert.equal(ring.step(0.1), false);
+  const train = new Train(pets, [{ x: 1, z: 1 }]);
+  for (const c of pets) c.task = { game: train };
+  pets[0].task = null;
+  assert.equal(train.step(0.1), false);
+  assert.equal(pets[1].task, null);
+});
+
+test('só há roda onde há espaço', () => {
+  assert.ok(hasRoom({ x: 0, z: 0 }, 2, () => false));
+  assert.ok(!hasRoom({ x: 0, z: 0 }, 2, (x) => x > 1.5));
 });

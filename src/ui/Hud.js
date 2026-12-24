@@ -213,7 +213,14 @@ export class Hud {
   }
 
   petCard(animal, v) {
-    if (!animal.adopted) return [el('h3', {}, v.speciesName), el('div.linha', {}, el('span', {}, '🤝 Confiança'), meter(v.trust, 'Confiança')), v.wish && el('p.vontade', {}, v.wish)];
+    if (!animal.adopted) {
+      return [
+        el('h3', {}, v.speciesName),
+        // Quem está na caixa já confia: só falta levá-lo.
+        !v.boxed && el('div.linha', {}, el('span', {}, '🤝 Confiança'), meter(v.trust, 'Confiança')),
+        v.wish && el('p.vontade', {}, v.wish),
+      ].filter(Boolean);
+    }
     return [
       el('h3', {}, v.name, el('small', {}, v.nature ? `${v.nature.icon} ${v.nature.name}` : v.stage)),
       el('div.coracoes', { 'aria-label': `Ligação: ${Math.round(v.bond)} em 100` }, Array.from({ length: 5 }, (_, i) => el(v.bond >= (i + 1) * 20 ? 'i.cheio' : 'i', {}, '♥'))),
