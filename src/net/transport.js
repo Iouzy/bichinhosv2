@@ -6,12 +6,13 @@
 const BASE = new URL('visitas/', globalThis.location?.href ?? 'http://localhost/');
 const local = () => new URLSearchParams(location.search).get('rede') === 'local';
 
-/** Só há visitas onde houver servidor para elas. */
+/** Só há visitas onde houver servidor para elas. `'senha'` se falta entrar no site. */
 export async function canVisit() {
   if (local()) return true;
   if (!location.protocol.startsWith('http')) return false;
   try {
     const reply = await fetch(new URL('estado', BASE), { cache: 'no-store' });
+    if (reply.status === 401) return 'senha';
     return reply.ok && (await reply.json()).visitas === 1;
   } catch {
     return false;
@@ -24,8 +25,8 @@ function socket({ code, host, key }) {
   const url = new URL(`sala/${code}`, BASE);
   url.protocol = url.protocol.replace('http', 'ws');
   url.searchParams.set('papel', host ? 'anfitria' : 'visita');
-  if (host) url.searchParams.set('chave', key);
-  const ws = new WebSocket(url);
+  // A chave vai como subprotocolo: num endereço ficaria escrita nos registos do servidor.
+  const ws = new WebSocket(url, host ? ['ilha', key] : ['ilha']);
   const line = { send: (m) => ws.readyState === 1 && ws.send(JSON.stringify(m)), close: () => ws.close(1000), onmessage: null, onclose: null };
   let over = false;
   function end(why) {

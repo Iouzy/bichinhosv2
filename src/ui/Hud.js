@@ -633,6 +633,7 @@ export class Hud {
     });
     const opening = visits.state === 'a abrir' || visits.state === 'a voltar';
     canVisit().then((yes) => {
+      if (yes === 'senha') return void (status.textContent = 'Falta a palavra-passe do site. Entra primeiro na Partilha, neste browser, e volta aqui.');
       if (!yes) return void (status.textContent = 'Aqui não há caminho para outras ilhas. As visitas fazem-se no jogo aberto na Partilha. Para continuares lá o mesmo jogo: Opções, "Levar o jogo para outro sítio".');
       status.remove();
       body.append(
