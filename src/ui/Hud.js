@@ -2,6 +2,7 @@ import { ITEMS } from '../items/items.js';
 import { FRIEND_MAX } from '../people/neighbours.js';
 import { RECIPES, canMake, make } from '../items/recipes.js';
 import { CLOTH_COLORS } from '../player/look.js';
+import { TRACKS } from '../audio/music.js';
 import { HOME } from '../items/home.js';
 import { DECOR } from '../items/decor.js';
 import { FISH } from '../items/fish.js';
@@ -169,7 +170,7 @@ export class Hud {
   petCard(animal, v) {
     if (!animal.adopted) return [el('h3', {}, v.speciesName), el('div.linha', {}, el('span', {}, '🤝 Confiança'), meter(v.trust, 'Confiança')), v.wish && el('p.vontade', {}, v.wish)];
     return [
-      el('h3', {}, v.name, el('small', {}, v.stage)),
+      el('h3', {}, v.name, el('small', {}, v.nature ? `${v.nature.icon} ${v.nature.name}` : v.stage)),
       el('div.coracoes', { 'aria-label': `Ligação: ${Math.round(v.bond)} em 100` }, Array.from({ length: 5 }, (_, i) => el(v.bond >= (i + 1) * 20 ? 'i.cheio' : 'i', {}, '♥'))),
       ...v.needs.map((n) => el('div.linha', {}, el('span', {}, `${n.icon} ${n.label}`), meter(n.value, n.label))),
     ];
@@ -291,6 +292,16 @@ export class Hud {
         decor.begin(type);
       } }))),
     ]];
+  }
+
+  panel_discos() {
+    const { sound } = this.game;
+    return ['Os discos da ilha', [el('p', {}, sound.muted ? 'O som está desligado. Liga-o nas opções para ouvires.' : 'O disco que escolheres toca pela ilha toda.'),
+      el('ul.lista', {}, Object.entries(TRACKS).map(([id, t]) => el('li', {}, el('span.grande', {}, t.icon), el('span.nome', {}, el('b', {}, t.name), el('small', {}, t.text)),
+        button(id === sound.track ? 'A tocar' : 'Ouvir', () => {
+          sound.choose(id);
+          this.refresh();
+        }, id === sound.track ? 'botao.escolhido' : 'botao', { 'aria-label': `Ouvir ${t.name}`, 'aria-pressed': String(id === sound.track) }))))]];
   }
 
   panel_decorar() {
@@ -428,6 +439,7 @@ export class Hud {
     };
     return ['Opções', el('div.opcoes', {},
       button(`Som: ${game.sound.muted ? 'desligado' : 'ligado'}`, again(() => game.sound.toggle())),
+      button(`Música: ${TRACKS[game.sound.track].name}`, () => this.openPanel('discos')),
       button(`Gráficos: ${game.quality === 'alta' ? 'bonitos' : 'rápidos'}`, again(() => game.setQuality(game.quality === 'alta' ? 'baixa' : 'alta'))),
       button('Como se joga', () => this.openPanel('ajuda')),
     )];

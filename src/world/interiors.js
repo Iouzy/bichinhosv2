@@ -28,6 +28,13 @@ function wallpaper(b, width, { pattern, second }) {
   for (let i = 0; i < n; i++) {
     const x = -width / 2 + ((i + 0.5) * width) / n;
     if (pattern === 'riscas') b.box(0.2, HEIGHT - 0.28, 0.01, second, { x, y: HEIGHT / 2 + 0.06, z: 0.004 });
+    if (pattern === 'rosas') for (let j = 0; j < 5; j++) {
+      const [rx, ry] = [x + (j % 2 ? 0.125 : -0.125), 0.45 + j * 0.54];
+      b.add(new THREE.CircleGeometry(0.095, 18), second, { x: rx, y: ry, z: 0.008 });
+      b.add(new THREE.TorusGeometry(0.05, 0.01, 5, 16), tint(second, 0.55), { x: rx, y: ry, z: 0.01, s: [1, 1, 0.2] });
+      b.add(new THREE.CircleGeometry(0.022, 10), tint(second, 0.55), { x: rx, y: ry, z: 0.012 });
+      for (const s of [-1, 1]) b.add(new THREE.CircleGeometry(0.05, 12), '#7fa06a', { x: rx + s * 0.12, y: ry - 0.06, z: 0.007, rz: s * 0.6, s: [1, 0.45, 1] });
+    }
     if (pattern === 'bolinhas') for (let j = 0; j < 6; j++) b.add(new THREE.CircleGeometry(0.075, 16), second, { x: x + (j % 2 ? 0.125 : -0.125), y: 0.42 + j * 0.45, z: 0.008 });
   }
 }

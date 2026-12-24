@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 function solid(mesh) {
   const m = mesh.material;
-  return mesh.isMesh && m.isMeshStandardMaterial && !m.map && !m.transparent;
+  return mesh.isMesh && m.isMeshStandardMaterial && !m.map && !m.transparent && m.emissive.getHex() === 0;
 }
 
 /** Geometria nas coordenadas da articulação, com a cor nos vértices. */
