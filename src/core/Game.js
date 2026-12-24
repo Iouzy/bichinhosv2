@@ -55,6 +55,7 @@ export class Game {
     this.scene.add(this.world.group, this.player.object, this.animals.group, this.neighbours.group, this.garden.group, this.decor.group, this.fishing.group);
     this.sound = createSound(this);
     this.quests = createQuests(this);
+    this.warmWorld();
     this.trail = createYarnTrail(this);
     this.scene.add(this.trail.group);
     this.input = new Input(this.canvas, this);
@@ -93,8 +94,7 @@ export class Game {
   step(dt) {
     if (this.waiting) {
       this.cam.showcase(dt, this.world);
-      else if (this.hud.wardrobe) this.player.person.animate(dt);
-    this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
+      this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
       this.animals.update(dt);
       return;
     }
@@ -108,7 +108,7 @@ export class Game {
       this.fishing.update(dt);
       this.visitPlaces();
       this.trail.update(dt);
-    }
+    } else if (this.hud.wardrobe) this.player.person.animate(dt);
     this.world.update(dt, { hour: this.clock.hour, playerPos: this.player.position });
     if (this.hud.wardrobe) this.cam.portrait(dt, this.player, this.hud.wardrobe.closeUp, this.world);
     else this.cam.update(dt, this.player.position, this.world);
@@ -116,9 +116,14 @@ export class Game {
     this.actions = this.paused ? [] : findActions(this);
     this.hud.update(dt);
     this.sinceSave += dt;
-    const found = this.quests.wool().filter((w) => w.found).length;
-    this.world.setWarmth?.(found / 5);
+    this.warmWorld();
     if (this.sinceSave > SAVE_EVERY) this.persist();
+  }
+
+  /** A ilha ganha cor à medida que os pedaços do fio voltam. */
+  warmWorld() {
+    const wool = this.quests.wool();
+    this.world.setWarmth?.(wool.filter((w) => w.found).length / wool.length);
   }
 
   visitPlaces() {

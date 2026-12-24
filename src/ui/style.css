@@ -68,6 +68,8 @@ kbd { font: 700 12px var(--texto); border: 1.5px solid currentColor; border-radi
 .avisos { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; width: max-content; max-width: min(420px, 90vw); }
 .avisos p { padding: 9px 16px; font-weight: 600; text-align: center; animation: surge 0.2s ease-out; }
 
+.balao { position: absolute; left: 0; top: 0; max-width: 230px; padding: 8px 13px; border-radius: 16px 16px 16px 3px; background: var(--espuma); color: var(--tinta); font: 650 15px/1.25 var(--titulo); }
+
 .manipulo { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .manipulo::before, .manipulo i { content: ''; position: absolute; border-radius: 50%; }
 .manipulo::before { inset: -56px; border: 3px dashed #ffffffa0; background: #10343d40; }

@@ -8,7 +8,7 @@ const CLEARANCE = 0.45; // metros entre a câmara e uma parede
 
 /**
  * Até onde se pode afastar a câmara de `from` para `to` (0 a 1) sem entrar num
- * obstáculo grande: `{ x, z, r | hw, hd, yaw, h }`, com `h` a altura do topo.
+ * obstáculo grande: `{ x, z, r | hw, hd, yaw, top }`, com `top` a altura do topo.
  */
 export function clearFraction(from, to, blocks) {
   let best = 1;
@@ -18,7 +18,7 @@ export function clearFraction(from, to, blocks) {
     if (Math.hypot(b.x - from.x, b.z - from.z) > reach + len + CLEARANCE) continue;
     const enter = b.r === undefined ? enterBox(from, to, b) : enterCircle(from, to, b);
     if (enter === null || enter >= best) continue;
-    if (from.y + (to.y - from.y) * enter < b.h) best = enter;
+    if (from.y + (to.y - from.y) * enter < b.top) best = enter;
   }
   return best;
 }
@@ -142,7 +142,7 @@ export class FollowCamera {
       this.target.y + HEAD + Math.sin(this.pitch) * this.smoothDist,
       this.target.z + Math.cos(this.yaw) * flat,
     );
-    this.blocks ??= (world.colliders ?? []).filter((b) => b.h);
+    this.blocks ??= (world.colliders ?? []).map((b) => ({ ...b, top: b.y + b.h }));
     this.head.copy(this.target).setY(this.target.y + HEAD);
     const free = clearFraction(this.head, c, this.blocks);
     // Encolhe logo, para nunca se ver o interior; afasta-se com calma.

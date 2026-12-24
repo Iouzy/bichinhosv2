@@ -24,6 +24,8 @@ export class Hud {
     this.pet = el('section.bicho', { hidden: true });
     this.actionsBox = el('div.acoes');
     this.toastBox = el('div.avisos', { role: 'status', 'aria-live': 'polite' });
+    this.bubble = el('div.balao', { hidden: true });
+    this.speech = null; // { animal, left }
     this.stick = el('div.manipulo', { hidden: true }, el('i'));
     this.overlay = el('div.janela', { hidden: true, onclick: (e) => e.target === this.overlay && !this.wardrobe && this.closePanel() });
     this.night = el('div.noite', { hidden: true }, 'Boa noite');
@@ -31,9 +33,10 @@ export class Hud {
     root.append(
       el('header.topo', {}, el('div.placa', {}, this.clock, this.coins, this.wool), this.quest),
       el('nav.menu', {}, open('mochila', '🎒', 'Mochila', 'B'), open('oficina', '🔨', 'Oficina', 'C'), open('diario', '📖', 'Diário', 'J'), open('mapa', '🗺️', 'Mapa', 'M'), open('aspeto', '👕', 'Guarda-roupa', 'G'), open('opcoes', '⚙️', 'Opções', 'Esc fecha')),
-      this.pet, this.actionsBox, this.toastBox, this.stick, this.overlay, this.night,
+      this.pet, this.actionsBox, this.toastBox, this.bubble, this.stick, this.overlay, this.night,
     );
 
+    game.events.on('animal:falou', ({ animal, text }) => this.say(animal, text));
     game.events.on('aviso', ({ text }) => this.toast(text));
     game.events.on('item:apanhado', ({ kind, n }) => this.toast(`${ITEMS[kind].icon} +${n} ${ITEMS[kind].name.toLowerCase()}`));
     game.events.on('horta:colheu', () => this.toast('🥕 +3 cenouras'));
@@ -54,6 +57,26 @@ export class Hud {
     this.openPanel('ajuda');
   }
 
+  /** Um balão por cima de um bicho. */
+  say(animal, text) {
+    this.bubble.textContent = text;
+    this.speech = { animal, left: 2.2 + text.length * 0.05 };
+  }
+
+  updateSpeech(dt) {
+    if (!this.speech) return;
+    this.speech.left -= dt;
+    const { camera } = this.game;
+    const { position } = this.speech.animal;
+    const p = position.clone();
+    p.y += 1.1;
+    const near = p.distanceTo(camera.position) < 22;
+    p.project(camera);
+    this.bubble.hidden = this.speech.left <= 0 || !near || p.z > 1 || !!this.panel;
+    this.bubble.style.transform = `translate(${((p.x + 1) / 2) * innerWidth}px, ${((1 - p.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+    if (this.speech.left <= 0) this.speech = null;
+  }
+
   toast(text) {
     if (this.toasts.some((t) => t.text === text)) return;
     const node = el('p', {}, text);
@@ -64,6 +87,7 @@ export class Hud {
 
   update(dt) {
     const { game } = this;
+    this.updateSpeech(dt);
     for (const t of this.toasts) if ((t.left -= dt) <= 0) t.node.remove();
     this.toasts = this.toasts.filter((t) => t.left > 0);
 

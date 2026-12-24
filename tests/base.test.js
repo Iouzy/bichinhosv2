@@ -119,10 +119,10 @@ test('a câmara para antes de uma parede e passa por cima do que é baixo', () =
   const from = { x: 0, y: 1, z: 0 };
   const to = { x: 0, y: 3, z: 10 };
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
-  near(clearFraction(from, to, [{ x: 0, z: 6, r: 2, h: 5 }]), 0.355);
-  near(clearFraction(from, to, [{ x: 0, z: 6, hw: 3, hd: 2, yaw: 0, h: 5 }]), 0.355);
-  assert.equal(clearFraction(from, to, [{ x: 0, z: 6, r: 2, h: 1.5 }]), 1);
-  assert.equal(clearFraction(from, to, [{ x: 9, z: 6, r: 2, h: 5 }]), 1);
+  near(clearFraction(from, to, [{ x: 0, z: 6, r: 2, top: 5 }]), 0.355);
+  near(clearFraction(from, to, [{ x: 0, z: 6, hw: 3, hd: 2, yaw: 0, top: 5 }]), 0.355);
+  assert.equal(clearFraction(from, to, [{ x: 0, z: 6, r: 2, top: 1.5 }]), 1);
+  assert.equal(clearFraction(from, to, [{ x: 9, z: 6, r: 2, top: 5 }]), 1);
 });
 
 test('qualquer aspeto guardado fica completo e válido', () => {
