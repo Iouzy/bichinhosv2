@@ -119,3 +119,23 @@ test('as estações seguem-se por ordem e mudam aos poucos', async () => {
     last = now;
   }
 });
+
+test('os esquilos trepam quando alguém se chega e as rãs ficam nos nenúfares', () => {
+  const life = world.group.getObjectByName('bosques');
+  const [frogs, , squirrels] = life.children;
+  const matrix = new THREE.Matrix4();
+  const at = (mesh, i) => {
+    mesh.getMatrixAt(i, matrix);
+    return new THREE.Vector3().setFromMatrixPosition(matrix);
+  };
+  const run = (playerPos) => {
+    for (let i = 0; i < 40; i++) world.update(0.1, { hour: 10, playerPos });
+  };
+  run(new THREE.Vector3(-30, 1, 30));
+  assert.ok(squirrels.count > 0 && frogs.count > 0);
+  for (let i = 0; i < frogs.count; i++) assert.ok(world.isWater(at(frogs, i).x, at(frogs, i).z));
+  const before = at(squirrels, 0);
+  run(before.clone());
+  const nearby = Array.from({ length: squirrels.count }, (_, i) => at(squirrels, i)).filter((p) => Math.hypot(p.x - before.x, p.z - before.z) < 2.5);
+  assert.ok(nearby.some((p) => p.y > before.y + 1.5));
+});
